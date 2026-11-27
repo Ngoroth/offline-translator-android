@@ -86,7 +86,10 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    sourceSets.getByName("androidTest").assets.setSrcDirs(listOf(canonicalSmoke))
+    sourceSets.getByName("androidTest").assets.directories.apply {
+        clear()
+        add(canonicalSmoke.asFile.absolutePath)
+    }
     buildFeatures { compose = true }
 }
 

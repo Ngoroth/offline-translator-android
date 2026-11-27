@@ -709,7 +709,8 @@ class MozillaConversationQualificationTest {
 
     private fun assertOffline() {
         val connectivity = context.getSystemService(ConnectivityManager::class.java)
-        check(connectivity.activeNetwork == null && connectivity.allNetworks.isEmpty()) { "Disconnect every network before offline execution" }
+        check(connectivity.activeNetwork == null) { "Disconnect every network before offline execution" }
+        connectivity.requireNoNetworks { IllegalStateException("Disconnect every network before offline execution") }
     }
 
     private fun configuration() = ConversationSessionConfig(

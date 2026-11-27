@@ -323,6 +323,6 @@ class ConversationSpeechOutputNativeTest {
         assertEquals(0, Settings.Global.getInt(context.contentResolver, "wifi_on"))
         val connectivity = context.getSystemService(ConnectivityManager::class.java)
         assertNull("No default network during native proof", connectivity.activeNetwork)
-        assertTrue("No current networks during native proof", connectivity.allNetworks.isEmpty())
+        connectivity.requireNoNetworks { AssertionError("No current networks during native proof") }
     }
 }
