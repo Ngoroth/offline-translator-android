@@ -203,4 +203,14 @@
     <string name="translation_artifact_update_action">Model bijwerken</string>
     <string name="mozilla_model_download_hint">Modellen voor gekozen talen · downloaden via wifi</string>
     <string name="mozilla_model_explanation">Bereid de modellen voor beide richtingen van de gekozen talen via wifi voor. Paren zonder Engels worden via Engels vertaald. Bij een andere aanbieder blijven gedownloade modellen bewaard en herkende woorden ongewijzigd.</string>
+    <string name="mode_listening">Luisteren</string>
+    <string name="listening_source">Gesproken taal</string>
+    <string name="listening_target">Vertaaltaal</string>
+    <string name="listening_stop">Stop</string>
+    <string name="listening_microphone">Microfoon aan</string>
+    <string name="listening_latest">Naar nieuwste</string>
+    <string name="listening_gap">Een deel van de spraak is overgeslagen.</string>
+    <string name="listening_permission">Sta microfoontoegang toe om te beginnen.</string>
+    <string name="listening_interrupted">Luisteren onderbroken. Start opnieuw.</string>
+    <string name="listening_help">Lees de vertaling terwijl de spreker doorgaat. Bij stoppen wordt ontvangen spraak nog vertaald. Alleen recente vertalingen blijven hier; niets wordt opgeslagen of voorgelezen.</string>
 </resources>

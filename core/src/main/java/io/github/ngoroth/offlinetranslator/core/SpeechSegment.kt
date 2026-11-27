@@ -4,11 +4,10 @@ import java.nio.FloatBuffer
 
 /** A bounded, mono 16 kHz PCM utterance emitted by VAD. */
 class SpeechSegment private constructor(
-    pcm: ShortArray,
+    private val samples: ShortArray,
     val speechEndNanos: Long?,
     val speechEndMeasured: Boolean,
 ) {
-    private val samples = pcm.copyOf()
 
     val sampleRateHz: Int get() = SAMPLE_RATE_HZ
     val sampleCount: Int get() = samples.size
@@ -39,13 +38,13 @@ class SpeechSegment private constructor(
             sampleRateHz: Int = SAMPLE_RATE_HZ,
             speechEndNanos: Long? = null,
             speechEndMeasured: Boolean = false,
+            sampleCount: Int = pcm.size,
         ): SpeechSegment {
             require(sampleRateHz == SAMPLE_RATE_HZ) { "Speech segments must use 16 kHz PCM" }
-            require(pcm.isNotEmpty()) { "A speech segment must contain samples" }
-            require(pcm.size <= MAX_SAMPLE_COUNT) { "Speech segment exceeds 15 seconds" }
+            require(sampleCount in 1..minOf(pcm.size, MAX_SAMPLE_COUNT)) { "Invalid speech segment length" }
             require(speechEndNanos == null || speechEndNanos > 0) { "Invalid speech-end timestamp" }
             require(!speechEndMeasured || speechEndNanos != null) { "Measured timing needs a timestamp" }
-            return SpeechSegment(pcm, speechEndNanos, speechEndMeasured)
+            return SpeechSegment(pcm.copyOf(sampleCount), speechEndNanos, speechEndMeasured)
         }
     }
 }

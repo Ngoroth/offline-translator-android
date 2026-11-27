@@ -203,4 +203,14 @@
     <string name="conversation_recognition_install_error">Nie udało się otworzyć instalatora języków wybranej usługi rozpoznawania.</string>
     <string name="conversation_recognition_install_hint">Zainstaluj brakujący język, a następnie wróć, aby ponownie sprawdzić gotowość.</string>
     <string name="conversation_recognition_service_unavailable">Wybrana usługa rozpoznawania jest niedostępna. Wybierz zainstalowaną usługę w ustawieniach zaawansowanych.</string>
+    <string name="mode_listening">Słuchaj</string>
+    <string name="listening_source">Język mowy</string>
+    <string name="listening_target">Język tłumaczenia</string>
+    <string name="listening_stop">Stop</string>
+    <string name="listening_microphone">Mikrofon włączony</string>
+    <string name="listening_latest">Do najnowszego</string>
+    <string name="listening_gap">Pominięto część wypowiedzi.</string>
+    <string name="listening_permission">Zezwól na użycie mikrofonu, aby rozpocząć.</string>
+    <string name="listening_interrupted">Przerwano słuchanie. Rozpocznij ponownie.</string>
+    <string name="listening_help">Czytaj tłumaczenie, gdy mówca kontynuuje. Po zatrzymaniu odebrana mowa zostanie przetłumaczona. Widać tylko ostatnie tłumaczenia; nic nie jest zapisywane ani odczytywane na głos.</string>
 </resources>

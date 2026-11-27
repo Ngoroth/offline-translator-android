@@ -203,4 +203,14 @@
     <string name="conversation_recognition_install_error">Không thể mở trình cài đặt ngôn ngữ của dịch vụ nhận dạng đã chọn.</string>
     <string name="conversation_recognition_install_hint">Hãy cài đặt ngôn ngữ còn thiếu, rồi quay lại để kiểm tra trạng thái sẵn sàng.</string>
     <string name="conversation_recognition_service_unavailable">Dịch vụ nhận dạng đã chọn không khả dụng. Hãy chọn một dịch vụ đã cài đặt trong cài đặt nâng cao.</string>
+    <string name="mode_listening">Nghe</string>
+    <string name="listening_source">Ngôn ngữ nói</string>
+    <string name="listening_target">Ngôn ngữ dịch</string>
+    <string name="listening_stop">Dừng</string>
+    <string name="listening_microphone">Micrô đang bật</string>
+    <string name="listening_latest">Đến bản mới nhất</string>
+    <string name="listening_gap">Đã bỏ qua một phần lời nói.</string>
+    <string name="listening_permission">Cho phép dùng micrô để bắt đầu.</string>
+    <string name="listening_interrupted">Phiên nghe bị gián đoạn. Hãy bắt đầu lại.</string>
+    <string name="listening_help">Đọc bản dịch khi người nói tiếp tục. Khi dừng, phần lời nói đã nhận vẫn được dịch hết. Chỉ các bản dịch gần đây còn hiển thị; không lưu hay đọc thành tiếng.</string>
 </resources>

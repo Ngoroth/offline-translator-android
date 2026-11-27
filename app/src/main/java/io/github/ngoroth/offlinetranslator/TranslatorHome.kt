@@ -35,6 +35,8 @@ fun TranslatorHome(
     captureFactory: (SpeechModelStore, ConversationSessionConfig) -> SpeechCaptureEngine =
         AppRuntime.get(LocalContext.current).conversationCaptureFactory,
     screenAwake: ScreenAwake? = null,
+    listeningCaptureFactory: (SpeechModelStore, ConversationSessionConfig) -> SpeechCaptureEngine =
+        AppRuntime.get(LocalContext.current).listeningCaptureFactory,
 ) {
     val context = LocalContext.current
     val runtime = remember(context) { AppRuntime.get(context) }
@@ -52,7 +54,7 @@ fun TranslatorHome(
         )
     }
     val settingsState by settingsVm.state.collectAsStateWithLifecycle()
-    var conversation by rememberSaveable { mutableStateOf(true) }
+    var mode by rememberSaveable { mutableStateOf(HomeMode.Conversation) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var advancedSettingsOpen by rememberSaveable { mutableStateOf(false) }
     var languageChanging by remember { mutableStateOf(false) }
@@ -72,11 +74,11 @@ fun TranslatorHome(
         onRetry = settingsVm::retry,
     ) {
     TranslatorHomeLayout(
-        conversation = conversation,
-        onConversationChanged = {
-            if (canChangeSurface() && !settingsOpen && conversation != it) {
+        mode = mode,
+        onModeChanged = {
+            if (canChangeSurface() && !settingsOpen && mode != it) {
                 conversationSurfaceVersion++
-                conversation = it
+                mode = it
             }
         },
         onOpenSettings = {
@@ -93,11 +95,11 @@ fun TranslatorHome(
                 onOpenText = {
                     if (canChangeSurface() && !settingsOpen) {
                         conversationSurfaceVersion++
-                        conversation = false
+                        mode = HomeMode.Text
                     }
                 },
                 screenAwake = screenAwake,
-                isActiveSurface = { conversation && !settingsOpen && !languageChanging },
+                isActiveSurface = { mode == HomeMode.Conversation && !settingsOpen && !languageChanging },
                 surfaceVersion = { conversationSurfaceVersion },
                 onOpenAdvancedSettings = {
                     if (!canChangeSurface()) return@ConversationRoute
@@ -109,9 +111,20 @@ fun TranslatorHome(
                 },
             )
         },
+        listeningContent = {
+            io.github.ngoroth.offlinetranslator.listening.ListeningRoute(runtime, listeningCaptureFactory, screenAwake,
+                visible = !settingsOpen, isActiveSurface = { mode == HomeMode.Listening && !settingsOpen },
+                onLanguageTransitionChanged = { languageChanging = it }, onOpenSettings = {
+                    if (canChangeSurface()) {
+                        advancedSettingsOpen = true
+                        settingsVm.beginEditing()
+                        settingsOpen = true
+                    }
+                })
+        },
         textContent = { homeControls ->
             TranslationRoute(homeControls = homeControls, onLanguageTransitionChanged = { languageChanging = it },
-                screenAwake = screenAwake, isArtifactUpdateAllowed = { !conversation && !settingsOpen && !languageChanging })
+                screenAwake = screenAwake, isArtifactUpdateAllowed = { mode == HomeMode.Text && !settingsOpen && !languageChanging })
         },
     )
 

@@ -63,6 +63,7 @@ class RuntimeSettingsRouteTest {
         runtime = AppRuntime.get(context)
         original = runtime.settings.current()
         commitNativeSettings(runtime, AppSettings(translationEngineId = "tencent", translationSetupComplete = true,
+            listeningLanguagePair = original.listeningLanguagePair,
             speechOutputBackend = SpeechOutputBackend.PIPER, speechRecognitionBackend = SpeechRecognitionBackend.WHISPER))
         val pair = AppSettings().languagePair
         if (runtime.settings.current().languagePair != pair) assertTrue(runtime.updateLanguagePair(runtime.settings.current().languagePair, pair))

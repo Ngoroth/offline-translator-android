@@ -296,6 +296,22 @@ pwsh -NoProfile -File tools/android/run-device-gate.ps1 `
   -EvidenceDir "$env:TEMP/runtime-owner-fixture-$([Guid]::NewGuid().ToString('N'))"
 ```
 
+#### Listening: prepared offline route and capture
+
+Use one explicitly handed-off serial, verified backup and matching debug app/test APKs built from final sources. Record their SHA-256, installed identities, native distributions and model pins. Do not clear shared data or remove installed reverse packs. Restore the backed-up state and verify handoff afterward.
+
+Run each selector separately with the app runner and a fresh external evidence directory: `tools/android/run-device-gate.ps1 -Adb $adb -Device $serial -CaseList $selector -EvidenceDir $evidence`. Require a completed positive count with no skips. Prefix each selector with `io.github.ngoroth.offlinetranslator.`:
+
+- `listening.ListeningScreenTest#compactLargeTextKeepsStopAndDirectionVisibleWithoutStealingReadingPosition`: model independent.
+- `runtime.SharedTranslationEngineNativeTest#listeningUsesForwardOnlyMozillaWhileExistingRoutesStillRequireBothDirections`: isolate an explicitly prepared Mozilla EN→RU store with reverse-only resources absent; disconnect all networks. Do not disturb existing packs to meet this prerequisite.
+- `listening.ListeningProductionIntegrationTest#whisperForcedSilenceSeamAndOrderedAisleTail` and `listening.ListeningProductionIntegrationTest#whisperImmediateStopRetainsPostCheckpointVoice`: select Whisper; explicitly prepare pinned VAD, Whisper Small INT8 and selected translator. Complete setup, enter Listening and select English speech → Russian translation. Keep endpoint silence ≥700 ms, grant microphone permission, disable host microphone injection and disconnect all networks.
+- `listening.ListeningProductionIntegrationTest#qualifiedSystemTranslatesWhileAcceptingAndDrainsAisle`: same direction and translator; select the qualified Google service in shared Settings, with both local recognition languages installed. No TTS voices required. Missing providers, packs, grants or meaningful results are not passes.
+- `runtime.RuntimeSettingsRouteTest#textOnlyMainSelectionPersistsWithoutBuildingConversationAndTextRemainsEditable` and actual Home Conversation → Text → Conversation after changing the shared pair.
+
+Pull new app-private `files/listening-proof/*.jsonl` per invocation; retain fixture-only boundaries, construction and rendered translations, including failures. The pinned official English WAV is endpoint-trimmed and looped with a 128-sample crossfade; real paced PCM passes through production Silero, recognition and translation. Require a forced split in pending silence followed by resumed speech, plus a separate Stop within 250 ms of an active split. Stop the aisle clip before endpoint silence; verify its meaningful final translation appears once after capture closes. These are not acoustic microphone or performance proofs.
+
+Separately use the actual unmodified microphone route with non-private speech. Inspect idle, active and stopped layouts at normal and compact/enlarged sizes, both labelled languages, microphone status, scroll-back/return, Stop and silence. Exercise permission refusal/grant, navigation/background/reentry without restart, independent pairs across process reopen, shared provider selection and feed retention/clear. Retain rendered evidence; user acceptance is separate.
+
 #### Other prepared integration suites
 
 These existing suites now use real Tencent translation rather than ML Kit. They

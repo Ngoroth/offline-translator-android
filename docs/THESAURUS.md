@@ -40,6 +40,7 @@ skill: ubiquitous-language
 - **Interface language** `InterfaceLanguage` kind:concept
 - **Language identifier** `LanguageId` kind:value
 - **Language pair** `LanguagePair` kind:value
+- **Listening** `Listening` kind:process
 - **Pivot translation** `Pivot` kind:value
 - **Playback start** `SpeechPlaybackStart` kind:value
 - **Prepare** `Prepare` kind:command
@@ -139,9 +140,14 @@ skill: ubiquitous-language
 - **Evidence**: `core/src/main/java/io/github/ngoroth/offlinetranslator/core/LanguageId.kt:5-15`.
 
 ### Language pair
-- **Definition**: An ordered pair of distinct languages with source and target positions, shared by text and conversation modes.
+- **Definition**: An ordered pair of distinct languages with source and target positions. Text and Conversation share one pair; Listening remembers its own.
 - **NOT**: An unordered set: order determines text translation direction, while each recognized conversation language selects the forward or reverse pair without changing the persisted order.
 - **Evidence**: `core/src/main/java/io/github/ngoroth/offlinetranslator/core/LanguagePair.kt:3-6`, `RuntimeConfiguration.kt:44-49` in the same directory; `app/src/main/res/values-ru/strings.xml:118-125,138`.
+
+### Listening
+- **Definition**: Foreground, one-way speech translation that shows completed translations progressively while capture continues and never plays speech output.
+- **NOT**: Conversation, saved transcripts, or background capture.
+- **Related**: Language pair, Speech segment, Utterance recognition.
 
 ### Pivot translation
 - **Definition**: A translation path for which the engine reports an intermediate language, `via`.

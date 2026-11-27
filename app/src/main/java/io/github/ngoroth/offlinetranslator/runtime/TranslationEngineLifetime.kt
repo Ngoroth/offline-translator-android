@@ -23,11 +23,16 @@ internal class TranslationEngineLifetime(
     private val leases = mutableSetOf<Lease>()
     private val noArtifactUpdate = TranslationArtifactUpdateState()
 
-    fun lease(engineId: String, pairs: Set<LanguagePair>): TranslationEngine {
+    fun listeningLease(engineId: String, direction: LanguagePair): TranslationEngine =
+        lease(engineId, setOf(direction), exact = true)
+
+    fun lease(engineId: String, pairs: Set<LanguagePair>): TranslationEngine = lease(engineId, pairs, exact = false)
+
+    private fun lease(engineId: String, pairs: Set<LanguagePair>, exact: Boolean): TranslationEngine {
         registry.validate(engineId, pairs)
         val selected = pairs.toSet()
         val pair = selected.first()
-        val coverage = setOf(pair, pair.reverse())
+        val coverage = if (exact) selected else setOf(pair, pair.reverse())
         require(selected.all { it in coverage }) { "Select one unordered language pair" }
         return synchronized(lock) {
             check(!closed)

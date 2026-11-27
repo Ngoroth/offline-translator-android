@@ -203,4 +203,14 @@
     <string name="conversation_recognition_install_error">无法打开所选识别服务的语言安装程序。</string>
     <string name="conversation_recognition_install_hint">请安装缺少的语言，然后返回重新检查就绪状态。</string>
     <string name="conversation_recognition_service_unavailable">所选识别服务不可用。请在高级设置中选择已安装的服务。</string>
+    <string name="mode_listening">听译</string>
+    <string name="listening_source">讲话语言</string>
+    <string name="listening_target">翻译语言</string>
+    <string name="listening_stop">停止</string>
+    <string name="listening_microphone">麦克风已开启</string>
+    <string name="listening_latest">跳至最新</string>
+    <string name="listening_gap">部分讲话已跳过。</string>
+    <string name="listening_permission">请允许使用麦克风以开始听译。</string>
+    <string name="listening_interrupted">听译已中断，请重新开始。</string>
+    <string name="listening_help">讲话时即可阅读译文。停止后仍会译完已接收的语音。仅显示最近的译文，不保存也不朗读。</string>
 </resources>

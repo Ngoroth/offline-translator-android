@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.core.Serializer
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import io.github.ngoroth.offlinetranslator.core.AppSettings
+import io.github.ngoroth.offlinetranslator.core.LanguagePair
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -94,6 +95,29 @@ class AppSettingsRepository internal constructor(
             if (!isFresh()) latest else {
                 applied = true
                 latest.copy(speechOutputEnabled = enabled)
+            }
+        }
+        if (applied) {
+            mutableState.value = SettingsLoadState(settings = saved, loading = false)
+            notice.value = false
+        }
+        return applied
+    }
+
+    /** A null expected pair seeds from the same document that receives the patch. */
+    internal suspend fun updateListeningLanguagePair(
+        expectedPair: LanguagePair?,
+        selectedPair: LanguagePair?,
+        isFresh: () -> Boolean,
+    ): Boolean {
+        require((expectedPair == null) == (selectedPair == null))
+        current()
+        check(!closed)
+        var applied = false
+        val saved = store.updateData { latest ->
+            if (latest.listeningLanguagePair != expectedPair || !isFresh()) latest else {
+                applied = true
+                latest.copy(listeningLanguagePair = selectedPair ?: latest.languagePair)
             }
         }
         if (applied) {

@@ -203,4 +203,14 @@
     <string name="conversation_recognition_install_error">Tidak dapat membuka penginstal bahasa dari layanan pengenalan yang dipilih.</string>
     <string name="conversation_recognition_install_hint">Instal bahasa yang belum tersedia, lalu kembali untuk memeriksa kesiapan lagi.</string>
     <string name="conversation_recognition_service_unavailable">Layanan pengenalan yang dipilih tidak tersedia. Pilih layanan yang terinstal di setelan lanjutan.</string>
+    <string name="mode_listening">Dengarkan</string>
+    <string name="listening_source">Bahasa ucapan</string>
+    <string name="listening_target">Bahasa terjemahan</string>
+    <string name="listening_stop">Berhenti</string>
+    <string name="listening_microphone">Mikrofon aktif</string>
+    <string name="listening_latest">Ke terbaru</string>
+    <string name="listening_gap">Sebagian ucapan terlewat.</string>
+    <string name="listening_permission">Izinkan akses mikrofon untuk memulai.</string>
+    <string name="listening_interrupted">Sesi terputus. Mulai lagi.</string>
+    <string name="listening_help">Baca terjemahan selagi pembicara melanjutkan. Saat dihentikan, ucapan yang sudah diterima tetap diterjemahkan. Hanya terjemahan terbaru yang tampil; tidak ada yang disimpan atau dibacakan.</string>
 </resources>

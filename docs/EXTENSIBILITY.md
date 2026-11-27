@@ -8,7 +8,7 @@ Prepare selected resources explicitly, then run inference offline. Conversation 
 | Area | Responsibility and starting point |
 | --- | --- |
 | `app` | Compose screens, settings and selected resource ownership: `runtime/AppRuntime.kt`, `runtime/RuntimeOwner.kt`. |
-| `core` | Contracts and bounded session state: `ConversationPipeline.kt`, `TranslationEngine.kt`. `SpeechToTextPipeline.kt` is a separate evaluation/library consumer, not the Text screen. |
+| `core` | Contracts and bounded session state: `ConversationPipeline.kt`, `TranslationEngine.kt`. `SpeechToTextPipeline.kt` is used by Listening and evaluation, not the Text screen. |
 | `engine-tencent` | Shared pinned GGUF preparation and owner-scoped embedded CPU llama.cpp JNI inference. |
 | `engine-mozilla` | Selected bilingual model-file preparation and owner-scoped native Bergamot inference, with explicit English pivots. |
 | `speech-models` | Shared strict catalog parsing, verified model storage, download/extraction and selected capture/output projection. |
@@ -27,7 +27,15 @@ For a focused change, start with the recipes below: [text language](#1-add-a-tex
 - `ConversationRuntimeOwner` constructs `ConversationPipeline`. The current contracts process completed `SpeechSegment`/utterance inputs: `ConversationRecognitionEngine.recognize(segment)`, `TranslationEngine.translate(pair, text)`, and `ConversationSpeechOutput.speak(language, text, onPlaybackStarted)`. The recognition result is either a directed `RecognizedUtterance` or retained text in `UndeterminedLanguage`; the pair-level contract does not mandate a detector before ASR. Online ASR adapter families do not by themselves establish an incremental end-to-end conversation API.
 - `AppRuntime` constructs common production Sherpa capture/VAD, exactly one selected Android or Whisper recognizer and exactly one Android/Piper output adapter. Recognition always requires real readiness; output readiness and voice resources are required only when speech output is enabled. Every acquired stage still requires awaitable release. Start always requires capture, recognition and translation resources.
 - `LanguageCatalog` contains 17 languages: `en,vi,es,id,it,zh,ko,de,pl,pt,ru,th,tr,fr,hi,ja,nl`. `AndroidSpeechLocales` is the single ASR/TTS platform mapping; Dutch uses `nl-NL`. Chinese is `cmn-Hans-CN` recognition and `zh-Hans-CN` output, with Mainland CN/Hans-or-unspecified-script voice eligibility and no Hant/TW/HK/MO substitution. Catalog support and actual installed service resources are separate.
-- Immutable `AppSettings.languagePair` is the only ordered pair on both main screens. Basic Settings contains the shared translator, interface language and voice speed; recognition/service, output, end-of-speech silence and Reset are advanced. `ConversationSessionConfig` derives both directions; Whisper selects one shared ASR ID and System no native recognition IDs. Piper alone selects native TTS IDs and retains RU/EN coverage; voice resolution is deferred while output is disabled. Wider Whisper ASR does not install voices. VAD is fixed internally, without a model selector. System resources cannot be represented by fictional native model-store rows. An uncovered voice pair may remain valid for Text or silent Conversation when recognition and translation support it.
+- Immutable `AppSettings.languagePair` is the ordered pair shared by Conversation and Text. Basic Settings contains the shared translator, interface language and voice speed; recognition/service, output, end-of-speech silence and Reset are advanced. `ConversationSessionConfig` derives both directions; Whisper selects one shared ASR ID and System no native recognition IDs. Piper alone selects native TTS IDs and retains RU/EN coverage; voice resolution is deferred while output is disabled. Wider Whisper ASR does not install voices. VAD is fixed internally, without a model selector. System resources cannot be represented by fictional native model-store rows. An uncovered voice pair may remain valid for Text or silent Conversation when recognition and translation support it.
+
+### Listening ownership and capture
+
+Listening uses an optional schema-7 listeningLanguagePair with the same ordered-pair validation. First entry seeds it from the latest shared pair inside DataStore. Apply and Reset preserve both pairs. Restore original settings before downgrading: older binaries reject unknown fields.
+
+The exclusive foreground owner uses the shared Whisper/System preference. Only a forward directed result is translated. Its lease requires exact forward coverage; Text and Conversation retain bidirectional coverage. Listening constructs no speech output. Local checks never install resources.
+
+Only Listening scores Silero with 64 samples of context per 512 new samples. A 12-second checkpoint retains recurrent and endpoint state. Stop releases capture before draining three live plus two stop-only queued emissions. Lifecycle revocation cancels work and joins release. Failed chunks and overflow are disclosed; the evaluator retains its retry policy. Only 30 recent rows remain in memory.
 
 ### Translation Method Is Not Translation Quality
 

@@ -29,6 +29,45 @@ import java.util.concurrent.atomic.AtomicInteger
 class AppSettingsRepositoryTest {
     @get:Rule val temp = TemporaryFolder()
 
+    @Test fun listeningSeedsFromLatestSharedPairThenReopensIndependently() = runBlocking {
+        val file = File(temp.root, "listening-settings.json")
+        file.writeText(AppSettingsTestFixtures.document().toString())
+        val shared = LanguagePair(LanguageCatalog.DUTCH, LanguageCatalog.ENGLISH)
+        val selected = shared.reverse()
+        val repository = AppSettingsRepository(file)
+        try {
+            val old = repository.current()
+            assertEquals(AppSettingsTestFixtures.selected, old)
+            repository.save(old.copy(languagePair = shared))
+            assertFalse(repository.updateListeningLanguagePair(null, null) { false })
+            assertTrue(repository.updateListeningLanguagePair(null, null) { true })
+            assertEquals(shared, repository.current().listeningLanguagePair)
+            assertFalse(repository.updateListeningLanguagePair(null, null) { true })
+            assertTrue(repository.updateListeningLanguagePair(shared, selected) { true })
+            assertFalse(repository.updateListeningLanguagePair(shared, shared) { true })
+            repository.save(repository.current().copy(languagePair = old.languagePair))
+        } finally { repository.closeAndJoin() }
+        val reopened = AppSettingsRepository(file)
+        try {
+            assertEquals(AppSettingsTestFixtures.selected.copy(listeningLanguagePair = selected), reopened.current())
+            assertFalse(reopened.corruptionNotice.value)
+        } finally { reopened.closeAndJoin() }
+    }
+
+    @Test fun invalidPresentListeningPairIsRejected() = runBlocking {
+        for (invalid in listOf(JSONObject.NULL, JSONObject("""{"source":"en","target":"en"}"""),
+            JSONObject("""{"source":"en","target":"ru","extra":true}"""))) {
+            val bytes = AppSettingsTestFixtures.document().put("listeningLanguagePair", invalid)
+                .toString().toByteArray()
+            try {
+                AppSettingsSerializer().readFrom(bytes.inputStream())
+                throw AssertionError("Invalid Listening pair was accepted")
+            } catch (_: androidx.datastore.core.CorruptionException) {
+                // Absent is compatible, but present must be a valid ordered pair.
+            }
+        }
+    }
+
     @Test fun liveOutputPatchPreservesLatestPairSetupAndPreferencesAcrossReopening() = runBlocking {
         val file = File(temp.root, "output-settings.json")
         val repository = AppSettingsRepository(file)

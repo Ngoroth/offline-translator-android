@@ -203,4 +203,14 @@
     <string name="conversation_recognition_install_error">선택한 인식 서비스의 언어 설치 화면을 열 수 없습니다.</string>
     <string name="conversation_recognition_install_hint">누락된 언어를 설치한 후 돌아와서 준비 상태를 다시 확인하세요.</string>
     <string name="conversation_recognition_service_unavailable">선택한 인식 서비스를 사용할 수 없습니다. 고급 설정에서 설치된 서비스를 선택하세요.</string>
+    <string name="mode_listening">듣기</string>
+    <string name="listening_source">말하는 언어</string>
+    <string name="listening_target">번역 언어</string>
+    <string name="listening_stop">중지</string>
+    <string name="listening_microphone">마이크 켜짐</string>
+    <string name="listening_latest">최신으로</string>
+    <string name="listening_gap">일부 발화를 건너뛰었습니다.</string>
+    <string name="listening_permission">시작하려면 마이크 사용을 허용하세요.</string>
+    <string name="listening_interrupted">듣기가 중단되었습니다. 다시 시작하세요.</string>
+    <string name="listening_help">발표가 이어지는 동안 번역을 읽을 수 있습니다. 중지하면 이미 받은 발화까지 번역합니다. 최근 번역만 표시하며 저장하거나 소리 내어 읽지 않습니다.</string>
 </resources>

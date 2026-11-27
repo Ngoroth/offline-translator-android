@@ -203,4 +203,14 @@
     <string name="conversation_recognition_install_error">選択した認識サービスの言語インストール画面を開けませんでした。</string>
     <string name="conversation_recognition_install_hint">不足している言語をインストールしてから戻り、準備状態を再確認してください。</string>
     <string name="conversation_recognition_service_unavailable">選択した認識サービスは利用できません。詳細設定でインストール済みのサービスを選択してください。</string>
+    <string name="mode_listening">聞く</string>
+    <string name="listening_source">話される言語</string>
+    <string name="listening_target">翻訳先の言語</string>
+    <string name="listening_stop">停止</string>
+    <string name="listening_microphone">マイクはオンです</string>
+    <string name="listening_latest">最新へ</string>
+    <string name="listening_gap">一部の発話をスキップしました。</string>
+    <string name="listening_permission">開始するにはマイクの使用を許可してください。</string>
+    <string name="listening_interrupted">聞き取りが中断されました。もう一度開始してください。</string>
+    <string name="listening_help">話が続いている間に翻訳を読めます。停止後も受け取った音声は最後まで翻訳します。最近の翻訳のみを表示し、保存や読み上げはしません。</string>
 </resources>

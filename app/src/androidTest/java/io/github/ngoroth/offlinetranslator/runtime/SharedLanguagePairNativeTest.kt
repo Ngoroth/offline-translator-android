@@ -39,6 +39,7 @@ internal suspend fun commitNativeSettings(runtime: AppRuntime, selected: AppSett
     assertTrue(runtime.owners.saveIfUnowned {
         runtime.settings.save(runtime.settings.current().copy(
             translationSetupComplete = selected.translationSetupComplete,
+            listeningLanguagePair = selected.listeningLanguagePair,
             speechOutputEnabled = selected.speechOutputEnabled,
         ))
         true

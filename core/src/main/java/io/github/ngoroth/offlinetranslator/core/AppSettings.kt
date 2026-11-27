@@ -21,6 +21,7 @@ data class AppSettings(
     val vadMinSilenceMs: Int = 700,
     val ttsSpeedPercent: Int = 100,
     val speechRecognitionService: String? = null,
+    val listeningLanguagePair: LanguagePair? = null,
 ) {
     fun textConfig(): TextRuntimeConfig = TextRuntimeConfig(languagePair, translationEngineId)
     fun conversationConfig(): ConversationSessionConfig = ConversationSessionConfig(

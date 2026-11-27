@@ -662,7 +662,7 @@ private fun failureLabel(value: ConversationFailure) = when (value) {
     ConversationFailure.PLAYBACK_FAILED -> R.string.conversation_failure_playback
 }
 
-private fun recognitionReadinessLabel(readiness: SpeechRecognitionReadiness, explicitService: Boolean): Int = when (readiness) {
+internal fun recognitionReadinessLabel(readiness: SpeechRecognitionReadiness, explicitService: Boolean): Int = when (readiness) {
     SpeechRecognitionReadiness.READY -> R.string.conversation_recognition_ready
     SpeechRecognitionReadiness.MISSING_LOCAL_MODEL -> R.string.conversation_recognition_missing_model
     SpeechRecognitionReadiness.UNSUPPORTED -> R.string.conversation_recognition_unsupported

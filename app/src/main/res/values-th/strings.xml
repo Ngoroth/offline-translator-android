@@ -203,4 +203,14 @@
     <string name="conversation_recognition_install_error">ไม่สามารถเปิดตัวติดตั้งภาษาของบริการรู้จำเสียงที่เลือกได้</string>
     <string name="conversation_recognition_install_hint">ติดตั้งภาษาที่ขาดอยู่ แล้วกลับมาตรวจสอบความพร้อมอีกครั้ง</string>
     <string name="conversation_recognition_service_unavailable">บริการรู้จำเสียงที่เลือกไม่พร้อมใช้งาน เลือกบริการที่ติดตั้งไว้ในการตั้งค่าขั้นสูง</string>
+    <string name="mode_listening">ฟัง</string>
+    <string name="listening_source">ภาษาที่พูด</string>
+    <string name="listening_target">ภาษาที่แปล</string>
+    <string name="listening_stop">หยุด</string>
+    <string name="listening_microphone">เปิดไมโครโฟนอยู่</string>
+    <string name="listening_latest">ไปยังล่าสุด</string>
+    <string name="listening_gap">ข้ามคำพูดบางส่วนแล้ว</string>
+    <string name="listening_permission">อนุญาตให้ใช้ไมโครโฟนเพื่อเริ่ม</string>
+    <string name="listening_interrupted">การฟังหยุดชะงัก โปรดเริ่มใหม่</string>
+    <string name="listening_help">อ่านคำแปลขณะที่ผู้พูดยังพูดต่อ เมื่อหยุด ระบบจะแปลเสียงที่ได้รับแล้วให้เสร็จ แสดงเฉพาะคำแปลล่าสุดโดยไม่บันทึกหรืออ่านออกเสียง</string>
 </resources>
