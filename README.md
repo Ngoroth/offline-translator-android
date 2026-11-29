@@ -1,11 +1,12 @@
 <h1 align="center">Offline Conversation Translator</h1>
 
 <p align="center">
-  <strong>Share one Android phone and take turns speaking in two languages.</strong><br>
-  Download the models first, then translate speech and text without a connection.
+  <strong>Talk face to face, follow a tour guide, or translate a typed phrase.</strong><br>
+  One Android phone does the translating. Download your languages before you go offline.
 </p>
 
 <p align="center">
+  <a href="#three-ways-to-translate">Modes</a> ·
   <a href="#see-it-working">Demo</a> ·
   <a href="#first-run">First run</a> ·
   <a href="#build-and-run">Build from source</a> ·
@@ -16,6 +17,14 @@
   <img src="docs/media/google-play/feature-graphic-1024x500.png" width="700" alt="Illustration of an English question about a train station translated into Russian">
 </p>
 
+## Three ways to translate
+
+**Conversation · Take turns on one phone.** Ask a question at a ticket counter and let the other person answer in their language. Both can read the translation; turn on the speaker to hear it too.
+
+**Listening · Follow a lecture or tour.** Choose a direction just for Listening. Read translations in chunks while the speaker continues; nothing is read aloud. The feed marks skipped speech if the phone falls behind. **Stop** finishes the speech already captured; leaving the tab clears the feed.
+
+**Text · Show someone a phrase.** Type a question and tap **Translate**. Text shares its two languages with Conversation but needs neither the microphone nor a voice pack.
+
 ## See it working
 
 <p align="center">
@@ -23,28 +32,31 @@
   <a href="docs/media/tencent/text-translation.png"><img src="docs/media/tencent/text-translation.png" width="240" alt="Text: an English question translated into Russian without the microphone"></a>
 </p>
 
-**[Watch the 24-second offline demo with sound](docs/media/tencent/offline-conversation.mp4)**
+**[Watch an offline conversation with sound · 24 seconds](docs/media/tencent/offline-conversation.mp4)**
 
-Captured on a prepared Android emulator with networking disabled. The recording uses test audio fed through Whisper, Tencent Hy-MT2 and local Android speech output, at original speed. It is not a live-microphone demo or a recording of the current Hy-MT3 model. [Capture details and limits](docs/media/tencent/README.md).
+In the recording, Whisper recognizes “Turn to the right,” Tencent translates it into Russian, and Android reads the result aloud. The screenshots and video are from an earlier **Hy-MT2** build. The video uses recorded test speech on a disconnected emulator at original speed; it is not live microphone footage or a Hy-MT3 benchmark. [How it was captured](docs/media/tencent/README.md).
 
 ## First run
 
-This is a development project. [Build and install the debug APK](#build-and-run) on Android 14 or later.
+On **Android 14 or later**, [build and install the debug APK](#build-and-run). For a first translation, you don't need the microphone:
 
-1. On first launch, choose **Mozilla** or **Tencent Hy-MT3**, then select your two languages.
-2. While connected to Wi-Fi, open **Conversation** and tap **Prepare languages**. Follow the prompts for any missing speech resources. If you only need typed translation, prepare the translation models in **Text** instead.
-3. When preparation is complete, disconnect. Start **Conversation** and grant microphone permission, or enter a phrase in **Text**.
+1. Choose **Mozilla** or **Tencent Hy-MT3** on first launch. In **Text**, select **English → Russian**.
+2. On Wi-Fi, prepare the translation model when prompted. Wait for preparation to finish.
+3. Disconnect, type **Where is the train station?**, and tap **Translate**. The Russian translation appears below the input.
 
-In **Conversation**, either person can speak a turn. The app shows the original and translated text and, if the speaker is enabled, reads the translation aloud before listening again. Turn the speaker off to use Conversation without offline voices. It does not translate simultaneously or reliably support interrupting playback by speaking.
+For speech, open **Conversation** or **Listening** and prepare the missing speech resources while you still have Wi-Fi. Grant microphone access when you start. Listening never needs a voice pack; Conversation can also work silently with the speaker off.
 
-For a lecture or tour, open **Listening** and choose the spoken language and the language you want to read. Translations appear as speech continues, without playback. **Stop** releases the microphone and finishes processing accepted speech. Recent translations stay on screen until you leave the tab. Listening remembers its direction separately from Conversation and Text.
+<details>
+<summary>Changing or downgrading an existing installation</summary>
 
-If you plan to downgrade, back up your settings before opening Listening for the first time: older builds cannot read the saved Listening pair.
+You can change the translator in Settings without downloading models automatically. If you plan to return to an older build, back up its settings before opening Listening for the first time: older builds cannot read the saved Listening pair.
+
+</details>
 
 <details>
 <summary>Supported languages</summary>
 
-Chinese (Mainland Simplified Mandarin), Dutch, English, French, German, Hindi, Indonesian, Italian, Japanese, Korean, Polish, Portuguese, Russian, Spanish, Thai, Turkish and Vietnamese. The same language pair is used in Conversation and Text. Android recognition and voice availability depend on the device and installed services.
+Chinese (Mainland Simplified Mandarin), Dutch, English, French, German, Hindi, Indonesian, Italian, Japanese, Korean, Polish, Portuguese, Russian, Spanish, Thai, Turkish and Vietnamese. Android recognition and voice availability depend on the device and installed services.
 
 </details>
 
