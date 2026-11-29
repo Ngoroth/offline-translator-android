@@ -4,6 +4,9 @@ interface SpeechCaptureListener {
     /** Must return promptly; the capture implementation may call this from its reader thread. */
     fun onSegment(segment: SpeechSegment)
 
+    /** Additional terminal emissions delivered by stop(true), before its returned tail. */
+    fun onFinalSegment(segment: SpeechSegment) = onSegment(segment)
+
     /** A failed source must stop reading and release its microphone before reporting the error. */
     fun onFailure(reason: SpeechCaptureFailure)
 }

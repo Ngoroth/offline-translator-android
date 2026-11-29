@@ -13,7 +13,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 class SherpaSpeechSegmenter private constructor(
     private val vad: Vad,
     private val speechEndTime: (Long) -> Pair<Long, Boolean>?,
-) : AutoCloseable {
+) : PcmSegmenter {
     private val frame = FloatArray(FRAME_SAMPLES)
     private val history = PcmHistory(HISTORY_SAMPLES)
     private var frameSize = 0
@@ -35,10 +35,10 @@ class SherpaSpeechSegmenter private constructor(
         private set
 
     @Synchronized
-    fun accept(
+    override fun accept(
         input: ShortArray,
-        offset: Int = 0,
-        count: Int = input.size - offset,
+        offset: Int,
+        count: Int,
         onSegment: (SpeechSegment) -> Unit,
     ) {
         check(!closed.get()) { "Segmenter is closed" }
@@ -61,7 +61,7 @@ class SherpaSpeechSegmenter private constructor(
 
     /** Emits every remaining segment once. Further input is rejected. */
     @Synchronized
-    fun flush(onSegment: (SpeechSegment) -> Unit) {
+    override fun flush(onSegment: (SpeechSegment) -> Unit) {
         check(!closed.get()) { "Segmenter is closed" }
         if (flushed) return
         flushed = true
@@ -135,6 +135,18 @@ class SherpaSpeechSegmenter private constructor(
         private const val PRE_ROLL_SAMPLES = SpeechSegment.SAMPLE_RATE_HZ * PRE_ROLL_MILLISECONDS / 1_000
         private const val POST_ROLL_SAMPLES = SpeechSegment.SAMPLE_RATE_HZ * POST_ROLL_MILLISECONDS / 1_000
         private const val HISTORY_SAMPLES = SpeechSegment.MAX_SAMPLE_COUNT + SpeechSegment.SAMPLE_RATE_HZ
+
+        suspend fun createListening(store: SpeechModelStore, vadModelId: String, vadMinSilenceMs: Int): ListeningSegmenter {
+            val definition = store.catalog.model(vadModelId)
+            val config = SherpaModelFactories.selectedVadConfig(store, definition, vadMinSilenceMs)
+            val selected = config.sileroVadModelConfig
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            val vad = Vad(config = config)
+            return try {
+                ListeningSegmenter(selected.threshold, kotlin.math.ceil(selected.minSpeechDuration * 16_000).toInt(),
+                    vadMinSilenceMs * 16, vad::compute, vad::release)
+            } catch (failure: Throwable) { vad.release(); throw failure }
+        }
 
         suspend fun create(
             store: SpeechModelStore,

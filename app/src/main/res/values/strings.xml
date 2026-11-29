@@ -203,4 +203,14 @@
     <string name="conversation_recognition_install_error">Could not open the selected recognition service\'s language installer.</string>
     <string name="conversation_recognition_install_hint">Install the missing language, then return to recheck readiness.</string>
     <string name="conversation_recognition_service_unavailable">The selected recognition service is unavailable. Choose an installed service in advanced settings.</string>
+    <string name="mode_listening">Listening</string>
+    <string name="listening_source">Speech language</string>
+    <string name="listening_target">Translation language</string>
+    <string name="listening_stop">Stop</string>
+    <string name="listening_microphone">Microphone on</string>
+    <string name="listening_latest">Latest</string>
+    <string name="listening_gap">Some speech was skipped.</string>
+    <string name="listening_permission">Allow microphone access to start.</string>
+    <string name="listening_interrupted">Listening interrupted. Start again.</string>
+    <string name="listening_help">Read translations as the speaker continues. Stop finishes accepted speech. Only recent translations stay on this tab; nothing is saved or read aloud.</string>
 </resources>

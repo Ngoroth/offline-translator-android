@@ -317,6 +317,56 @@ class ConversationRuntimeOwner(
     }
 }
 
+internal class ListeningRuntimeOwner(
+    val pair: LanguagePair,
+    private val capture: SpeechCaptureEngine,
+    val recognition: ConversationRecognitionEngine,
+    nativeModels: ConversationModelRepository,
+    val translation: TranslationEngine,
+    private val scope: CoroutineScope,
+) : RuntimeOwner {
+    private val selected = ConversationResources(nativeModels, recognition)
+    val models = object : SpeechModelRepository {
+        override val models = selected.models
+        override suspend fun install() = selected.install(false)
+        override suspend fun isReady(pair: LanguagePair) = pair == this@ListeningRuntimeOwner.pair && selected.isConversationReady(false)
+        override fun close() = selected.close()
+    }
+    val downloadPackages = selected.downloadPackages
+    private val directed = object : SpeechRecognitionEngine {
+        override suspend fun recognize(pair: LanguagePair, segment: SpeechSegment): String {
+            val result = recognition.recognize(segment)
+            if (result !is RecognizedUtterance || result.direction != pair) throw UnsupportedSpeechLanguageException()
+            return result.text
+        }
+        override fun close() = recognition.close()
+    }
+    val pipeline = SpeechToTextPipeline(capture, directed, models, translation, scope, continueOnSegmentFailure = true)
+    override val isBusy get() = pipeline.state.value.sessionActive
+    override val activity = pipeline.state.map { it.sessionActive }.stateIn(scope, SharingStarted.Eagerly, false)
+    private val closeLock = Mutex()
+    private var result: Result<Unit>? = null
+
+    override fun interrupt() { pipeline.revoke(); scope.cancel() }
+    override suspend fun closeAndJoin(): Result<Unit> = withContext(NonCancellable) {
+        closeLock.withLock {
+            result?.let { return@withLock it }
+            var failure: Throwable? = null
+            suspend fun release(action: suspend () -> Unit) {
+                try { action() } catch (e: Throwable) { failure = appendReleaseFailure(failure, e) }
+            }
+            release { interrupt() }
+            release { scope.coroutineContext[Job]?.join() }
+            release { pipeline.clear() }
+            release { capture.closeAndJoin() }
+            release { recognition.closeAndJoin() }
+            release { translation.closeAndJoin() }
+            release { models.close() }
+            (failure?.let { Result.failure<Unit>(it) } ?: Result.success(Unit)).also { result = it }
+        }
+    }
+}
+
 private class ConversationResources(
     private val native: ConversationModelRepository,
     private val recognition: ConversationRecognitionEngine,

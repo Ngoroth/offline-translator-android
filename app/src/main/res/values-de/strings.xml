@@ -203,4 +203,14 @@
     <string name="conversation_recognition_install_error">Das Sprachinstallationsprogramm des ausgewählten Erkennungsdienstes konnte nicht geöffnet werden.</string>
     <string name="conversation_recognition_install_hint">Installiere die fehlende Sprache und kehre dann zurück, um die Bereitschaft erneut zu prüfen.</string>
     <string name="conversation_recognition_service_unavailable">Der ausgewählte Erkennungsdienst ist nicht verfügbar. Wähle in den erweiterten Einstellungen einen installierten Dienst.</string>
+    <string name="mode_listening">Zuhören</string>
+    <string name="listening_source">Gesprochene Sprache</string>
+    <string name="listening_target">Zielsprache</string>
+    <string name="listening_stop">Stopp</string>
+    <string name="listening_microphone">Mikrofon an</string>
+    <string name="listening_latest">Zum neuesten</string>
+    <string name="listening_gap">Ein Teil der Rede wurde übersprungen.</string>
+    <string name="listening_permission">Zum Starten Mikrofonzugriff erlauben.</string>
+    <string name="listening_interrupted">Zuhören unterbrochen. Erneut starten.</string>
+    <string name="listening_help">Lesen Sie die Übersetzung, während weitergesprochen wird. Beim Stoppen wird erfasste Sprache fertig übersetzt. Nur die neuesten Übersetzungen bleiben hier; nichts wird gespeichert oder vorgelesen.</string>
 </resources>

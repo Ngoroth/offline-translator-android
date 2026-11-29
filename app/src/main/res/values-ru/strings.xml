@@ -203,4 +203,14 @@
     <string name="conversation_recognition_install_error">Не удалось открыть установщик языков выбранной службы распознавания.</string>
     <string name="conversation_recognition_install_hint">Установите недостающий язык, затем вернитесь и проверьте готовность снова.</string>
     <string name="conversation_recognition_service_unavailable">Выбранная служба распознавания недоступна. Выберите установленную службу в расширенных настройках.</string>
+    <string name="mode_listening">Слушать</string>
+    <string name="listening_source">Язык речи</string>
+    <string name="listening_target">Язык перевода</string>
+    <string name="listening_stop">Стоп</string>
+    <string name="listening_microphone">Микрофон включён</string>
+    <string name="listening_latest">К последнему</string>
+    <string name="listening_gap">Часть речи пропущена.</string>
+    <string name="listening_permission">Чтобы начать, разрешите доступ к микрофону.</string>
+    <string name="listening_interrupted">Прослушивание прервано. Начните снова.</string>
+    <string name="listening_help">Читайте перевод, пока человек говорит. После остановки принятая речь будет переведена. На вкладке остаются только последние переводы; приложение ничего не сохраняет и не озвучивает.</string>
 </resources>

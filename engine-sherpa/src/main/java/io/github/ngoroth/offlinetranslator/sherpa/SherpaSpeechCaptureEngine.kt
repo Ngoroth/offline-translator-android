@@ -31,6 +31,7 @@ class SherpaSpeechCaptureEngine(
     private val models: SpeechModelStore,
     private val vadModelId: String,
     private val vadMinSilenceMs: Int,
+    private val listening: Boolean = false,
 ) : SpeechCaptureEngine {
     private val microphone = AndroidMicrophoneSource(context)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -47,7 +48,7 @@ class SherpaSpeechCaptureEngine(
 
     private class Running(
         val mic: AndroidMicrophoneSource.Session,
-        val segmenter: SherpaSpeechSegmenter,
+        val segmenter: PcmSegmenter,
         val listener: SpeechCaptureListener,
     ) {
         lateinit var job: Job
@@ -62,7 +63,7 @@ class SherpaSpeechCaptureEngine(
         val generation = synchronized(microphoneOwnership) { interruptionGeneration }
         var mic: AndroidMicrophoneSource.Session? = null
         // Load native VAD before acquiring the microphone; Stop can revoke a pending start.
-        val segmenter = SherpaSpeechSegmenter.create(
+        val segmenter = if (listening) SherpaSpeechSegmenter.createListening(models, vadModelId, vadMinSilenceMs) else SherpaSpeechSegmenter.create(
             models, vadModelId, vadMinSilenceMs, speechEndTime = { mic?.speechEndTime(it) },
         )
         val context = coroutineContext
@@ -120,10 +121,10 @@ class SherpaSpeechCaptureEngine(
                 session.segmenter.accept(readBuffer, count = count, onSegment = onSegment)
             }
             if (session.flush && !closed.get()) {
-                val finalSegments = ArrayList<SpeechSegment>(2)
-                session.segmenter.flush(finalSegments::add)
-                finalSegments.dropLast(1).forEach(session.listener::onSegment)
-                session.tail = finalSegments.lastOrNull()
+                session.segmenter.flush { next ->
+                    session.tail?.let(session.listener::onFinalSegment)
+                    session.tail = next
+                }
             }
         } catch (cancelled: CancellationException) {
             throw cancelled

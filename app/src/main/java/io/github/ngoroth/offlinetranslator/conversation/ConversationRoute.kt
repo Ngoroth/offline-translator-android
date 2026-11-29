@@ -214,7 +214,8 @@ fun ConversationRoute(
     val state = shown?.state?.collectAsStateWithLifecycle()?.value ?: ConversationState()
     val statuses = shown?.modelStatuses?.collectAsStateWithLifecycle()?.value ?: emptyList()
     val downloadPackages = shown?.downloadPackages?.collectAsStateWithLifecycle()?.value ?: emptyList()
-    val preparation = shown?.preparation?.collectAsStateWithLifecycle()?.value ?: ConversationPreparation.CHECKING
+    val preparation = shown?.preparation?.collectAsStateWithLifecycle()?.value
+        ?: if (conversationProblem != null) ConversationPreparation.IDLE else ConversationPreparation.CHECKING
     val ready = shown?.ready?.collectAsStateWithLifecycle()?.value ?: false
     val permissionDenied = shown?.permissionDenied?.collectAsStateWithLifecycle()?.value ?: false
     val outputReadiness = shown?.outputReadiness?.collectAsStateWithLifecycle()?.value

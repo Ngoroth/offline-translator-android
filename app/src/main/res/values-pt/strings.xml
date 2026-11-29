@@ -203,4 +203,14 @@
     <string name="conversation_recognition_install_error">Não foi possível abrir o instalador de idiomas do serviço de reconhecimento selecionado.</string>
     <string name="conversation_recognition_install_hint">Instale o idioma em falta e volte para verificar se está pronto.</string>
     <string name="conversation_recognition_service_unavailable">O serviço de reconhecimento selecionado está indisponível. Escolha um serviço instalado nas configurações avançadas.</string>
+    <string name="mode_listening">Ouvir</string>
+    <string name="listening_source">Idioma da fala</string>
+    <string name="listening_target">Idioma da tradução</string>
+    <string name="listening_stop">Parar</string>
+    <string name="listening_microphone">Microfone ligado</string>
+    <string name="listening_latest">Ir para a última</string>
+    <string name="listening_gap">Parte da fala foi omitida.</string>
+    <string name="listening_permission">Permita o acesso ao microfone para começar.</string>
+    <string name="listening_interrupted">Escuta interrompida. Comece novamente.</string>
+    <string name="listening_help">Leia a tradução enquanto a pessoa fala. Ao parar, a fala já recebida é traduzida. Apenas as traduções recentes ficam aqui; nada é salvo ou lido em voz alta.</string>
 </resources>

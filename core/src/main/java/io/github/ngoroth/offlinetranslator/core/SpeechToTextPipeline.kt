@@ -88,10 +88,19 @@ class SpeechToTextPipeline(
     private val models: SpeechModelRepository,
     private val translation: TranslationEngine,
     private val ownerScope: CoroutineScope,
+    private val continueOnSegmentFailure: Boolean = false,
 ) {
     private val controlMutex = Mutex()
     private val identifiers = AtomicLong(1L)
     @Volatile private var activeSession: Session? = null
+    @Volatile private var revoked = false
+
+    /** Permanently revoke this route before its joined, suspending teardown. */
+    fun revoke() {
+        revoked = true
+        capture.interruptCurrent()
+        activeSession?.worker?.cancel()
+    }
 
     private val mutableState = MutableStateFlow(SpeechPipelineState())
     val state: StateFlow<SpeechPipelineState> = mutableState.asStateFlow()
@@ -110,6 +119,7 @@ class SpeechToTextPipeline(
         val wake = Channel<Unit>(Channel.CONFLATED)
         var accepting = true
         var closed = false
+        var finalSegments = 0
         var pendingRetry: Work? = null
         var retryRequested = false
         var captureFailure: SpeechPipelineError? = null
@@ -125,7 +135,7 @@ class SpeechToTextPipeline(
 
     /** Checks offline readiness, then starts one explicitly directed microphone session. */
     suspend fun start(direction: LanguagePair): Boolean = controlMutex.withLock {
-        if (activeSession != null) return@withLock false
+        if (revoked || activeSession != null) return@withLock false
 
         val speechReady = try {
             models.isReady(direction)
@@ -164,13 +174,17 @@ class SpeechToTextPipeline(
             return@withLock false
         }
 
+        coroutineContext.ensureActive()
+        if (revoked) return@withLock false
         val session = Session(identifiers.getAndIncrement(), direction)
         activeSession = session
         mutableState.value = mutableState.value.copy(
             phase = SpeechPipelinePhase.LISTENING,
             direction = direction,
             sessionActive = true,
-            captureActive = true,
+            captureActive = false,
+            transcripts = if (continueOnSegmentFailure) emptyList() else mutableState.value.transcripts,
+            droppedSegments = if (continueOnSegmentFailure) 0 else mutableState.value.droppedSegments,
             error = null,
             queueOverflow = false,
             queuedSegments = 0,
@@ -180,9 +194,11 @@ class SpeechToTextPipeline(
         try {
             capture.start(object : SpeechCaptureListener {
                 override fun onSegment(segment: SpeechSegment) = acceptSegment(session, segment)
+                override fun onFinalSegment(segment: SpeechSegment) = acceptSegment(session, segment, terminal = true)
 
                 override fun onFailure(reason: SpeechCaptureFailure) = failCapture(session, reason)
             })
+            synchronized(session) { if (session.accepting) updateActiveState(session) { it.copy(captureActive = true) } }
             true
         } catch (cancelled: CancellationException) {
             withContext(NonCancellable) { runCatching { capture.stop(flush = false) } }
@@ -205,7 +221,6 @@ class SpeechToTextPipeline(
             session.accepting = false
             mutableState.update { it.copy(
                 phase = SpeechPipelinePhase.STOPPING,
-                captureActive = false,
                 queuedSegments = session.queue.size,
             ) }
         }
@@ -225,7 +240,7 @@ class SpeechToTextPipeline(
 
             synchronized(session) {
                 if (activeSession !== session) return@withContext
-                if (finalSegment != null && !enqueueLocked(session, finalSegment)) {
+                if (finalSegment != null && !enqueueLocked(session, finalSegment, terminal = true)) {
                     mutableState.update { current -> current.copy(
                         queueOverflow = true,
                         droppedSegments = if (current.droppedSegments == Int.MAX_VALUE) Int.MAX_VALUE else current.droppedSegments + 1,
@@ -234,6 +249,7 @@ class SpeechToTextPipeline(
                 session.closed = true
                 mutableState.update { it.copy(
                     phase = if (session.pendingRetry == null) SpeechPipelinePhase.STOPPING else SpeechPipelinePhase.ERROR,
+                    captureActive = false,
                     queuedSegments = session.queue.size,
                 ) }
                 session.wake.trySend(Unit)
@@ -281,11 +297,11 @@ class SpeechToTextPipeline(
         mutableState.value = SpeechPipelineState()
     }
 
-    private fun acceptSegment(session: Session, segment: SpeechSegment) {
+    private fun acceptSegment(session: Session, segment: SpeechSegment, terminal: Boolean = false) {
         if (activeSession !== session) return
         synchronized(session) {
-            if (!session.accepting || activeSession !== session) return
-            if (!enqueueLocked(session, segment)) {
+            if (activeSession !== session || session.closed || (!session.accepting && !continueOnSegmentFailure && !terminal)) return
+            if (!enqueueLocked(session, segment, terminal)) {
                 mutableState.update { current -> current.copy(
                     queueOverflow = true,
                     droppedSegments = if (current.droppedSegments == Int.MAX_VALUE) Int.MAX_VALUE else current.droppedSegments + 1,
@@ -299,8 +315,11 @@ class SpeechToTextPipeline(
     }
 
     /** Caller holds the session monitor. */
-    private fun enqueueLocked(session: Session, segment: SpeechSegment): Boolean {
-        if (session.queue.size >= MAX_QUEUED_SEGMENTS) return false
+    private fun enqueueLocked(session: Session, segment: SpeechSegment, terminal: Boolean): Boolean {
+        if (terminal && continueOnSegmentFailure) {
+            if (session.finalSegments >= 2) return false
+            session.finalSegments++
+        } else if (session.queue.size >= MAX_QUEUED_SEGMENTS) return false
         session.queue.addLast(Work(identifiers.getAndIncrement(), segment))
         return true
     }
@@ -390,7 +409,8 @@ class SpeechToTextPipeline(
                 }
                 work.recognizedText = original
                 work.segment = null
-                if (activeSession !== session) return
+                coroutineContext.ensureActive()
+                if (revoked || activeSession !== session) return
             }
             updateTranscript(session, work.id) {
                 it.copy(original = original, status = SpeechTranscriptStatus.TRANSLATING, error = null)
@@ -413,6 +433,21 @@ class SpeechToTextPipeline(
                 updateActiveState(session) { it.copy(phase = SpeechPipelinePhase.LISTENING, error = null) }
             }
         } catch (cancelled: CancellationException) {
+            if (continueOnSegmentFailure && !revoked && activeSession === session) withContext(NonCancellable) {
+                capture.interruptCurrent()
+                controlMutex.withLock {
+                    if (!revoked && activeSession === session) {
+                        try { capture.stop(flush = false) } finally {
+                            val recognizing = work.recognizedText == null
+                            val stage = if (recognizing) SpeechFailureStage.RECOGNITION else SpeechFailureStage.TRANSLATION
+                            val reason = if (recognizing) SpeechFailureReason.RECOGNITION_FAILED else SpeechFailureReason.TRANSLATION_FAILED
+                            failWork(session, work, stage, reason)
+                            synchronized(session) { session.captureFailure = SpeechPipelineError(stage, reason); session.closed = true }
+                            finish(session)
+                        }
+                    }
+                }
+            }
             throw cancelled
         } catch (_: Exception) {
             val stage = if (work.recognizedText == null) SpeechFailureStage.RECOGNITION else SpeechFailureStage.TRANSLATION
@@ -433,7 +468,7 @@ class SpeechToTextPipeline(
     ) {
         if (activeSession !== session) return
         val error = SpeechPipelineError(stage, reason)
-        synchronized(session) { session.pendingRetry = work }
+        if (!continueOnSegmentFailure) synchronized(session) { session.pendingRetry = work }
         updateTranscript(session, work.id) {
             it.copy(
                 original = work.recognizedText.orEmpty(),
@@ -441,7 +476,12 @@ class SpeechToTextPipeline(
                 error = error,
             )
         }
-        updateActiveState(session) { it.copy(phase = SpeechPipelinePhase.ERROR, error = error) }
+        updateActiveState(session) {
+            if (continueOnSegmentFailure) it.copy(
+                phase = if (isAccepting(session)) SpeechPipelinePhase.LISTENING else SpeechPipelinePhase.STOPPING,
+                droppedSegments = it.droppedSegments + if (it.droppedSegments == Int.MAX_VALUE) 0 else 1,
+            ) else it.copy(phase = SpeechPipelinePhase.ERROR, error = error)
+        }
     }
 
     private fun setTranscript(session: Session, transcript: SpeechTranscript) {
@@ -449,7 +489,7 @@ class SpeechToTextPipeline(
         mutableState.update { current ->
             if (activeSession !== session) current
             else current.copy(
-                transcripts = (current.transcripts.filterNot { it.id == transcript.id } + transcript)
+                transcripts = (current.transcripts + transcript)
                     .takeLast(MAX_VISIBLE_TRANSCRIPTS),
             )
         }

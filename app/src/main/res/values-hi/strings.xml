@@ -203,4 +203,14 @@
     <string name="conversation_recognition_install_error">चुनी गई पहचान सेवा का भाषा इंस्टॉलर नहीं खोला जा सका।</string>
     <string name="conversation_recognition_install_hint">अनुपलब्ध भाषा इंस्टॉल करें, फिर तैयारी की स्थिति दोबारा जाँचने के लिए वापस आएँ।</string>
     <string name="conversation_recognition_service_unavailable">चुनी गई पहचान सेवा उपलब्ध नहीं है। बेहतर सेटिंग में कोई इंस्टॉल की गई सेवा चुनें।</string>
+    <string name="mode_listening">सुनें</string>
+    <string name="listening_source">बोली की भाषा</string>
+    <string name="listening_target">अनुवाद की भाषा</string>
+    <string name="listening_stop">रोकें</string>
+    <string name="listening_microphone">माइक्रोफ़ोन चालू है</string>
+    <string name="listening_latest">नवीनतम पर जाएँ</string>
+    <string name="listening_gap">कुछ बातें छूट गईं।</string>
+    <string name="listening_permission">शुरू करने के लिए माइक्रोफ़ोन की अनुमति दें।</string>
+    <string name="listening_interrupted">सुनना बाधित हुआ। फिर से शुरू करें।</string>
+    <string name="listening_help">वक्ता के बोलते समय अनुवाद पढ़ें। रोकने पर प्राप्त भाषण का अनुवाद पूरा होता है। यहाँ केवल हाल के अनुवाद दिखते हैं; कुछ भी सहेजा या बोलकर सुनाया नहीं जाता।</string>
 </resources>

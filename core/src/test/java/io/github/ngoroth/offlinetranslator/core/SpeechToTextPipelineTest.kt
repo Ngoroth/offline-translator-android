@@ -312,17 +312,76 @@ class SpeechToTextPipelineTest {
         assertEquals(SpeechFailureReason.SPEECH_MODELS_MISSING, fixture.pipeline.state.value.error?.reason)
     }
 
-    private class Fixture(scope: kotlinx.coroutines.CoroutineScope) {
+    @Test fun listeningStopsCaptureBeforeDrainingFullLiveQueueAndTwoTerminalEmissions() = runTest {
+        val f = Fixture(this, listening = true)
+        val gate = CompletableDeferred<String>()
+        val pair = LanguagePair(LanguageCatalog.ENGLISH, LanguageCatalog.RUSSIAN)
+        f.translation.gate = gate
+        assertTrue(f.pipeline.start(pair))
+        f.capture.emit(segment(1)); runCurrent()
+        assertTrue(f.capture.microphoneOwned)
+        for (i in 2..5) f.capture.emit(segment(i))
+        f.capture.extraFinal = segment(6); f.capture.finalSegment = segment(7)
+        f.pipeline.stop()
+        assertFalse(f.capture.microphoneOwned)
+        assertTrue(f.pipeline.state.value.sessionActive)
+        assertEquals(5, f.pipeline.state.value.queuedSegments)
+        f.translation.gate = null; gate.complete("first"); runCurrent()
+        assertFalse(f.pipeline.state.value.sessionActive)
+        assertEquals(1, f.pipeline.state.value.droppedSegments)
+        assertEquals(listOf("first", "heard-2 translated", "heard-3 translated", "heard-4 translated", "heard-6 translated", "heard-7 translated"),
+            f.pipeline.state.value.transcripts.map { it.translation })
+    }
+
+    @Test fun listeningSkipsFailedRecognitionAndRejectsCallbacksFromPreviousSession() = runTest {
+        val f = Fixture(this, listening = true)
+        val pair = LanguagePair(LanguageCatalog.ENGLISH, LanguageCatalog.RUSSIAN)
+        f.pipeline.start(pair)
+        val old = f.capture.listener!!
+        f.recognition.failNext = true
+        f.capture.emit(segment(1)); f.capture.emit(segment(2)); runCurrent()
+        assertEquals(listOf(null, "heard-2 translated"), f.pipeline.state.value.transcripts.map { it.translation })
+        assertEquals(1, f.pipeline.state.value.droppedSegments)
+        f.pipeline.stop(); runCurrent(); f.pipeline.start(pair)
+        old.onSegment(segment(8)); f.capture.emit(segment(3)); runCurrent()
+        assertEquals("heard-3 translated", f.pipeline.state.value.transcripts.single().translation)
+        f.pipeline.clear()
+    }
+
+    @Test fun listeningIndependentProviderCancellationSettlesStopAndPermitsFreshStart() = runTest {
+        for (asr in listOf(true, false)) for (stopFirst in listOf(true, false)) {
+            val f = Fixture(this, listening = true)
+            val pair = LanguagePair(LanguageCatalog.ENGLISH, LanguageCatalog.RUSSIAN)
+            val gate = CompletableDeferred<String>()
+            f.pipeline.start(pair); f.capture.emit(segment(1)); runCurrent()
+            if (asr) f.recognition.blockNext = gate else f.translation.gate = gate
+            f.capture.emit(segment(2)); runCurrent(); f.capture.emit(segment(3))
+            val release = CompletableDeferred<Unit>()
+            if (stopFirst) { f.capture.stopGate = release; async { f.pipeline.stop() }; runCurrent() }
+            gate.cancel(); runCurrent(); release.complete(Unit); runCurrent()
+            assertFalse(f.capture.microphoneOwned)
+            assertFalse(f.pipeline.state.value.sessionActive)
+            assertEquals(if (asr) SpeechFailureStage.RECOGNITION else SpeechFailureStage.TRANSLATION, f.pipeline.state.value.error?.stage)
+            assertEquals(listOf("heard-1 translated"), f.pipeline.state.value.transcripts.mapNotNull { it.translation })
+            f.recognition.blockNext = null; f.translation.gate = null
+            assertTrue(f.pipeline.start(pair)); f.capture.emit(segment(4)); runCurrent()
+            assertEquals("heard-4 translated", f.pipeline.state.value.transcripts.single().translation)
+            f.pipeline.clear()
+        }
+    }
+
+    private class Fixture(scope: kotlinx.coroutines.CoroutineScope, listening: Boolean = false) {
         val capture = FakeCapture()
         val recognition = FakeRecognition()
         val translation = FakeTranslation()
         val models = FakeModels()
-        val pipeline = SpeechToTextPipeline(capture, recognition, models, translation, scope)
+        val pipeline = SpeechToTextPipeline(capture, recognition, models, translation, scope, continueOnSegmentFailure = listening)
     }
 
     private class FakeCapture : SpeechCaptureEngine {
         override fun interruptCurrent() = Unit
-        private var listener: SpeechCaptureListener? = null
+        var listener: SpeechCaptureListener? = null
+        var extraFinal: SpeechSegment? = null
         var startCalls = 0
         var stopCalls = 0
         var finalSegment: SpeechSegment? = null
@@ -348,6 +407,7 @@ class SpeechToTextPipelineTest {
                 microphoneOwned = false
             }
             stopFailure?.let { throw it }
+            if (flush) extraFinal?.let { requireNotNull(listener).onFinalSegment(it) }
             val pending = finalSegment
             finalSegment = null
             return if (flush) pending else null
@@ -391,6 +451,7 @@ class SpeechToTextPipelineTest {
     }
 
     private class FakeTranslation : TranslationEngine {
+        var gate: CompletableDeferred<String>? = null
         override val preparation = kotlinx.coroutines.flow.MutableStateFlow(TranslationPreparationState(TranslationPreparationPhase.READY))
         var calls = 0
         var failNext = false
@@ -403,7 +464,7 @@ class SpeechToTextPipelineTest {
                 failNext = false
                 error("MT failed")
             }
-            return "$text translated"
+            return gate?.await() ?: "$text translated"
         }
 
         override fun close() = Unit

@@ -4,6 +4,10 @@ Notable capability, behavior and developer-facing compatibility changes. Entries
 
 ## Unreleased
 
+### Listening
+
+- Added a silent, one-way Listening tab with progressive translations, a separately remembered direction and Stop that releases the microphone and finishes accepted speech. Conversation and Text keep their shared pair and defaults.
+
 ### Tencent Hy-MT3
 
 - Fresh Tencent preparation downloads only Hy-MT3-1.8B Q4_K_M over Wi-Fi. Existing usable Hy-MT2 installations remain available offline until an explicit Update model action from Text or Conversation completes; interrupted or failed pre-activation attempts retain the old file.

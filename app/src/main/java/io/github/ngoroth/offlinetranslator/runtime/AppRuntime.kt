@@ -47,6 +47,9 @@ class AppRuntime private constructor(context: Context) {
     fun trimMemory() = translationLifetime.trimMemory()
     internal val conversationCaptureFactory: (SpeechModelStore, ConversationSessionConfig) -> SpeechCaptureEngine =
         { store, selected -> SherpaSpeechCaptureEngine(this.context, store, selected.vadModelId, selected.vadMinSilenceMs) }
+    internal val listeningCaptureFactory: (SpeechModelStore, ConversationSessionConfig) -> SpeechCaptureEngine =
+        { store, config -> SherpaSpeechCaptureEngine(this.context, store, config.vadModelId, config.vadMinSilenceMs, listening = true) }
+
     val busy = owners.busy
     val editable: StateFlow<Boolean> = busy.map { !it }.stateIn(scope, SharingStarted.Eagerly, true)
     private val validator = SettingsValidator(catalog, registry.descriptors.map { it.id }.toSet(), registry::capability)
@@ -157,6 +160,13 @@ class AppRuntime private constructor(context: Context) {
         }
     }
 
+    internal suspend fun updateListeningLanguagePair(expected: LanguagePair?, selected: LanguagePair?, isFresh: () -> Boolean): Boolean =
+        owners.saveIfUnowned {
+            check(!closed)
+            require(selected == null || LanguageCatalog.find(selected.source) != null && LanguageCatalog.find(selected.target) != null)
+            settings.updateListeningLanguagePair(expected, selected, isFresh)
+        }
+
     suspend fun createTextOwner(config: TextRuntimeConfig): TextRuntimeOwner = owners.replace {
         check(!closed)
         val current = settings.current()
@@ -176,6 +186,48 @@ class AppRuntime private constructor(context: Context) {
         },
         build = { TextRuntimeOwner(config, translationLifetime.lease(config.engineId, setOf(config.pair))) },
     )
+
+    internal fun listeningProblem(settings: AppSettings): ConfigurationProblem? = validator.listeningProblems(settings).firstOrNull()
+
+    internal suspend fun createListeningOwner(
+        expected: AppSettings,
+        captureFactory: (SpeechModelStore, ConversationSessionConfig) -> SpeechCaptureEngine,
+        isFresh: () -> Boolean,
+        recognizeWith: (ConversationSessionConfig) -> ConversationRecognitionEngine = ::createRecognition,
+    ): ListeningRuntimeOwner? = owners.createIfUnowned(
+        isFresh = { !closed && isFresh() && settings.current() == expected && listeningProblem(expected) == null },
+        build = {
+            val pair = requireNotNull(expected.listeningLanguagePair)
+            val config = expected.copy(languagePair = pair).conversationConfig()
+            val scope = CoroutineScope(SupervisorJob(job) + Dispatchers.Main.immediate)
+            var models: ConversationModelRepository? = null
+            var translation: TranslationEngine? = null
+            var capture: SpeechCaptureEngine? = null
+            var recognition: ConversationRecognitionEngine? = null
+            try {
+                models = SelectedSpeechResources.forConversation(speechModels, config, recognitionModelIds(config))
+                translation = translationLifetime.listeningLease(config.engineId, pair)
+                capture = captureFactory(speechModels, config)
+                recognition = recognizeWith(config)
+                ListeningRuntimeOwner(pair, capture, recognition, models, translation, scope)
+            } catch (failure: Throwable) {
+                withContext(NonCancellable) {
+                    suspend fun release(action: suspend () -> Unit) {
+                        try { action() } catch (closing: Throwable) { appendReleaseFailure(failure, closing) }
+                    }
+                    release { capture?.closeAndJoin() }; release { recognition?.closeAndJoin() }
+                    release { translation?.closeAndJoin() }; release { models?.close() }
+                    scope.cancel()
+                }
+                throw failure
+            }
+        },
+    )
+
+    internal fun createRecognition(config: ConversationSessionConfig): ConversationRecognitionEngine = when (config.speechRecognitionBackend) {
+        SpeechRecognitionBackend.SYSTEM_OFFLINE -> AndroidConversationRecognitionEngine(context, config)
+        SpeechRecognitionBackend.WHISPER -> WhisperConversationRecognitionEngine(speechModels, config)
+    }
 
     suspend fun createConversationOwner(
         config: ConversationSessionConfig,
@@ -218,10 +270,7 @@ class AppRuntime private constructor(context: Context) {
             models = SelectedSpeechResources.forConversation(speechModels, config, recognitionModelIds)
             translation = translationLifetime.lease(config.engineId, config.pairs)
             capture = captureFactory(speechModels, config)
-            recognition = when (config.speechRecognitionBackend) {
-                SpeechRecognitionBackend.SYSTEM_OFFLINE -> AndroidConversationRecognitionEngine(context, config)
-                SpeechRecognitionBackend.WHISPER -> WhisperConversationRecognitionEngine(speechModels, config)
-            }
+            recognition = createRecognition(config)
             output = when (config.speechOutputBackend) {
                 SpeechOutputBackend.SYSTEM_OFFLINE -> SystemConversationSpeechOutput(context, config)
                 SpeechOutputBackend.PIPER -> SherpaConversationSpeechOutput(context, speechModels, config)
@@ -366,6 +415,15 @@ class SettingsValidator(
         if (settings.vadMinSilenceMs !in 300..1500) result += ConfigurationProblem.INVALID_SILENCE
         if (settings.ttsSpeedPercent !in 75..125) result += ConfigurationProblem.INVALID_SPEED
         return result.toList()
+    }
+
+    fun listeningProblems(settings: AppSettings): List<ConfigurationProblem> {
+        val pair = settings.listeningLanguagePair ?: settings.languagePair
+        val result = problems(settings.copy(languagePair = pair)).toMutableList()
+        if (settings.speechRecognitionBackend == SpeechRecognitionBackend.WHISPER) {
+            modelProblem(WhisperConversationRecognitionEngine.MODEL_ID, SpeechModelRole.ASR, setOf(pair.source, pair.target))?.let(result::add)
+        }
+        return result
     }
 
     fun conversationProblems(settings: AppSettings): List<ConfigurationProblem> {

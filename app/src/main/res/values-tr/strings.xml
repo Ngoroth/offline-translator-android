@@ -203,4 +203,14 @@
     <string name="conversation_recognition_install_error">Seçilen tanıma hizmetinin dil yükleyicisi açılamadı.</string>
     <string name="conversation_recognition_install_hint">Eksik dili yükleyin, ardından hazır olma durumunu yeniden kontrol etmek için geri dönün.</string>
     <string name="conversation_recognition_service_unavailable">Seçilen tanıma hizmeti kullanılamıyor. Gelişmiş ayarlardan yüklü bir hizmet seçin.</string>
+    <string name="mode_listening">Dinle</string>
+    <string name="listening_source">Konuşma dili</string>
+    <string name="listening_target">Çeviri dili</string>
+    <string name="listening_stop">Dur</string>
+    <string name="listening_microphone">Mikrofon açık</string>
+    <string name="listening_latest">En sona git</string>
+    <string name="listening_gap">Konuşmanın bir bölümü atlandı.</string>
+    <string name="listening_permission">Başlamak için mikrofona izin verin.</string>
+    <string name="listening_interrupted">Dinleme kesildi. Yeniden başlatın.</string>
+    <string name="listening_help">Konuşmacı devam ederken çeviriyi okuyun. Durdurduğunuzda alınan konuşma çevrilir. Yalnızca son çeviriler burada kalır; hiçbir şey kaydedilmez veya seslendirilmez.</string>
 </resources>
