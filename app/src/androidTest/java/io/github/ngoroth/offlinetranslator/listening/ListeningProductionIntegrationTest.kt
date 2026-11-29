@@ -15,6 +15,7 @@ import io.github.ngoroth.offlinetranslator.R
 import io.github.ngoroth.offlinetranslator.conversation.ConversationProofFixtures
 import io.github.ngoroth.offlinetranslator.core.*
 import io.github.ngoroth.offlinetranslator.runtime.AppRuntime
+import io.github.ngoroth.offlinetranslator.runtime.requireNoNetworks
 import io.github.ngoroth.offlinetranslator.sherpa.*
 import io.github.ngoroth.offlinetranslator.speech.AndroidRecognitionServices
 import io.github.ngoroth.offlinetranslator.speechmodels.SpeechModelStore
@@ -45,7 +46,7 @@ class ListeningProductionIntegrationTest {
 
     /** Diagnostic only: report actual outputs, never classify a homophone as a passing translation. */
     @Test fun compareAisleRecognitionContexts() = runBlocking {
-        assertTrue(context.getSystemService(ConnectivityManager::class.java).allNetworks.isEmpty())
+        context.getSystemService(ConnectivityManager::class.java).requireNoNetworks { AssertionError("Listening proof requires an offline device") }
         val selected = runtime.settings.current()
         assertEquals(SpeechRecognitionBackend.WHISPER, selected.speechRecognitionBackend)
         assertEquals(pair, selected.listeningLanguagePair)
@@ -84,7 +85,8 @@ class ListeningProductionIntegrationTest {
 
     private fun exercise(backend: SpeechRecognitionBackend, immediate: Boolean, evict: Boolean = false) {
         val network = context.getSystemService(ConnectivityManager::class.java)
-        assertNull(network.activeNetwork); assertTrue(network.allNetworks.isEmpty())
+        assertNull(network.activeNetwork)
+        network.requireNoNetworks { AssertionError("Listening proof requires an offline device") }
         assertEquals(PackageManager.PERMISSION_GRANTED, context.checkSelfPermission(Manifest.permission.RECORD_AUDIO))
         assertTrue(audio.activePlaybackConfigurations.isEmpty())
         val selected = runBlocking { runtime.settings.current() }

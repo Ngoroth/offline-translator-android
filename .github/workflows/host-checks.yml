@@ -49,6 +49,7 @@ jobs:
         shell: bash
         env:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          PYTHONPATH: tools/android
         run: |
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
           import os
@@ -71,6 +72,7 @@ jobs:
             engine-mozilla/libs/${{ steps.mozilla-inputs.outputs.artifact }}.aar
             engine-mozilla/libs/${{ steps.mozilla-inputs.outputs.artifact }}.receipt.properties
             engine-mozilla/libs/${{ steps.mozilla-inputs.outputs.artifact }}.sources.tar.gz
+            engine-mozilla/libs/${{ steps.mozilla-inputs.outputs.artifact }}.symbols.zip
 
       - name: Prepare pinned Mozilla JNI runtime
         if: steps.mozilla-restore.outputs.cache-hit != 'true'

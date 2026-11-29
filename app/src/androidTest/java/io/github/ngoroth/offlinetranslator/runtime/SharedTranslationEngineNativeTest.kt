@@ -162,6 +162,11 @@ class SharedTranslationEngineNativeTest {
 
     /** Explicit offline gate: only EN→RU Mozilla artifacts may be installed. No file deletion or download. */
     @Test fun listeningUsesForwardOnlyMozillaWhileExistingRoutesStillRequireBothDirections() = runBlocking {
+        assumeTrue(
+            "Select this method alone on a device prepared for forward-only Mozilla",
+            InstrumentationRegistry.getArguments().getString("class") ==
+                "${SharedTranslationEngineNativeTest::class.java.name}#listeningUsesForwardOnlyMozillaWhileExistingRoutesStillRequireBothDirections",
+        )
         assertOffline()
         val runtime = AppRuntime.get(context)
         val lifetime = TranslationEngineLifetime(runtime.scope, runtime.registry)
