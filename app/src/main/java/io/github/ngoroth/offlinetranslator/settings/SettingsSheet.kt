@@ -59,7 +59,6 @@ fun SettingsSheet(
     val draft = state.draft
     val enabled = state.editable && !state.loading && !state.saving && !state.loadError && !state.teardownError
     var advancedExpanded by rememberSaveable { mutableStateOf(initiallyExpanded) }
-    val height = LocalConfiguration.current.screenHeightDp.dp
     val context = androidx.compose.ui.platform.LocalContext.current
     val config = LocalConfiguration.current
     val density = androidx.compose.ui.platform.LocalDensity.current
@@ -72,7 +71,7 @@ fun SettingsSheet(
             androidx.compose.ui.platform.LocalDensity provides density,
             androidx.compose.ui.platform.LocalResources provides resources,
         ) {
-            Box(Modifier.heightIn(max = height).fillMaxSize().safeDrawingPadding().imePadding().padding(8.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(8.dp), contentAlignment = Alignment.Center) {
                 Surface(Modifier.widthIn(max = 680.dp).fillMaxWidth().fillMaxHeight(), shape = MaterialTheme.shapes.large) {
                     Column {
                         Column(
@@ -170,7 +169,6 @@ internal fun TranslationSetupGate(
             onComplete(soleProvider.id)
         }
     }
-    val height = LocalConfiguration.current.screenHeightDp.dp
     val context = androidx.compose.ui.platform.LocalContext.current
     val configuration = LocalConfiguration.current
     val density = androidx.compose.ui.platform.LocalDensity.current
@@ -187,7 +185,7 @@ internal fun TranslationSetupGate(
             androidx.compose.ui.platform.LocalDensity provides density,
             androidx.compose.ui.platform.LocalResources provides resources,
         ) {
-        Box(Modifier.heightIn(max = height).fillMaxSize().safeDrawingPadding().padding(16.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp), contentAlignment = Alignment.Center) {
             Surface(Modifier.widthIn(max = 520.dp).fillMaxWidth(), shape = MaterialTheme.shapes.large) {
                 Column(Modifier.testTag(SettingsTestTags.SETUP)) {
                     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(16.dp),

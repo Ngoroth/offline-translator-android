@@ -7,6 +7,21 @@ Notable capability, behavior and developer-facing compatibility changes. Entries
 ### Listening
 
 - Added a silent, one-way Listening tab with progressive translations, a separately remembered direction and Stop that releases the microphone and finishes accepted speech. Conversation and Text keep their shared pair and defaults.
+### Release native debug symbols
+
+- Explicit Tencent and Mozilla native preparation now produces receipt-verified
+  function-symbol sidecars without adding symbols to the runtime AARs. Package matching
+  symbols and report third-party coverage gaps for the exact release AAB using
+  the [release verification guide](testing/verify-translator.md#package-native-debug-symbols-for-the-exact-aab).
+
+### Speech capture
+
+- Added a host regression for cancellation before the first microphone read: the reader releases the microphone and closes the segmenter exactly once. After the reader finishes, a new session can acquire the microphone.
+
+### Short Android dialog windows
+
+- Language chooser, Settings and translation setup scroll within the space their
+  dialogs have, keeping Close, Apply and Retry outside the scrolling content.
 
 ### Tencent Hy-MT3
 

@@ -12,7 +12,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
@@ -56,7 +56,6 @@ class SherpaSpeechCaptureEngine(
         @Volatile var tail: SpeechSegment? = null
     }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
     override suspend fun start(listener: SpeechCaptureListener) = control.withLock {
         check(!closed.get()) { "Capture engine is closed" }
         check(running == null) { "Microphone already active" }
@@ -78,8 +77,10 @@ class SherpaSpeechCaptureEngine(
                 mic = opened
                 val session = Running(opened, segmenter, listener)
                 running = session
-                // Even cancellation before dispatch must enter readLoop's ownership finally block.
-                session.job = scope.launch(start = CoroutineStart.ATOMIC) { readLoop(session) }
+                session.job = scope.launchCaptureReader(opened, segmenter, read = { readLoop(session) }) { failure ->
+                    if (running === session) running = null
+                    failure?.let(session.listener::onFailure)
+                }
             }
         } catch (failure: Throwable) {
             try { mic?.release() } finally { segmenter.close() }
@@ -107,11 +108,10 @@ class SherpaSpeechCaptureEngine(
         }
     }
 
-    private suspend fun readLoop(session: Running) {
+    private suspend fun readLoop(session: Running): SpeechCaptureFailure? {
         val readBuffer = ShortArray(2_048)
         val onSegment: (SpeechSegment) -> Unit = session.listener::onSegment
-        var failure: SpeechCaptureFailure? = null
-        try {
+        return try {
             while (running === session && !closed.get()) {
                 val count = session.mic.read(readBuffer)
                 if (count == 0) {
@@ -126,16 +126,13 @@ class SherpaSpeechCaptureEngine(
                     session.tail = next
                 }
             }
+            null
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: SpeechCaptureException) {
-            if (running === session) failure = error.reason
+            error.reason.takeIf { running === session }
         } catch (_: Exception) {
-            if (running === session) failure = SpeechCaptureFailure.READ_FAILED
-        } finally {
-            try { session.mic.release() } finally { session.segmenter.close() }
-            if (running === session) running = null
-            failure?.let(session.listener::onFailure)
+            SpeechCaptureFailure.READ_FAILED.takeIf { running === session }
         }
     }
 
@@ -155,4 +152,21 @@ class SherpaSpeechCaptureEngine(
         }
     }
 
+}
+
+// The caller already owns both resources. Even cancellation before dispatch must enter this finally.
+@OptIn(DelicateCoroutinesApi::class)
+internal inline fun CoroutineScope.launchCaptureReader(
+    mic: AndroidMicrophoneSource.Session,
+    segmenter: AutoCloseable,
+    crossinline read: suspend () -> SpeechCaptureFailure?,
+    crossinline onReleased: (SpeechCaptureFailure?) -> Unit,
+): Job = launch(start = CoroutineStart.ATOMIC) {
+    var failure: SpeechCaptureFailure? = null
+    try {
+        failure = read()
+    } finally {
+        try { mic.release() } finally { segmenter.close() }
+        onReleased(failure)
+    }
 }

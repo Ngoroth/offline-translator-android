@@ -100,6 +100,44 @@ check the recovered symbol/line against source. Label synthetic frames as such,
 not application crashes. Keep private signing inputs and machine-local paths
 out of public evidence; review/redact before sharing.
 
+### Package native debug symbols for the exact AAB
+
+Run the explicit Tencent and Mozilla preparations before building the bundle.
+They put a `.symbols.zip` beside each runtime AAR and attest it in the native
+receipt. If switching from an older Tencent recipe, move its three
+`engine-tencent/.native-cache/build-*` directories aside before preparation:
+the old recipe stripped the linker outputs in place. Ordinary Gradle assembly
+still uses the stripped AARs and does not need the sidecars.
+
+After signing and validating a production AAB, retain it and package symbols
+against those exact signed bytes. For a local unsigned proof, use a retained
+copy of `app/build/outputs/bundle/release/app-release.aab` instead; do not reuse
+an unsigned proof report after signing. From Linux/WSL at the repository root,
+set `BUNDLE` to the retained AAB and `SYMBOLS_OUTPUT` to a fresh evidence
+directory (use WSL paths when applicable):
+
+```bash
+python3 tools/android/package-native-debug-symbols.py \
+  --bundle "$BUNDLE" \
+  --tencent-symbols engine-tencent/libs/tencent-native-b1b770d9-r2.symbols.zip \
+  --mozilla-symbols engine-mozilla/libs/mozilla-native-8eada038-r2.symbols.zip \
+  --llvm-bin engine-tencent/.native-cache/tools/android-ndk-r29-beta1/toolchains/llvm/prebuilt/linux-x86_64/bin \
+  --output-dir "$SYMBOLS_OUTPUT"
+```
+
+Retain `native-debug-symbols.zip`, `native-debug-symbols.json` and the exact
+AAB together, with that release's R8 mapping kept separately. The JSON records
+both SHA-256 hashes, matching ELF Build IDs, function resolutions and each
+packaged third-party ABI/library without matching symbols. The ZIP covers the
+seven app-built libraries by ABI at function level, not source lines.
+
+With separate authorization, select the same release artifact in Play
+Console's **App bundle explorer → Downloads → Assets** and manually upload
+the ZIP as native debug symbols, not as the R8 mapping or the JSON report.
+See [Android's native symbols format](https://developer.android.com/build/include-native-symbols)
+and [Play Console's upload instructions](https://support.google.com/googleplay/android-developer/answer/9848633#upload_file).
+Local archive, Build ID and function checks do not establish Console acceptance.
+
 ### Measure DEX, not APK/model size
 
 For each retained signed APK/AAB, sum the ZIP entries' **uncompressed** DEX lengths,
@@ -772,6 +810,115 @@ Dutch source integration adds `nl` to the 17-language catalog and maps system re
 ## UI, lifecycle and evidence
 
 Inspect the actual rendered Conversation, Text, Settings and preparation/error states. Cover language/pair changes, Start/Stop, background/re-entry, late completion, portrait/landscape, larger fonts, long content and reachable controls. Source inspection or semantic assertions alone do not establish visible layout or hit-area behavior.
+
+### Short Android dialog windows
+
+Build comparable pairs from a clean `git archive <base-sha>` and a separate
+candidate export containing only the two changed short-window UI sources over
+that base. Copy the exact same `ShortWindowDialogProofTest.kt` into both and
+verify its SHA-256. Use copied original native AARs, receipts and Mozilla source
+archive matching the pinned native inputs, not live build outputs. For files
+whose checkout line endings affect a receipt, verify both the pinned Git blob
+and the materialized SHA-256; never edit receipts. Build in separate output trees
+with `gradlew.bat :app:assembleDebug :app:assembleDebugAndroidTest --offline --console=plain`
+(POSIX: `bash ./gradlew` with the same arguments). Keep read-only copies and record
+source identities, package IDs, versions, signers, and all four APK hashes.
+
+The shared `Pixel_10a` attempt was blocked by PackageInstaller's internal
+storage check; neither installed APK matched the required pairs. Do not retry
+there. For the owner-authorized alternative, use only `BacklogProof5582` /
+`emulator-5582` after explicit operator grant and release of the host slot.
+Before creation and again before launch, verify ports 5582/5583 are free and
+require ≥6 GiB available physical RAM and commit headroom and ≥20 GiB free disk.
+
+Under `.cache/translator-evaluation/backlog-proof-5582`, separate restricted
+evidence and independent backups from the private homes and backing files.
+Inventory the installed `system-images;android-37.2;google_apis_playstore_ps16k;x86_64`
+and verify a readable independent copy by names, types, sizes and SHA-256 before
+mutation. No SDK download. Verify the private registration and backing names
+are unused. Set process-local `ANDROID_USER_HOME`, `ANDROID_EMULATOR_HOME`,
+`ANDROID_AVD_HOME`, `TMP` and `TEMP` to owned directories. Create without overwrite:
+
+```text
+avdmanager.bat create avd -n BacklogProof5582 -k "system-images;android-37.2;google_apis_playstore_ps16k;x86_64" -p <owned-private-disk-path>
+```
+
+Use `cmdline-tools/latest/bin/avdmanager.bat`. Configure 8 GiB userdata and two
+vCPUs. Verify all writable paths are inside the ownership boundary, without
+links to shared AVDs. Before launch, independently copy and byte-verify the
+stopped registration and all backing, configuration, SD and snapshot files;
+record names, types, sizes, hashes and excluded metadata.
+
+```text
+emulator -avd BacklogProof5582 -port 5582 -cores 2 -memory 4096 -read-only -no-snapshot-load -no-snapshot-save -no-audio -gpu swiftshader
+```
+
+Retain the prior host-emulator crash and pre-install blocked reports separately.
+Before any ADB call, wait at most 30 seconds by a monotonic deadline for positive
+renderer evidence in this launch's fresh boot logs: the `Graphics Adapter` or
+`GL_RENDERER` value identifies SwiftShader. Check exact owned process identity
+before, during and after the wait. A requested flag, backend preference or
+library-load message is not proof. Stop on timeout, conflicting or hardware
+evidence, or loss of ownership. Use the same renderer for both unchanged APK
+pairs. A failed execution does not authorize a retry.
+
+Run host readiness separately from the device gates. Pin the launch PID and
+start time, executable, ancestry, private backing and fresh logs independently
+of listeners. Missing listeners may be pending only while that exact launch
+is alive. Reject foreign listeners or a changed process. Require both ports,
+record the evidence and recheck the same live owner within the original
+deadline. The bounded readiness wrapper dispatches only the first scoped
+read-only ADB command after that recheck. A readiness file alone is not
+permission to proceed. Run the remaining checks and stock gates separately.
+
+Verify the live serial, AVD name, owned process tree, effective flags and RAM,
+and stable boot. Use `-s emulator-5582` on every ADB action; never restart the
+server. Before installs or display changes verify one intended Android user,
+no prior app/test packages or private state, initial display/rotation/locale/font
+settings, a disposable write layer, and ≥2 GiB available on `/data`. Install
+the exact retained baseline pair; confirm installed hashes, target, user,
+versions, split inventory and signer. Run the checks below, then replace it
+with the exact compatible same-signer candidate pair in the disposable layer
+and repeat the attestations and checks. Do not clear data or uninstall a
+conflict as a bypass. Use actual display controls: portrait `1080x1920` at
+`440` dpi and font scale `1.0`; rotate to landscape and set font scale `2.0`.
+Require the fixture's measured geometry, not just the configured values.
+
+On every exit, finish owned operations, stop the exact session and discard the
+overlay. Compare the stopped registration, backing files and SDK image with
+the verified prelaunch inventory by names, types, sizes and hashes. Restore
+only verified owned files if necessary; report unverified metadata and withhold
+release on unresolved mismatch. Verify processes and ports are clear and
+release explicitly through `hc`. Retain evidence separately. Keep the verified
+stopped temporary AVD only for a separately authorized later use; otherwise
+remove only the owned private AVD and registration after the last authorized use.
+
+Run `pwsh -NoProfile -File tools/android/run-device-gate.ps1 -Adb $adb -Device $serial -CaseList $case -EvidenceDir $freshEvidenceDir`
+with a new host directory for each invocation, on both pairs at matching display
+configurations. First use the unchanged behavioral controls as one `$case`:
+
+```text
+io.github.ngoroth.offlinetranslator.settings.SettingsSheetTest#shortFontTwoRussianFailureAndFooterStayReachableWhenAdvancedIsCollapsed,io.github.ngoroth.offlinetranslator.settings.SettingsSheetTest#shortFontTwoSetupChoicesAndFailedSaveRetryAreReachable
+```
+
+Then run these exact selectors separately:
+
+| Real display configuration | Exact `-CaseList` |
+| --- | --- |
+| Landscape, font scale 2.0, measured usable dialog height ≤400dp | `io.github.ngoroth.offlinetranslator.ui.ShortWindowDialogProofTest#shortWindowDialogsKeepActionsReachable` |
+| Portrait, font scale 1.0 | `io.github.ngoroth.offlinetranslator.ui.ShortWindowDialogProofTest#portraitDialogsKeepActionsReachable` |
+
+Package, class-wide and ordinary connected invocations do not opt in. The
+fixture publishes `short_window_proof_run_id` and `short_window_proof_manifest`
+before geometry checks. Export the named `manifest.json` and its PNGs by
+binary-preserving `run-as` from `files/short-window-proof/<run-id>/`. Retain
+partial baseline evidence even if its gate fails and identify any unreached
+surfaces; if there is no run ID, retain the gate log and mark the images
+unavailable. Both candidate modes require a passing receipt, a `complete`
+manifest, matching window metrics, and readable dialog images from both
+choosers, Settings, and translation setup including its save error. Inspect
+and show the real images before acceptance. The existing short-font Settings
+tests are behavioral controls, not actual window evidence.
 
 ### Active-screen and download-stage checks
 
