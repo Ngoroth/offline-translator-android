@@ -39,12 +39,16 @@ class EvaluationVoice(language: String) : AutoCloseable {
     fun synthesize(text: String, destination: File, warmup: Boolean = false): JSONObject {
         require(text.length in 1..4096)
         val start = nowNanos()
-        val callback=BoundedSynthesisCallback()
-        val samples = voice.synthesize(text, callback)
-        val compute = millisSince(start)
-        require(callback.valid && callback.sampleCount > 0 && callback.sampleCount == samples.size) {
-            "Synthesis returned invalid or incomplete streamed PCM"
+        val callback = EvaluationSynthesis()
+        val samples = try {
+            voice.synthesize(text, callback)
+        } catch (failure: Exception) {
+            if (failure is kotlinx.coroutines.CancellationException) throw failure
+            callback.verify(null, failure)
+            throw failure
         }
+        val compute = millisSince(start)
+        callback.verify(samples.size)
         require(voice.sampleRate == 22050)
         val pcm = WaveWriter.fromFloats(samples)
         val signal = SignalMetrics.measure(pcm)
