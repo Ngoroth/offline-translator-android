@@ -264,8 +264,8 @@ class RuntimeSettingsRouteTest {
 
     @Test fun advancedResetKeepsTextPairAndSelectsTencentWhisperAndSystemOutput() {
         val connectivity = context.getSystemService(ConnectivityManager::class.java)
-        assertTrue("Disconnect networking before explicit local Tencent preparation", connectivity.activeNetwork == null &&
-            connectivity.allNetworks.isEmpty())
+        assertTrue("Disconnect networking before explicit local Tencent preparation", connectivity.activeNetwork == null)
+        connectivity.requireNoNetworks { AssertionError("Disconnect networking before explicit local Tencent preparation") }
         runBlocking {
             requirePreparedTranslation(enDe)
             assertTrue(runtime.updateLanguagePair(runtime.settings.current().languagePair, enDe))

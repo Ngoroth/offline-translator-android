@@ -225,6 +225,14 @@ $adb = Join-Path $env:ANDROID_HOME 'platform-tools/adb'
 & $adb -s emulator-5554 install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 ```
 
+### Indonesian interface language in Android Settings
+
+On the authorized Android user and verified app build, record a non-Indonesian starting app language (choose English in Android Settings first if needed). In the system per-app language picker (Settings → System → Languages → App languages on stock Android), open the app's entry and verify Indonesian is offered. Select Indonesian there, not in the app's own picker, and capture the selection and actual Indonesian app text distinct from the starting state, such as `Pilih penerjemah` during setup or `Bantuan` in prepared UI.
+
+Record the running app process, force-stop the app for that same Android user, confirm the process is absent, and launch the app again. Verify a fresh process shows Indonesian without reselection and Android Settings still shows Indonesian. Retain the app screenshots or UI text, process and selection evidence, and restore the original language.
+
+The locale config advertises `id` while Android resources use the legacy `values-in` qualifier for Indonesian. Lint's `UnusedTranslation` diagnostic reflects this spelling difference; neither the diagnostic nor the resource files prove what the system picker offers or what a fresh process renders. Record the observed device result separately.
+
 ### Fresh translation setup, settings and Reset
 
 Use an explicitly authorized fresh current settings state or test-isolated settings,
@@ -764,6 +772,25 @@ Qualify actual Android resource use separately from file size or host feasibilit
 ## Prepared offline conversation checks
 
 After saving the original radio state, disconnect networking and **verify actual connectivity absence**, not just the airplane-mode icon. Force-stop and reopen the prepared application before an offline restart check. Restore the original state afterward.
+
+### Opt-in all-network snapshot probe
+
+Use the exact app and instrumentation APKs from the host build and retain the installed APK identities. On the authorized device, independently verify from Android's current connectivity state that at least one network is present, then run the probe with `connected`. Disconnect all networks, independently verify their absence, and run it again with `disconnected`. Do not infer either state solely from the default network or radio flags. Preserve and restore the original state; the probe itself does not change radios and requires no models.
+
+Before running either command, set `$serial` and `$androidUser` to the authorized device serial and numeric Android user ID recorded during preflight. Use the same pair that was verified for the installed app, test APK, and runner. Do not use a default or the foreground user in place of the recorded ID.
+
+```powershell
+$probe = 'io.github.ngoroth.offlinetranslator.runtime.OfflineNetworkSnapshotTest#matchesExplicitDeviceState'
+$runner = 'io.github.ngoroth.offlinetranslator.test/androidx.test.runner.AndroidJUnitRunner'
+# Run in the separately verified connected state:
+& $adb -s $serial shell am instrument --user $androidUser -w -r -e class $probe -e expectedOfflineSnapshot connected $runner
+# Run only after separately verifying the disconnected state:
+& $adb -s $serial shell am instrument --user $androidUser -w -r -e class $probe -e expectedOfflineSnapshot disconnected $runner
+```
+
+Save both raw runner outputs and their independent connectivity observations. Each invocation must complete the one named test successfully without skipping. Its `offline_network_snapshot` status must report `all-network assertion rejected connected state` or `all-network assertion accepted disconnected state`, respectively. The connected probe requires the exact rejection from the shared assertion; an unrelated runner failure is not evidence. Without `expectedOfflineSnapshot` the probe skips; unsupported values fail. This check does not replace the real radio/default-network and resource preconditions in the prepared qualification suites.
+
+### Prepared conversation suites
 
 Run the original human fixture cohort for both designated and explicit routes, and keep synthetic functional coverage separate:
 

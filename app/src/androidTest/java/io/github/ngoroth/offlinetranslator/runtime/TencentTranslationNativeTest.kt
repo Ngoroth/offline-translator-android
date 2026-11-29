@@ -81,6 +81,6 @@ class TencentTranslationNativeTest {
     private fun assertOffline() {
         val connectivity = context.getSystemService(ConnectivityManager::class.java)
         assertNull("Disconnect networking before this explicit offline scenario", connectivity.activeNetwork)
-        assertTrue("No active networks may remain", connectivity.allNetworks.isEmpty())
+        connectivity.requireNoNetworks { AssertionError("No active networks may remain") }
     }
 }
