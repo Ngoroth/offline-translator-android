@@ -41,7 +41,7 @@ class TencentTranslationEngineTest {
         val pin = TencentTranslationArtifact("https://huggingface.co/pinned.gguf", bytes.size.toLong(), digest)
         val corrupt = bytes.copyOf().also { it[0] = 9 }
         val installed = File(root, "tencent-translation/${pin.fileName}").apply {
-            parentFile.mkdirs(); writeBytes(corrupt)
+            requireNotNull(parentFile).mkdirs(); writeBytes(corrupt)
         }
         val artifacts = TencentArtifactPreparation(root, pin,
             { error("Local preparation must not query Wi-Fi") },

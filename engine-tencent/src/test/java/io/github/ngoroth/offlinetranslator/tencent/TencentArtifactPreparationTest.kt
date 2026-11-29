@@ -75,7 +75,7 @@ class TencentArtifactPreparationTest {
             val outside = if (relativePath == "tencent-translation") temporary.newFolder()
                 else temporary.newFile().apply { writeBytes(bytes) }
             val link = File(root, relativePath)
-            link.parentFile.mkdirs()
+            requireNotNull(link.parentFile).mkdirs()
             Files.createSymbolicLink(link.toPath(), outside.toPath())
             val selected = store(root) { error("Unsafe storage must not connect") }
             if (!relativePath.endsWith("model.part")) {
@@ -88,7 +88,7 @@ class TencentArtifactPreparationTest {
 
     @Test fun crashLeftStageIsNotReadyAndExplicitPreparationReclaimsItsSpace() = runBlocking {
         val root = temporary.newFolder()
-        val staging = File(root, "tencent-translation/model.part").apply { parentFile.mkdirs(); writeBytes(bytes) }
+        val staging = File(root, "tencent-translation/model.part").apply { requireNotNull(parentFile).mkdirs(); writeBytes(bytes) }
         val store = TencentArtifactPreparation(root, pin, { true }, { Response(it, bytes) },
             { if (staging.exists()) 0L else pin.bytes + 16 * 1024 * 1024L })
         assertNull(store.verifiedFile())
@@ -125,7 +125,7 @@ class TencentArtifactPreparationTest {
     @Test fun localVerificationCachesOnlyUnchangedIdentityAndRechecksReplacementWithoutNetwork() = runBlocking {
         val root = temporary.newFolder()
         val installed = File(root, "tencent-translation/$currentFileName").apply {
-            parentFile.mkdirs(); writeBytes(bytes)
+            requireNotNull(parentFile).mkdirs(); writeBytes(bytes)
         }
         val selected = TencentArtifactPreparation(root, pin,
             { error("Local verification must not query Wi-Fi") },

@@ -44,9 +44,56 @@ jobs:
         shell: bash
         run: python3 tools/android/prepare-tencent-native.py
 
+      - name: Identify Mozilla native cache
+        id: mozilla-inputs
+        shell: bash
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import os
+          import runpy
+          producer = runpy.run_path("tools/android/prepare-mozilla-native.py")
+          inputs = producer["native_inputs"](producer["ROOT"])
+          print("digest=" + producer["inventory_digest"](inputs))
+          print("artifact=" + producer["ARTIFACT"])
+          # Git refs are case-sensitive; Actions expression equality is not.
+          default_ref = "refs/heads/" + os.environ["DEFAULT_BRANCH"]
+          print("default-branch=" + str(os.environ["GITHUB_REF"] == default_ref).lower())
+          PY
+
+      - name: Restore exact Mozilla native cache
+        id: mozilla-restore
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          key: mozilla-native-v1-ubuntu-24.04-${{ runner.arch }}-${{ steps.mozilla-inputs.outputs.digest }}
+          path: &mozilla-artifacts |
+            engine-mozilla/libs/${{ steps.mozilla-inputs.outputs.artifact }}.aar
+            engine-mozilla/libs/${{ steps.mozilla-inputs.outputs.artifact }}.receipt.properties
+            engine-mozilla/libs/${{ steps.mozilla-inputs.outputs.artifact }}.sources.tar.gz
+
       - name: Prepare pinned Mozilla JNI runtime
+        if: steps.mozilla-restore.outputs.cache-hit != 'true'
         shell: bash
         run: python3 tools/android/prepare-mozilla-native.py --installed-tools engine-tencent/.native-cache/tools
+
+      - name: Verify Mozilla native artifacts
+        shell: bash
+        env:
+          ARTIFACT: ${{ steps.mozilla-inputs.outputs.artifact }}
+        run: |
+          python3 tools/android/prepare-mozilla-native.py --verify-only
+          sha256sum "engine-mozilla/libs/$ARTIFACT.receipt.properties"
+
+      - name: Save verified Mozilla native cache
+        if: >-
+          steps.mozilla-restore.outputs.cache-hit != 'true' &&
+          github.event_name == 'push' &&
+          steps.mozilla-inputs.outputs.default-branch == 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          key: ${{ steps.mozilla-restore.outputs.cache-primary-key }}
+          path: *mozilla-artifacts
 
       - name: Test Mozilla native preparation boundaries
         shell: bash

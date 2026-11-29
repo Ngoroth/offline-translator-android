@@ -13,22 +13,26 @@ import java.io.File
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.WeakHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
 /** Mandatory evaluation uses real MT, target voice and the fixed reverse recognizer. */
 object ControlledSpeechStressTest {
-    suspend fun measure(result: JSONObject) = coroutineScope {
+    suspend fun measure(result: JSONObject,audioDirectory: File?) = coroutineScope {
         val file = File(EvaluationSession.prepared,"stress.wav")
         val row = JSONObject().put("valid",false).put("completions",JSONArray()).put("asr",JSONArray())
         result.put("stress",row);EvaluationSession.writeResult(result)
+        val emitted = AtomicInteger();val pending = PendingSegments()
+        val arrivals = JSONArray()
+        row.put("emissions",arrivals)
+        var drops = 0;var overflow = false;var drainMs = 0.0
         try {
             val boundary = EvaluationSession.stressBoundary
             val store = EvaluationSession.store();val fixedStore = EvaluationSession.store(false)
             val native = EvaluationSession.recognizer(store);val oracle = EvaluationSession.recognizer(fixedStore)
             val mt = EvaluationSession.translationEngine()
-            val emitted = AtomicInteger();val pending = PendingSegments();val emissions = ConcurrentLinkedQueue<Long>()
-            var drops = 0;var overflow = false;var drainMs = 0.0
+            // A queue drop must not assign its timestamp/ID to the next recognition or retain dropped PCM.
+            val awaitingRecognition = WeakHashMap<SpeechSegment,JSONObject>()
             try {
                 require(mt.prepareLocal() == ModelAvailability.READY)
                 val clock = nowNanos()
@@ -36,28 +40,64 @@ object ControlledSpeechStressTest {
                     val ru = direction == EvaluationSession.russianToEnglish
                     val start = if(ru) 0 else boundary;val end = if(ru) boundary else StressTimeline.TOTAL_SAMPLES
                     EvaluationVoice(if(ru) "en" else "ru").use { voice ->
+                        var current: JSONObject? = null // recognition and translation share one serial worker
                         val recognizer = object : SpeechRecognitionEngine {
                             override suspend fun recognize(direction: LanguagePair,segment: SpeechSegment): String {
                                 pending.recognitionStarted()
-                                val emission = requireNotNull(emissions.peek());val compute = nowNanos()
-                                val text = native.recognize(direction,segment)
-                                row.getJSONArray("asr").put(JSONObject().put("source",direction.source.value).put("target",direction.target.value).put("text",text)
-                                    .put("samples",segment.sampleCount).put("computeMs",millisSince(compute)).put("latencyMs",millisSince(emission)))
-                                return text
+                                val evidence = synchronized(awaitingRecognition) { requireNotNull(awaitingRecognition.remove(segment)) }
+                                current = evidence
+                                val emission = evidence.getLong("emittedAtNanos")
+                                evidence.put("stage","recognition")
+                                val compute = nowNanos()
+                                try {
+                                    val text = native.recognize(direction,segment)
+                                    val asr = JSONObject().put("source",direction.source.value).put("target",direction.target.value).put("text",text)
+                                        .put("emission",evidence.getInt("emission")).put("samples",segment.sampleCount)
+                                        .put("computeMs",millisSince(compute)).put("latencyMs",millisSince(emission))
+                                    row.getJSONArray("asr").put(asr)
+                                    evidence.put("original",text)
+                                    return text
+                                } catch(failure: Exception) {
+                                    evidence.put("failure",failure.toString())
+                                    throw failure
+                                }
                             }
                             override fun close() = Unit
                         }
-                        val translation = SynthesisTranslation(mt,voice,oracle,emissions,row.getJSONArray("completions"))
-                        val capture = RealtimeWaveCapture(this,file,store,start,end,clock,emissions,emitted,pending)
+                        val translation = SynthesisTranslation(mt,voice,oracle,{ requireNotNull(current).getLong("emittedAtNanos") },
+                            row.getJSONArray("completions"),stressRow = { requireNotNull(current) },audioDirectory = audioDirectory)
+                        val capture = RealtimeWaveCapture(this,file,store,start,end,clock) { segment, sample ->
+                            val at = nowNanos()
+                            val id = emitted.incrementAndGet()
+                            pending.admitted()
+                            if(id <= 32) {
+                                val evidence = JSONObject().put("emission",id).put("emittedAtNanos",at).put("inputEndSample",sample)
+                                    .put("source",direction.source.value).put("target",direction.target.value)
+                                    .put("stage","emitted").put("valid",false).put("audio",JSONObject.NULL).put("audioBytes",JSONObject.NULL)
+                                synchronized(awaitingRecognition) { awaitingRecognition[segment] = evidence }
+                                arrivals.put(evidence)
+                            }
+                        }
                         val resources = EvaluationSession.speechResources(store)
-                        val pipeline = SpeechToTextPipeline(capture,recognizer,resources,translation,this)
+                        val worker = Job(coroutineContext[Job])
+                        val pipeline = SpeechToTextPipeline(capture,recognizer,resources,translation,CoroutineScope(coroutineContext + worker))
                         try {
                             require(pipeline.start(direction));capture.awaitComplete();pipeline.stop()
                             val drain = nowNanos()
                             val state = withTimeout(30000) { pipeline.state.first { !it.sessionActive || it.phase == SpeechPipelinePhase.ERROR } }
-                            drainMs = maxOf(drainMs,millisSince(drain));drops += state.droppedSegments;overflow = overflow || state.queueOverflow
+                            drainMs = maxOf(drainMs,millisSince(drain))
+                            row.put("finalQueue",state.queuedSegments).put("drainMs",drainMs)
+                            state.error?.let { row.put("pipelineError",it.toString()) }
                             require(!state.sessionActive && state.queuedSegments == 0) { "Stress did not drain: ${state.error}" }
-                        } finally { pipeline.clear();capture.close();resources.close() }
+                        } finally {
+                            val last = pipeline.state.value
+                            drops += last.droppedSegments;overflow = overflow || last.queueOverflow
+                            row.put("finalQueue",last.queuedSegments)
+                            pipeline.clear()
+                            // clear() cancels but doesn't join the worker. Do not serialize rows or close its voice early.
+                            withContext(NonCancellable) { worker.cancelAndJoin() }
+                            capture.close();resources.close()
+                        }
                     }
                 }
                 val rows = row.getJSONArray("asr")
@@ -72,14 +112,19 @@ object ControlledSpeechStressTest {
                 if(!valid) result.getJSONArray("reasons").put("stressGate")
             } finally { native.closeAndJoin();oracle.closeAndJoin();mt.closeAndJoin();store.close();fixedStore.close() }
         } catch(failure: Exception) { row.put("notMeasured",failure.toString());result.getJSONArray("reasons").put("stressFailure: $failure") }
-        finally { EvaluationSession.writeResult(result) }
+        finally {
+            row.put("emitted",emitted.get()).put("completed",row.getJSONArray("completions").length())
+                .put("maximumQueue",pending.peak).put("pending",pending.count)
+                .put("drops",drops).put("overflow",overflow).put("evidenceOverflow",emitted.get() > 32)
+            EvaluationSession.writeResult(result)
+        }
     }
 }
 
 internal class RealtimeWaveCapture(
     private val scope: CoroutineScope,private val file: File,private val store: SpeechModelStore,
     private val startSample: Int,private val endSample: Int,private val clock: Long,
-    private val emissions: ConcurrentLinkedQueue<Long>,private val emitted: AtomicInteger,private val pending: PendingSegments,
+    private val recordEmission: (SpeechSegment,Int) -> Unit,
 ) : SpeechCaptureEngine {
     private var playback: Job? = null;private var vad: SherpaSpeechSegmenter? = null
     override suspend fun start(listener: SpeechCaptureListener) {
@@ -92,7 +137,7 @@ internal class RealtimeWaveCapture(
                     val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);val pcm = ShortArray(count) { buffer.short }
                     val deadline = clock + (accepted + count)*1_000_000_000L/16000
                     val wait = deadline - nowNanos();if(wait > 0) delay((wait + 999999)/1000000)
-                    segmenter.accept(pcm) { emissions.add(nowNanos());emitted.incrementAndGet();pending.admitted();listener.onSegment(it) };accepted += count
+                    segmenter.accept(pcm) { recordEmission(it,accepted + count);listener.onSegment(it) };accepted += count
                 }
             }
         }
@@ -101,7 +146,7 @@ internal class RealtimeWaveCapture(
     override fun interruptCurrent() { playback?.cancel() }
     override suspend fun stop(flush: Boolean): SpeechSegment? {
         playback?.cancelAndJoin();playback = null;val segments = ArrayList<SpeechSegment>()
-        if(flush) vad?.flush { emissions.add(nowNanos());emitted.incrementAndGet();pending.admitted();segments.add(it) }
+        if(flush) vad?.flush { recordEmission(it,endSample);segments.add(it) }
         vad?.close();vad = null;require(segments.size <= 1);return segments.singleOrNull()
     }
     override fun close() {playback?.cancel();playback = null;vad?.close();vad = null}
