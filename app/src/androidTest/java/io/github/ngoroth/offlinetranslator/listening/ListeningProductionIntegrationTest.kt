@@ -20,6 +20,7 @@ import io.github.ngoroth.offlinetranslator.sherpa.*
 import io.github.ngoroth.offlinetranslator.speech.AndroidRecognitionServices
 import io.github.ngoroth.offlinetranslator.speechmodels.SpeechModelStore
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Rule
@@ -132,13 +133,17 @@ class ListeningProductionIntegrationTest {
                     repeat(60) { if (c.boundaries.size == before) c.feed(silence) }
                     assertTrue(c.boundaries.size > before)
                 }
-                utterance()
                 val selectedOwner = requireNotNull(owner)
-                compose.waitUntil(120_000) { selectedOwner.pipeline.state.value.phase == SpeechPipelinePhase.TRANSLATING }
-                compose.runOnIdle {
-                    assertTrue(c.open)
-                    assertEquals(SpeechPipelinePhase.TRANSLATING, selectedOwner.pipeline.state.value.phase)
-                    runtime.trimMemory()
+                runBlocking {
+                    // Queue the trim when translation starts, not after Compose goes idle.
+                    val trim = async(Dispatchers.Main, start = CoroutineStart.UNDISPATCHED) {
+                        withTimeout(120_000) { selectedOwner.pipeline.state.first { it.phase == SpeechPipelinePhase.TRANSLATING } }
+                        assertTrue(c.open)
+                        assertEquals(SpeechPipelinePhase.TRANSLATING, selectedOwner.pipeline.state.value.phase)
+                        runtime.trimMemory()
+                    }
+                    utterance()
+                    trim.await()
                 }
                 compose.waitUntil(120_000) { !c.open && !selectedOwner.pipeline.state.value.sessionActive }
                 assertEquals(SpeechFailureStage.TRANSLATION, selectedOwner.pipeline.state.value.error?.stage)
