@@ -20,6 +20,7 @@ val nativeInputFiles = fileTree("src/main/cpp") + fileTree("LICENSES") + fileTre
     rootProject.file("tools/android/prepare-mozilla-native.ps1"),
     rootProject.file("tools/android/mozilla-native-tools.json"),
     rootProject.file("tools/android/test_mozilla_native_preparation.py"),
+    rootProject.file("tools/android/native_debug_symbols.py"),
 )
 
 val verifyMozillaNativeArchive = tasks.register("verifyMozillaNativeArchive") {

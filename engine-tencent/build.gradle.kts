@@ -18,6 +18,7 @@ val nativeInputFiles = fileTree("src/main/cpp") + files(
     "THIRD_PARTY.md", rootProject.file("tools/android/prepare-tencent-native.py"),
     rootProject.file("tools/android/prepare-tencent-native.ps1"),
     rootProject.file("tools/android/tencent-native-tools.json"),
+    rootProject.file("tools/android/native_debug_symbols.py"),
 )
 
 val verifyTencentNativeArchive = tasks.register("verifyTencentNativeArchive") {

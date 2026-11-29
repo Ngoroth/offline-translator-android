@@ -99,8 +99,7 @@ fun LanguagePairControls(
                     LocalDensity provides density, LocalResources provides resources,
                 ) {
                     Column(
-                        Modifier.heightIn(max = (LocalConfiguration.current.screenHeightDp.dp * 0.55f))
-                            .verticalScroll(rememberScrollState()).selectableGroup(),
+                        Modifier.verticalScroll(rememberScrollState()).selectableGroup(),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         if (conversationCoverage != null) Text(stringResource(R.string.language_conversation_coverage_explanation))

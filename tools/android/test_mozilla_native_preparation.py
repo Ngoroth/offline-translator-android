@@ -43,6 +43,7 @@ class MozillaNativePreparationTest(unittest.TestCase):
         self.output = self.root / "engine-mozilla/libs"
         self.output.mkdir()
         self.archive = self.output / f"{preparation.ARTIFACT}.aar"
+        self.sidecar = self.archive.with_suffix(".symbols.zip")
         self.sources = self.output / f"{preparation.ARTIFACT}.sources.tar.gz"
         self.sources.write_bytes(b"explicit synthetic corresponding-source fixture")
         self.members = {
@@ -55,6 +56,7 @@ class MozillaNativePreparationTest(unittest.TestCase):
         }
         for code in ("en", "es", "it", "zh", "de", "pl", "pt", "ru", "fr", "nl"):
             self.members[f"assets/mozilla/prefixes/{code}.txt"] = b"fixture data"
+        self.symbol_members = ["arm64-v8a/libmozilla_jni.so", "x86_64/libmozilla_jni.so"]
         self.publish()
 
     def tearDown(self) -> None:
@@ -66,11 +68,16 @@ class MozillaNativePreparationTest(unittest.TestCase):
                 preparation.zip_member(packed, name, value)
             if extra:
                 preparation.zip_member(packed, *extra)
+        with zipfile.ZipFile(self.sidecar, "w") as symbols:
+            for name in self.symbol_members:
+                symbols.writestr(name, b"opaque receipt-test payload")
         inputs = preparation.native_inputs(self.root)
         receipt = {"schema": "1", "mozilla.commit": "8eada038fd45bbf6fa58a412b22f80c79887fabc",
                    "abis": "arm64-v8a,x86_64", "inputs.sha256": preparation.inventory_digest(inputs),
                    "aar.sha256": preparation.sha256(self.archive), "aar.bytes": str(self.archive.stat().st_size),
                    "sources.sha256": preparation.sha256(self.sources), "sources.bytes": str(self.sources.stat().st_size)}
+        receipt.update({"symbols.sha256": preparation.sha256(self.sidecar),
+                        "symbols.bytes": str(self.sidecar.stat().st_size)})
         receipt.update({"input." + name: value for name, value in inputs.items()})
         receipt.update({"member." + name: preparation.digest(value) for name, value in self.members.items()})
         # Structural negative fixtures also get updated outer hashes: the consumer
@@ -90,9 +97,13 @@ class MozillaNativePreparationTest(unittest.TestCase):
         self.assertEqual("libc.so", saved["elf.arm64-v8a.needed"])
 
     def test_modified_native_input_invalidates_receipt(self) -> None:
-        path = self.root / "engine-mozilla/consumer-rules.pro"
-        path.write_bytes(path.read_bytes() + b"\n")
-        self.reject("stale")
+        for name in ("engine-mozilla/consumer-rules.pro", "tools/android/native_debug_symbols.py"):
+            with self.subTest(name=name):
+                path = self.root / name
+                original = path.read_bytes()
+                path.write_bytes(original + b"\n")
+                self.reject("stale")
+                path.write_bytes(original)
 
     def test_concurrent_catalog_is_not_a_native_receipt_input(self) -> None:
         catalog = self.root / "engine-mozilla/src/main/resources/mozilla-translation-catalog.json"
@@ -108,6 +119,20 @@ class MozillaNativePreparationTest(unittest.TestCase):
     def test_modified_corresponding_source_fails_checksum(self) -> None:
         self.sources.write_bytes(b"modified source")
         self.reject("Corresponding-source checksum/length")
+
+    def test_missing_symbol_sidecar_is_rejected(self) -> None:
+        self.sidecar.unlink()
+        self.reject(r"\.symbols\.zip")
+
+    def test_altered_symbol_sidecar_is_rejected_at_same_size(self) -> None:
+        data = self.sidecar.read_bytes()
+        self.sidecar.write_bytes(bytes([data[0] ^ 1]) + data[1:])
+        self.reject("Symbol sidecar checksum/size")
+
+    def test_incomplete_sidecar_rejected_even_with_updated_receipt(self) -> None:
+        self.symbol_members.remove("x86_64/libmozilla_jni.so")
+        self.publish()
+        self.reject("Unexpected symbol inventory")
 
     def test_missing_abi_is_rejected_even_with_updated_receipt(self) -> None:
         del self.members["jni/arm64-v8a/libmozilla_jni.so"]
