@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
@@ -42,6 +43,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
@@ -52,6 +55,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.assertIsSelected
 import io.github.ngoroth.offlinetranslator.core.SpeechOutputReadiness
 import io.github.ngoroth.offlinetranslator.core.SpeechRecognitionReadiness
@@ -62,6 +66,8 @@ import android.os.LocaleList
 import java.util.Locale
 import java.io.File
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.ngoroth.offlinetranslator.HomeMode
+import io.github.ngoroth.offlinetranslator.TranslatorHomeLayout
 import io.github.ngoroth.offlinetranslator.R
 import io.github.ngoroth.offlinetranslator.core.ConversationFailure
 import io.github.ngoroth.offlinetranslator.core.ConversationPhase
@@ -430,6 +436,83 @@ class ConversationScreenTest {
         compose.onNodeWithText(requireNotNull(state.value.transcripts.last().translation)).performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag(ConversationTestTags.CAPTURE_STATUS).assertTextContains("Подождите")
         assertPanel()
+    }
+
+    @Test fun compactLargeFontHomeControlsWrapAndAlignWhileStayingReachable() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val configuration = Configuration(context.resources.configuration).apply {
+            screenWidthDp = 320
+            screenHeightDp = 360
+            fontScale = 2f
+            setLocales(LocaleList(Locale.forLanguageTag("ru")))
+        }
+        val localized = context.createConfigurationContext(configuration)
+        val mode = mutableStateOf(HomeMode.Conversation)
+        var settingsClicks = 0
+        compose.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalConfiguration provides configuration, LocalContext provides localized,
+                LocalResources provides localized.resources, LocalDensity provides Density(density.density, 2f)) {
+                MaterialTheme {
+                    Box(Modifier.width(320.dp).height(360.dp)) {
+                        TranslatorHomeLayout(
+                            mode = mode.value,
+                            onModeChanged = { mode.value = it },
+                            onOpenSettings = { settingsClicks++ },
+                            conversationContent = { homeControls ->
+                                ConversationScreen(ConversationState(), readyModels(), emptyList(),
+                                    ConversationPreparation.IDLE, true, false, {}, {}, homeControls = homeControls)
+                            },
+                            listeningContent = {},
+                            textContent = { homeControls -> homeControls() },
+                        )
+                    }
+                }
+            }
+        }
+        val evidence = File(context.filesDir, "conversation-compact-proof").apply { mkdirs() }
+        val bitmap = compose.onNodeWithTag("home_controls").captureToImage().asAndroidBitmap()
+        try {
+            File(evidence, "home-controls.png").outputStream().use {
+                assertTrue(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+            }
+        } finally {
+            bitmap.recycle()
+        }
+        val labels = HomeMode.entries.map { localized.getString(it.label) }
+        val segments = labels.map { compose.onNode(hasText(it) and hasClickAction()) }
+        val bounds = segments.map {
+            it.assertIsDisplayed().assertIsEnabled().assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
+                .getUnclippedBoundsInRoot()
+        }
+        val first = bounds.first()
+        assertTrue("Segment top and bottom edges must align", bounds.all { it.top == first.top && it.bottom == first.bottom })
+        val layouts = labels.map { label ->
+            val results = mutableListOf<TextLayoutResult>()
+            compose.onNodeWithText(label, useUnmergedTree = true)
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { assertTrue(it(results)) }
+            results.single().also {
+                assertEquals(label, it.layoutInput.text.text)
+                assertTrue("The label must be fully visible: $label; measured=${it.size}, " +
+                    "paragraph=${it.multiParagraph.width}x${it.multiParagraph.height}, " +
+                    "widthOverflow=${it.didOverflowWidth}, heightOverflow=${it.didOverflowHeight}",
+                    !it.hasVisualOverflow)
+            }
+        }
+        assertTrue("The compact case must actually wrap a label", layouts.any { it.lineCount > 1 })
+        val settings = compose.onNodeWithTag("settings_button")
+        val settingsBounds = settings.getUnclippedBoundsInRoot()
+        assertTrue("Settings must have its own row", settingsBounds.top >= first.bottom)
+        assertEquals(bounds.last().right, settingsBounds.right)
+        settings.performScrollTo().assertIsDisplayed().assertIsEnabled()
+            .assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp).performTouchInput { click() }
+        compose.runOnIdle { assertEquals(1, settingsClicks) }
+        for (index in listOf(1, 2, 0)) {
+            if (mode.value == HomeMode.Conversation) segments[index].performScrollTo()
+            segments[index].assertIsDisplayed().assertIsEnabled().performTouchInput { click() }
+            segments[index].assertIsSelected()
+            compose.runOnIdle { assertEquals(HomeMode.entries[index], mode.value) }
+        }
     }
 
 

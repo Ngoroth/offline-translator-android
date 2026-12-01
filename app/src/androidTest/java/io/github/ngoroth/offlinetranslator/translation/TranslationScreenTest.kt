@@ -712,7 +712,7 @@ class TranslationScreenTest {
                             onModeChanged = {},
                             listeningContent = {},
                             onOpenSettings = {},
-                            conversationContent = {},
+                            conversationContent = { _ -> },
                             textContent = { homeControls ->
                                 TranslationScreen(
                                     state.value, { state.value = state.value.copy(input = it) }, {}, {}, {}, {},

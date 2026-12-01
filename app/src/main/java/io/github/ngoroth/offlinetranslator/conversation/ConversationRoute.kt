@@ -24,6 +24,7 @@ import io.github.ngoroth.offlinetranslator.ui.ScreenAwake
 internal fun ConversationRoute(
     captureFactory: (SpeechModelStore, ConversationSessionConfig) -> SpeechCaptureEngine =
         AppRuntime.get(LocalContext.current).conversationCaptureFactory,
+    homeControls: @Composable () -> Unit,
     onLanguageTransitionChanged: (Boolean) -> Unit = {},
     onOpenText: () -> Unit = {},
     onOpenAdvancedSettings: () -> Unit = {},
@@ -234,6 +235,7 @@ internal fun ConversationRoute(
             runtime.conversationProblems(settings.copy(speechRecognitionBackend = SpeechRecognitionBackend.WHISPER)).isEmpty()
     }
     ConversationScreen(
+        homeControls = homeControls,
         state = state, models = statuses, downloadPackages = downloadPackages, preparation = preparation,
         ready = ready && installRequest == null && !changing && !teardownFailed, permissionDenied = permissionDenied,
         ownerAvailable = shown != null,

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -163,6 +164,7 @@ fun ConversationScreen(
     artifactUpdating: Boolean = false,
     artifactUpdateEnabled: Boolean = true,
     onUpdateArtifact: () -> Unit = {},
+    homeControls: (@Composable () -> Unit)? = null,
 ) {
     val activeProvider = if (artifactUpdate == null) provider else artifactUpdate.activeProvider
     val preparing = preparation == ConversationPreparation.CHECKING ||
@@ -235,9 +237,18 @@ fun ConversationScreen(
     val scroll = rememberScrollState()
     LaunchedEffect(current?.id) { scroll.scrollTo(0) }
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(backdrop)) {
-        // On short screens only the short status is pinned; the reason can scroll with the content.
-        val compactHeight = maxHeight < 480.dp
+    val compactHeightThreshold = 480.dp
+    val insetPadding = if (homeControls != null) Modifier.statusBarsPadding() else Modifier
+    BoxWithConstraints(Modifier.fillMaxSize().background(backdrop).then(insetPadding)) {
+        // Share the scroll viewport with Home controls rather than squeezing the body to zero.
+        val scrollHomeControls = maxHeight < compactHeightThreshold
+        Column(Modifier.fillMaxSize()) {
+            if (!scrollHomeControls && homeControls != null) {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { homeControls() }
+            }
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                // On short screens only the short status is pinned; the reason can scroll with the content.
+                val compactHeight = maxHeight < compactHeightThreshold
     Column(Modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val emptyHeight = (maxHeight - 180.dp).coerceIn(0.dp, 320.dp)
@@ -245,6 +256,7 @@ fun ConversationScreen(
                 modifier = Modifier.fillMaxWidth().verticalScroll(scroll).testTag(ConversationTestTags.CONTENT),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+            if (scrollHomeControls) homeControls?.invoke()
             Column(
                 modifier = Modifier.widthIn(max = 680.dp).fillMaxWidth().padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -479,8 +491,9 @@ fun ConversationScreen(
             }
         }
         }
-        Surface(color = footer, tonalElevation = if (footer == backdrop) 3.dp else 0.dp) {
-            Column(Modifier.fillMaxWidth().navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+        // Inset padding is outside the Surface fill, so the backdrop paints behind the navigation bar.
+        Surface(modifier = Modifier.navigationBarsPadding(), color = footer, tonalElevation = if (footer == backdrop) 3.dp else 0.dp) {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Column(
                     Modifier.widthIn(max = 680.dp).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -540,6 +553,8 @@ fun ConversationScreen(
             }
         }
     }
+            }
+        }
     }
 }
 

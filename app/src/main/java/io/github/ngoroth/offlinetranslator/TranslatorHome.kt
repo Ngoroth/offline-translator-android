@@ -91,9 +91,10 @@ internal fun TranslatorHome(
             settingsVm.beginEditing()
             settingsOpen = true
         },
-        conversationContent = {
+        conversationContent = { homeControls ->
             ConversationRoute(
                 captureFactory, onLanguageTransitionChanged = { languageChanging = it },
+                homeControls = homeControls,
                 onOpenText = {
                     if (canChangeSurface() && !settingsOpen) {
                         conversationSurfaceVersion++
