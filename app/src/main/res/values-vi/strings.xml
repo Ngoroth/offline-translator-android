@@ -50,7 +50,6 @@
     <string name="conversation_preparation_missing">Các ngôn ngữ đã chọn chưa sẵn sàng.</string>
     <string name="conversation_resource_ready">Sẵn sàng</string>
     <string name="conversation_permission_denied">Cần quyền sử dụng micrô. Nhấn Bắt đầu trò chuyện để thử lại hoặc cấp quyền trong phần cài đặt ứng dụng.</string>
-    <string name="conversation_dropped">Số đoạn lời nói bị bỏ qua: %1$d. Vui lòng chờ xử lý xong lượt nói hiện tại rồi nói lại.</string>
     <string name="conversation_phase_preparing">Đang khởi động tài nguyên giọng nói…</string>
     <string name="conversation_capture_stopped">Đã dừng</string>
     <string name="conversation_capture_active">Bạn có thể nói</string>

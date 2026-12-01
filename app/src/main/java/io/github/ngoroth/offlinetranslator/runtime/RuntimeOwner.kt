@@ -260,7 +260,13 @@ class RuntimeOwnerController(private val scope: CoroutineScope) {
     }
 }
 
-class ConversationRuntimeOwner(
+/** Pipeline-only observation wrappers borrow the real delegates; the owner keeps readiness and teardown. */
+internal class ConversationDelegateDecorators(
+    val translation: (TranslationEngine) -> TranslationEngine,
+    val output: (ConversationSpeechOutput) -> ConversationSpeechOutput,
+)
+
+class ConversationRuntimeOwner internal constructor(
     val config: ConversationSessionConfig,
     models: ConversationModelRepository,
     val capture: SpeechCaptureEngine,
@@ -269,10 +275,16 @@ class ConversationRuntimeOwner(
     val output: ConversationSpeechOutput,
     private val scope: CoroutineScope,
     speechOutputEnabled: Boolean = true,
+    delegateDecorators: ConversationDelegateDecorators? = null,
 ) : RuntimeOwner {
     /** The real screen and pipeline share this boundary and the owner's exact recognizer. */
     val models: ConversationModelRepository = ConversationResources(models, recognition)
-    val pipeline = ConversationPipeline(capture, recognition, this.models, translation, output, scope, speechOutputEnabled)
+    val pipeline = ConversationPipeline(
+        capture, recognition, this.models,
+        delegateDecorators?.translation?.invoke(translation) ?: translation,
+        delegateDecorators?.output?.invoke(output) ?: output,
+        scope, speechOutputEnabled,
+    )
     @Volatile private var closed = false
     private val closeLock = Mutex()
     private var closeResult: Result<Unit>? = null

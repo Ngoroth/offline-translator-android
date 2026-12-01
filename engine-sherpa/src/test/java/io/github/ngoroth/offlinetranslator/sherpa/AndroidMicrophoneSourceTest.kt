@@ -167,17 +167,19 @@ class AndroidMicrophoneSourceTest {
         var releaseCalls = 0
             private set
         override val isInitialized: Boolean = true
+        override var isRecording = false
+            private set
         var timestampFrame: Long? = null
         var timestampNanos: Long = 0
 
-        override fun startRecording() { startCalls++ }
+        override fun startRecording() { startCalls++; isRecording = true }
         override fun read(buffer: ShortArray): Int = readAction()
         override fun captureTimestamp(timestamp: CaptureAudioTimestamp): Boolean {
             timestamp.framePosition = timestampFrame ?: return false
             timestamp.nanoTime = timestampNanos
             return true
         }
-        override fun stop() { stopCalls++ }
+        override fun stop() { stopCalls++; isRecording = false }
         override fun release() { releaseCalls++ }
     }
 }

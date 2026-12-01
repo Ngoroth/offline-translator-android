@@ -9,6 +9,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -27,6 +29,7 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.assertIsEnabled
@@ -57,6 +60,7 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.os.LocaleList
 import java.util.Locale
+import java.io.File
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.ngoroth.offlinetranslator.R
 import io.github.ngoroth.offlinetranslator.core.ConversationFailure
@@ -206,18 +210,22 @@ class ConversationScreenTest {
         } }
         val capture = compose.onNodeWithTag(ConversationTestTags.CAPTURE_STATUS)
         capture.assertIsDisplayed().assertHasNoClickAction().assertTextContains(context.getString(R.string.conversation_capture_wait))
-        for (phase in listOf(ConversationPhase.LISTENING, ConversationPhase.UNDERSTANDING, ConversationPhase.TRANSLATING,
-            ConversationPhase.ERROR)) {
-            compose.runOnIdle { state.value = state.value.copy(phase = phase, captureActive = true,
-                failure = if (phase == ConversationPhase.ERROR) ConversationFailure.UNSUPPORTED_LANGUAGE else null) }
-            capture.assertTextContains(context.getString(R.string.conversation_capture_active)).assertHasNoClickAction()
-            compose.onNodeWithTag(ConversationTestTags.CAPTURE_REASON, useUnmergedTree = true).assertDoesNotExist()
+        compose.runOnIdle { state.value = state.value.copy(captureActive = true) }
+        val active = context.getString(R.string.conversation_capture_active)
+        capture.assertTextContains(active).assertHasNoClickAction()
+        compose.onNodeWithTag(ConversationTestTags.CAPTURE_REASON, useUnmergedTree = true).assertDoesNotExist()
+        for ((phase, reason) in listOf(
+            ConversationPhase.UNDERSTANDING to R.string.conversation_understanding,
+            ConversationPhase.TRANSLATING to R.string.conversation_translating,
+            ConversationPhase.SPEAKING to R.string.conversation_speaking,
+        )) {
+            compose.runOnIdle { state.value = state.value.copy(phase = phase, captureActive = false) }
+            capture.assertTextContains(context.getString(R.string.conversation_capture_wait)).assertHasNoClickAction()
+            compose.onNodeWithText(active).assertDoesNotExist()
+            compose.onNodeWithTag(ConversationTestTags.CAPTURE_REASON, useUnmergedTree = true)
+                .assertTextContains(context.getString(reason))
         }
-        compose.runOnIdle { state.value = state.value.copy(phase = ConversationPhase.SPEAKING, captureActive = false, failure = null) }
-        capture.assertTextContains(context.getString(R.string.conversation_capture_wait))
-        compose.onNodeWithTag(ConversationTestTags.CAPTURE_REASON, useUnmergedTree = true)
-            .assertTextContains(context.getString(R.string.conversation_speaking))
-        compose.runOnIdle { state.value = state.value.copy(phase = ConversationPhase.TRANSLATING, captureActive = true); ownerAvailable.value = false }
+        compose.runOnIdle { state.value = state.value.copy(phase = ConversationPhase.LISTENING, captureActive = true); ownerAvailable.value = false }
         capture.assertTextContains(context.getString(R.string.conversation_capture_wait))
         compose.runOnIdle { ownerAvailable.value = true; changing.value = true }
         capture.assertTextContains(context.getString(R.string.conversation_capture_wait))
@@ -262,7 +270,7 @@ class ConversationScreenTest {
     }
 
     @Test fun silentConversationShowsOnlyExplicitOutputFailureAndDefersRecoveryUntilStop() {
-        val state = mutableStateOf(ConversationState(sessionActive = true, captureActive = true, phase = ConversationPhase.TRANSLATING))
+        val state = mutableStateOf(ConversationState(sessionActive = true, phase = ConversationPhase.TRANSLATING))
         val unavailable = mutableStateOf(false)
         val saveError = mutableStateOf(false)
         val problem = mutableStateOf<ConfigurationProblem?>(null)
@@ -351,9 +359,9 @@ class ConversationScreenTest {
         compose.onNodeWithTag(ConversationTestTags.SESSION_ACTION).assertIsNotEnabled()
     }
     @Test fun narrowFontTwoPanelKeepsSpeakerStopAttributionAndRecoveryTouchableWhileTextScrolls() {
-        val state = mutableStateOf(ConversationState(sessionActive = true, captureActive = true, phase = ConversationPhase.TRANSLATING,
-            transcripts = listOf(ConversationTranscript(1, original = "A long original. ".repeat(24),
-                translation = "Длинный перевод для чтения. ".repeat(24), status = ConversationTranscriptStatus.COMPLETE))))
+        val row = ConversationTranscript(1, original = "A long original. ".repeat(24),
+            translation = "Длинный перевод для чтения. ".repeat(24), status = ConversationTranscriptStatus.COMPLETE)
+        val state = mutableStateOf(ConversationState())
         val pixelsPerDp = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
         compose.setContent {
             val configuration = Configuration(LocalConfiguration.current).apply {
@@ -367,10 +375,10 @@ class ConversationScreenTest {
             CompositionLocalProvider(LocalConfiguration provides configuration, LocalContext provides context,
                 LocalResources provides context.resources, LocalDensity provides Density(density.density, 2f)) {
                 MaterialTheme {
-                    Box(Modifier.width(320.dp).height(360.dp)) {
+                    Box(Modifier.width(320.dp).height(360.dp).testTag("conversation_compact_render")) {
                         ConversationScreen(state.value, readyModels(), emptyList(), ConversationPreparation.IDLE, true, false, {}, {},
                             provider = TencentTranslationEngine.descriptor, speechOutputEnabled = false,
-                            speechOutputUnavailable = true, systemOutput = true,
+                            speechOutputUnavailable = state.value.sessionActive, systemOutput = true,
                             outputReadiness = SpeechOutputReadiness.MISSING_LOCAL_VOICE, canInstallVoiceData = true)
                     }
                 }
@@ -397,12 +405,30 @@ class ConversationScreenTest {
             assertTrue("The speaker must remain visually grouped with the primary action",
                 stopBounds.left - speakerBounds.right <= speakerBounds.width)
         }
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val evidence = File(context.filesDir, "conversation-compact-proof").apply { mkdirs() }
+        fun record(name: String, status: String) {
+            compose.onNodeWithTag(ConversationTestTags.CAPTURE_STATUS).assertIsDisplayed()
+                .assertHasNoClickAction().assertTextContains(status)
+            val bitmap = compose.onNodeWithTag("conversation_compact_render").captureToImage().asAndroidBitmap()
+            File(evidence, "$name.png").outputStream().use {
+                assertTrue(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+            }
+        }
+        record("idle", "Микрофон выключен")
+        compose.runOnIdle {
+            state.value = ConversationState(sessionActive = true, captureActive = true, phase = ConversationPhase.LISTENING,
+                transcripts = listOf(row))
+        }
+        record("active", "Можно говорить")
+        assertPanel()
+        compose.runOnIdle { state.value = state.value.copy(captureActive = false, phase = ConversationPhase.TRANSLATING) }
+        compose.onNodeWithTag(ConversationTestTags.CAPTURE_REASON, useUnmergedTree = true).assertIsDisplayed()
+        record("wait", "Подождите")
         assertPanel()
         compose.onNodeWithTag(ConversationTestTags.INSTALL_VOICES).performScrollTo().assertIsDisplayed().assertIsNotEnabled()
         compose.onNodeWithText(requireNotNull(state.value.transcripts.last().translation)).performScrollTo().assertIsDisplayed()
-        assertPanel()
-        compose.runOnIdle { state.value = state.value.copy(captureActive = false, phase = ConversationPhase.SPEAKING) }
-        compose.onNodeWithTag(ConversationTestTags.CAPTURE_REASON, useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithTag(ConversationTestTags.CAPTURE_STATUS).assertTextContains("Подождите")
         assertPanel()
     }
 
@@ -1028,7 +1054,7 @@ class ConversationScreenTest {
             status = ConversationTranscriptStatus.ERROR, failure = ConversationFailure.PLAYBACK_FAILED)
         val current = ConversationTranscript(3)
         val state = mutableStateOf(ConversationState(phase = ConversationPhase.UNDERSTANDING, sessionActive = true,
-            captureActive = true, transcripts = listOf(old, failed, current)))
+            captureActive = false, transcripts = listOf(old, failed, current)))
         compose.setContent { Screen(state.value, ConversationPreparation.IDLE, true) }
         compose.onNodeWithText(old.original).assertDoesNotExist()
         compose.onNodeWithText(requireNotNull(old.translation)).assertDoesNotExist()
@@ -1047,7 +1073,7 @@ class ConversationScreenTest {
         compose.onNodeWithText(failed.original).assertExists()
         val interrupted = speaking.copy(status = ConversationTranscriptStatus.INTERRUPTED)
         val next = ConversationTranscript(4, original = "The next person is speaking")
-        compose.runOnIdle { state.value = state.value.copy(phase = ConversationPhase.UNDERSTANDING, captureActive = true,
+        compose.runOnIdle { state.value = state.value.copy(phase = ConversationPhase.UNDERSTANDING, captureActive = false,
             transcripts = listOf(old, failed, interrupted, next)) }
         compose.onNodeWithText(failed.original).assertDoesNotExist()
         compose.onNodeWithText(requireNotNull(failed.translation)).assertDoesNotExist()
@@ -1061,7 +1087,7 @@ class ConversationScreenTest {
         val longTranslation = "Весь перевод должен оставаться доступным даже при увеличенном шрифте. ".repeat(24)
         val row = ConversationTranscript(7, direction = LanguagePair(LanguageCatalog.ENGLISH, LanguageCatalog.RUSSIAN), original = longOriginal,
             translation = longTranslation, status = ConversationTranscriptStatus.ERROR, failure = ConversationFailure.PLAYBACK_FAILED)
-        val state = mutableStateOf(ConversationState(failure = ConversationFailure.CAPTURE_FAILED, droppedSegments = 1,
+        val state = mutableStateOf(ConversationState(failure = ConversationFailure.CAPTURE_FAILED,
             transcripts = listOf(row)))
         val speechOutputEnabled = mutableStateOf(true)
         compose.setContent {
@@ -1088,7 +1114,6 @@ class ConversationScreenTest {
         }
         compose.onNodeWithTag(ConversationTestTags.PERMISSION_ERROR).performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag(ConversationTestTags.SESSION_ERROR).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag(ConversationTestTags.DROPPED).performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag(ConversationTestTags.PREPARE).performScrollTo().assertIsDisplayed().assertIsEnabled()
         compose.onNodeWithText(longOriginal).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText(longTranslation).performScrollTo().assertIsDisplayed()

@@ -376,13 +376,16 @@ class ExtensibleRuntimeIntegrationTest {
                 timing.reset()
                 capture.replay(pcm)
 
-                withTimeout(30_000) {
+                val settled = withTimeout(30_000) {
                     owner.pipeline.state.first { state ->
-                        state.transcripts.any { it.id > previousId && (it.status == ConversationTranscriptStatus.COMPLETE || it.status == ConversationTranscriptStatus.ERROR) }
+                        !state.sessionActive || (state.captureActive && state.transcripts.any {
+                            it.id > previousId && (it.status == ConversationTranscriptStatus.COMPLETE || it.status == ConversationTranscriptStatus.ERROR)
+                        })
                     }
                 }
 
-                val transcript = owner.pipeline.state.value.transcripts.last()
+                assertTrue("The same owner must reopen capture before the next fixture", settled.captureActive && capture.running)
+                val transcript = settled.transcripts.single { it.id > previousId }
                 android.util.Log.e("ExtensibilityTest", "DECODED: id=$caseId original='${transcript.original}' translation='${transcript.translation}'")
                 assertEquals(ConversationTranscriptStatus.COMPLETE, transcript.status)
                 assertNull(transcript.failure)

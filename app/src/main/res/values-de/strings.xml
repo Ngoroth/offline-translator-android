@@ -50,7 +50,6 @@
     <string name="conversation_preparation_missing">Die ausgewählten Sprachen sind nicht bereit.</string>
     <string name="conversation_resource_ready">Bereit</string>
     <string name="conversation_permission_denied">Die Mikrofonberechtigung ist erforderlich. Tippe auf „Gespräch starten“, um es erneut zu versuchen, oder erlaube den Zugriff in den App-Einstellungen.</string>
-    <string name="conversation_dropped">Übersprungene Sprachbeiträge: %1$d. Warte, bis der aktuelle Beitrag abgeschlossen ist, und wiederhole dann das Gesagte.</string>
     <string name="conversation_phase_preparing">Sprachressourcen werden gestartet…</string>
     <string name="conversation_capture_stopped">Gestoppt</string>
     <string name="conversation_capture_active">Du kannst sprechen</string>

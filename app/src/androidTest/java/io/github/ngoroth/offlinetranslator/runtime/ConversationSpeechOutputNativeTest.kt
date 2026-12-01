@@ -87,6 +87,9 @@ class ConversationSpeechOutputNativeTest {
             assertSilentSystemBoundary(output)
 
             val first = replayComplete(capture, pipeline, "speech-en-fixture.wav", 0)
+            val firstPacing = capture.pacing
+            assertTrue("Silent turn must close replay before delivering the unused PCM tail",
+                firstPacing.frames in 1 until firstPacing.plannedFrames)
             assertEquals(pair.reverse(), first.direction)
             assertNull("A never-played turn cannot report playback latency", first.latencyMillis)
             assertFalse(first.latencyMeasured)
@@ -126,6 +129,10 @@ class ConversationSpeechOutputNativeTest {
             assertEquals(ConversationTranscriptStatus.SPEAKING, spoken.status)
             assertEquals(pair.reverse(), spoken.direction)
             assertFalse(speakingState.captureActive)
+            assertFalse("Fixture delivery must also be closed before actual output", capture.running)
+            val spokenPacing = capture.pacing
+            assertTrue("Playback must follow capture closure before the unused PCM tail",
+                spokenPacing.frames in 1 until spokenPacing.plannedFrames)
             assertEquals(listOf(spoken.translation), output.requests.toList())
 
             pipeline.disableSpeechOutput()
@@ -159,6 +166,7 @@ class ConversationSpeechOutputNativeTest {
 
             val evidence = JSONObject().put("backend", backend.persistedId).put("translator", config.engineId)
                 .put("recognition", config.speechRecognitionBackend.persistedId)
+                .put("silentCapturePacing", firstPacing.toJson()).put("spokenCapturePacing", spokenPacing.toJson())
                 .put("firstSilentOriginal", first.original).put("firstSilentTranslation", first.translation)
                 .put("neverPlayedLatencyNull", first.latencyMillis == null)
                 .put("spokenNewTranslation", spoken.translation).put("lastSilentTranslation", last.translation)
@@ -194,12 +202,14 @@ class ConversationSpeechOutputNativeTest {
         previousId: Long,
     ): ConversationTranscript {
         capture.awaitReplay()
+        val opening = capture.openings
         capture.replay(loadPcm(asset))
         val state = withTimeout(180_000) {
             pipeline.state.first { it.failure != null || (it.captureActive &&
                 it.transcripts.lastOrNull()?.let { row -> row.id > previousId && row.status == ConversationTranscriptStatus.COMPLETE } == true) }
         }
         assertNull("Real recognition/translation failed", state.failure)
+        assertTrue("Expected actual fixture capture on a fresh opening", capture.running && capture.openings > opening)
         val row = state.transcripts.last()
         assertEquals(ConversationTranscriptStatus.COMPLETE, row.status)
         assertTrue(row.original.isNotBlank() && !row.translation.isNullOrBlank())

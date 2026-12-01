@@ -50,7 +50,6 @@
     <string name="conversation_preparation_missing">선택한 언어가 준비되지 않았습니다.</string>
     <string name="conversation_resource_ready">준비 완료</string>
     <string name="conversation_permission_denied">마이크 권한이 필요합니다. 대화 시작을 눌러 다시 시도하거나 앱 설정에서 권한을 허용하세요.</string>
-    <string name="conversation_dropped">건너뛴 음성: %1$d. 현재 발언 처리가 끝날 때까지 기다린 후 다시 말해 주세요.</string>
     <string name="conversation_phase_preparing">음성 리소스 시작 중…</string>
     <string name="conversation_capture_stopped">중지됨</string>
     <string name="conversation_capture_active">말씀하세요</string>

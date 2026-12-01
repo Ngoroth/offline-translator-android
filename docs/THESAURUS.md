@@ -103,9 +103,9 @@ skill: ubiquitous-language
 - **Evidence**: `app/src/main/java/io/github/ngoroth/offlinetranslator/conversation/ConversationUiState.kt:3-4`, `app/src/main/res/values-ru/strings.xml:44-52`.
 
 ### Conversation state
-- **Definition**: The current snapshot of the conversation phase, session and capture activity, utterance records, general failure and bounded segment queue.
+- **Definition**: The current snapshot of the conversation phase, session and capture activity, recent utterance records, and failure.
 - **NOT**: Conversation phase or Utterance status alone; an active session does not necessarily mean that the microphone is running.
-- **Evidence**: `core/src/main/java/io/github/ngoroth/offlinetranslator/core/ConversationPipeline.kt:41-49`.
+- **Evidence**: `core/src/main/java/io/github/ngoroth/offlinetranslator/core/ConversationPipeline.kt:46-53`.
 
 ### Conversation utterance
 - **Definition**: An identifiable processing record for one utterance, containing the original text, optional direction and translation, status, failure and latency data.

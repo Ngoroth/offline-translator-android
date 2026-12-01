@@ -50,7 +50,6 @@
     <string name="conversation_preparation_missing">Los idiomas seleccionados no están listos.</string>
     <string name="conversation_resource_ready">Listo</string>
     <string name="conversation_permission_denied">Se necesita permiso para usar el micrófono. Pulsa Iniciar conversación para reintentarlo o concede el permiso en los ajustes de la aplicación.</string>
-    <string name="conversation_dropped">Intervenciones omitidas: %1$d. Espera a que termine el turno actual y repite lo que has dicho.</string>
     <string name="conversation_phase_preparing">Iniciando recursos de voz…</string>
     <string name="conversation_capture_stopped">Detenido</string>
     <string name="conversation_capture_active">Puedes hablar</string>

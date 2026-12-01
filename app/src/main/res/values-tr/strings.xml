@@ -50,7 +50,6 @@
     <string name="conversation_preparation_missing">Seçilen diller hazır değil.</string>
     <string name="conversation_resource_ready">Hazır</string>
     <string name="conversation_permission_denied">Mikrofon izni gerekiyor. Tekrar denemek için Konuşmayı başlat düğmesine dokunun veya uygulama ayarlarında izin verin.</string>
-    <string name="conversation_dropped">Atlanan konuşmalar: %1$d. Geçerli konuşma sırasının bitmesini bekleyip tekrar söyleyin.</string>
     <string name="conversation_phase_preparing">Konuşma kaynakları başlatılıyor…</string>
     <string name="conversation_capture_stopped">Durduruldu</string>
     <string name="conversation_capture_active">Konuşabilirsiniz</string>

@@ -53,6 +53,8 @@ class AndroidRecognitionPreparationIntegrationTest {
             fixture.capture.emit()
             runCurrent()
             assertEquals(ConversationTranscriptStatus.COMPLETE, fixture.model.state.value.transcripts.single().status)
+            assertTrue(fixture.model.state.value.captureActive)
+            assertEquals(2, fixture.capture.starts)
         }
     }
 
@@ -92,6 +94,7 @@ class AndroidRecognitionPreparationIntegrationTest {
             runCurrent()
             old.capture.emit()
             runCurrent()
+            assertFalse("Offline recognition must start only after fixture capture stops", old.capture.running)
             val session = platform.started.single()
             val audio = requireNotNull(session.audio)
             assertTrue(audio.writerEntered.isCompleted)

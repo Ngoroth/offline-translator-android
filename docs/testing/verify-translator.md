@@ -285,8 +285,10 @@ to substitute mocks or another provider.
 The test APK must contain the official Russian fixture as `speech-ru-fixture.wav`
 (the pinned `ru-official-0.wav` source recorded in the corpus attribution). The
 test uses fixed paced capture through real VAD → Whisper → Tencent → Piper and
-playback, with production runtime ownership and settings. It is not a physical
-microphone/acoustic, phone-performance or full translation-quality qualification.
+playback, with production runtime ownership and settings. Capture closes before
+recognition; synthetic replay may stop before its unused tail. A later fixture
+must wait for fresh capture. This is not a physical microphone/acoustic,
+phone-performance or full translation-quality qualification.
 Preserve permissions/settings and verify network absence as above, then run only:
 
 ```powershell
@@ -383,9 +385,12 @@ selected Whisper/VAD/Piper resources, not Mozilla translation packs. Then run
 `phase=conversation-offline`, another fresh run ID and no download flag.
 Prepare Mozilla RU↔EN beforehand and disconnect every network. Its four fixed
 WAV invocations use two real runtime owners, output disabled then enabled.
-Real VAD can emit multiple utterances per WAV; retain and validate every admitted
-segment rather than pinning a one-file/one-utterance count. Record half-duplex
-capture pauses and actually delivered PCM separately from full WAV identity.
+Observe the real VAD deliveries and validate every forwarded utterance against its
+terminal row and actual calls. No second utterance may enter on the retired
+opening. For both output modes, partial PCM is valid only when the first accepted
+segment is tied to observed capture closure; retain this evidence separately
+from full WAV identity. `MozillaConversationReplayBoundaryTest` checks full
+delivery, justified truncation, and rejection of unjustified truncation.
 Evidence is under `files/mozilla-conversation-qualification/<runId>/raw.jsonl`.
 This proves the exercised Whisper/Mozilla/Piper path, not other languages' speech
 readiness, physical microphone acoustics, human-certified meaning, or the complete
@@ -418,15 +423,17 @@ The direct-owner cases use production Whisper/VAD/Tencent/System/Piper and fixed
 paced capture, with only narrow test-local observers. Inspect
 `files/conversation-speech-output-proof/{system-offline,piper}.json`: actual
 translated silent turns with no output preparation/request, genuine new-turn
-speech after enable, mute during in-progress output, retained session/text,
-another silent turn, and stopped state. System evidence includes genuine local
+speech after enable, fixture capture closure and paused PCM delivery before
+playback, mute during in-progress output, retained session/text, fresh capture
+for another silent turn, and stopped state. System evidence includes genuine local
 non-silent PCM and SDK stop; Piper observes its actual production playback start
 and joined continuation. These are not physical microphone/speaker measurements
 or translation-quality qualification.
 
 The focused Home/Route cases click the actual toggle, preserve the live capture
 owner, reopen with output still off, and continue after unsupported Piper enable
-without changing the selected backend/pair. Inspect their new
+without changing the selected backend/pair. Inspect idle, active, translation
+wait, playback wait and silent resume in their new
 `files/whisper-recognition-proof/conversation-output-*-ui.{png,txt}` artifacts;
 do not confuse them with old proof files or only an isolated composable.
 
@@ -445,9 +452,12 @@ boundary tests do not claim a network download or missing-voice device run.
 
 Run `ConversationScreenTest` through the same runner separately. Also inspect the
 actual full MainActivity/Home window in portrait, landscape and font scale2.
-Observe capture during recognition/translation, true waiting during output,
-silent capture, both speaker states and failed-enable recovery. Check the pinned
-panel, touch targets, Start/Stop, recovery and attribution while content scrolls.
+Observe microphone closure for recognition/translation and playback, fresh
+capture after translation in silent mode, both speaker states and failed-enable
+recovery. Check the pinned status panel, touch targets, Start/Stop, recovery
+and attribution while content scrolls. The compact 320×360 dp, 2× font case
+writes isolated Compose renders to `files/conversation-compact-proof/`; inspect
+the neutral idle, sage active and sand wait states separately from the Home proof.
 The microphone cue follows fresh active capture, not phase alone; neutral
 completion text must not claim audible playback. Keep meaningful assertions and
 fixed fixtures unchanged when a model gives an undesirable result.

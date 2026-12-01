@@ -12,6 +12,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ngoroth.offlinetranslator.core.*
 import io.github.ngoroth.offlinetranslator.runtime.AppRuntime
+import io.github.ngoroth.offlinetranslator.runtime.ConversationDelegateDecorators
 import io.github.ngoroth.offlinetranslator.speechmodels.SpeechModelStore
 import io.github.ngoroth.offlinetranslator.speech.AndroidRecognitionDataInstaller
 import kotlinx.coroutines.*
@@ -20,7 +21,7 @@ import io.github.ngoroth.offlinetranslator.ui.ScreenAwake
 
 
 @Composable
-fun ConversationRoute(
+internal fun ConversationRoute(
     captureFactory: (SpeechModelStore, ConversationSessionConfig) -> SpeechCaptureEngine =
         AppRuntime.get(LocalContext.current).conversationCaptureFactory,
     onLanguageTransitionChanged: (Boolean) -> Unit = {},
@@ -29,6 +30,7 @@ fun ConversationRoute(
     screenAwake: ScreenAwake? = null,
     isActiveSurface: () -> Boolean = { true },
     surfaceVersion: () -> Long = { 0L },
+    delegateDecorators: ConversationDelegateDecorators? = null,
 ) {
     val context = LocalContext.current
     val runtime = remember(context.applicationContext) { AppRuntime.get(context.applicationContext) }
@@ -92,8 +94,8 @@ fun ConversationRoute(
             coroutineContext.ensureActive()
             val currentSettings = runtime.settings.state.value.settings ?: return@LaunchedEffect
             if (!runtime.matches(currentSettings, config)) return@LaunchedEffect
-            val owner = if (guardedCreation) runtime.createConversationOwnerIfUnowned(config, captureFactory)
-                else runtime.createConversationOwner(config, captureFactory)
+            val owner = if (guardedCreation) runtime.createConversationOwnerIfUnowned(config, delegateDecorators, captureFactory)
+                else runtime.createConversationOwner(config, delegateDecorators, captureFactory)
             if (owner != null) {
                 guardedCreation = true
                 viewModel = ConversationViewModel(owner, runtime.owners,

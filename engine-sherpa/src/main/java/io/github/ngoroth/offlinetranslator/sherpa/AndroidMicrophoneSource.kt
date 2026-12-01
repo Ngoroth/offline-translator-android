@@ -36,8 +36,12 @@ internal class AndroidMicrophoneSource private constructor(
     ) : this(hasPermission, factory::create, clockNanos)
 
     private val active = AtomicBoolean(false)
+    @Volatile private var openReleaseFailure: Throwable? = null
+
+    fun throwIfReleaseFailed() { openReleaseFailure?.let { throw it } }
 
     fun open(): Session {
+        throwIfReleaseFailed()
         checkPermission()
         if (!active.compareAndSet(false, true)) {
             throw SpeechCaptureException(SpeechCaptureFailure.MICROPHONE_UNAVAILABLE)
@@ -48,23 +52,28 @@ internal class AndroidMicrophoneSource private constructor(
             checkPermission()
             record = createRecord() ?: throw SpeechCaptureException(SpeechCaptureFailure.MICROPHONE_UNAVAILABLE)
             if (!record.isInitialized) {
-                record.release()
-                record = null
                 throw SpeechCaptureException(SpeechCaptureFailure.MICROPHONE_UNAVAILABLE)
             }
             record.startRecording()
+            // AudioRecord can return normally from startRecording after a native start failure.
+            if (!record.isRecording) {
+                throw SpeechCaptureException(SpeechCaptureFailure.MICROPHONE_UNAVAILABLE)
+            }
             return Session(record, clockNanos) { active.set(false) }
-        } catch (failure: SecurityException) {
-            releaseAfterOpenFailure(record)
-            throw SpeechCaptureException(SpeechCaptureFailure.PERMISSION_DENIED, failure)
-        } catch (failure: IllegalArgumentException) {
-            releaseAfterOpenFailure(record)
-            throw SpeechCaptureException(SpeechCaptureFailure.MICROPHONE_UNAVAILABLE, failure)
-        } catch (failure: IllegalStateException) {
-            releaseAfterOpenFailure(record)
-            throw SpeechCaptureException(SpeechCaptureFailure.MICROPHONE_UNAVAILABLE, failure)
-        } catch (failure: Exception) {
-            releaseAfterOpenFailure(record)
+        } catch (caught: Throwable) {
+            val failure = when (caught) {
+                is SecurityException -> SpeechCaptureException(SpeechCaptureFailure.PERMISSION_DENIED, caught)
+                is IllegalArgumentException, is IllegalStateException ->
+                    SpeechCaptureException(SpeechCaptureFailure.MICROPHONE_UNAVAILABLE, caught)
+                else -> caught
+            }
+            try {
+                record?.release()
+                active.set(false)
+            } catch (release: Throwable) {
+                if (failure !== release && caught !== release) failure.addSuppressed(release)
+                openReleaseFailure = failure
+            }
             throw failure
         }
     }
@@ -78,21 +87,14 @@ internal class AndroidMicrophoneSource private constructor(
         if (!granted) throw SpeechCaptureException(SpeechCaptureFailure.PERMISSION_DENIED)
     }
 
-    private fun releaseAfterOpenFailure(record: AudioRecordBoundary?) {
-        try {
-            record?.release()
-        } finally {
-            active.set(false)
-        }
-    }
-
     class Session internal constructor(
         private val record: AudioRecordBoundary,
         private val clockNanos: () -> Long,
         private val onReleased: () -> Unit,
     ) {
         private val stopped = AtomicBoolean(false)
-        private val released = AtomicBoolean(false)
+        private val releaseLock = Any()
+        private var releaseResult: Result<Unit>? = null
         private val timestamp = CaptureAudioTimestamp()
         private var samplesRead = 0L
         private var anchorFrame = 0L
@@ -132,12 +134,20 @@ internal class AndroidMicrophoneSource private constructor(
                 if (count == 0 && !stopped.get()) delay(10)
                 if (stopped.get()) 0 else count
             }
-        } catch (cancelled: CancellationException) {
-            release()
-            throw cancelled
-        } catch (failure: SpeechCaptureException) {
-            release()
+        } catch (failure: CancellationException) {
+            releaseAfterReadFailure(failure)
             throw failure
+        } catch (failure: SpeechCaptureException) {
+            releaseAfterReadFailure(failure)
+            throw failure
+        }
+
+        private fun releaseAfterReadFailure(failure: Throwable) {
+            try {
+                release()
+            } catch (release: Throwable) {
+                if (failure !== release) failure.addSuppressed(release)
+            }
         }
 
         val isStopped: Boolean get() = stopped.get()
@@ -149,6 +159,7 @@ internal class AndroidMicrophoneSource private constructor(
             return if (nanos > 0) nanos to measuredAnchor else null
         }
 
+        @Synchronized
         fun stop() {
             if (stopped.compareAndSet(false, true)) {
                 try {
@@ -161,18 +172,19 @@ internal class AndroidMicrophoneSource private constructor(
             }
         }
 
-        fun release() {
-            if (released.compareAndSet(false, true)) {
+        fun release() = synchronized(releaseLock) {
+            val result = releaseResult ?: runCatching {
+                val stopFailure = runCatching { stop() }.exceptionOrNull()
                 try {
-                    stop()
-                } finally {
-                    try {
-                        record.release()
-                    } finally {
-                        onReleased()
-                    }
+                    record.release()
+                    onReleased()
+                } catch (failure: Throwable) {
+                    if (stopFailure == null || stopFailure === failure) throw failure
+                    stopFailure.addSuppressed(failure)
                 }
-            }
+                if (stopFailure != null) throw stopFailure
+            }.also { releaseResult = it }
+            result.getOrThrow()
         }
     }
 
@@ -211,6 +223,7 @@ internal class CaptureAudioTimestamp {
 
 internal interface AudioRecordBoundary {
     val isInitialized: Boolean
+    val isRecording: Boolean
     fun startRecording()
     fun read(buffer: ShortArray): Int
     fun captureTimestamp(timestamp: CaptureAudioTimestamp): Boolean
@@ -221,6 +234,7 @@ internal interface AudioRecordBoundary {
 private class PlatformAudioRecordBoundary(private val record: AudioRecord) : AudioRecordBoundary {
     private val timestamp = AudioTimestamp()
     override val isInitialized: Boolean get() = record.state == AudioRecord.STATE_INITIALIZED
+    override val isRecording: Boolean get() = record.recordingState == AudioRecord.RECORDSTATE_RECORDING
 
     override fun startRecording() = record.startRecording()
 

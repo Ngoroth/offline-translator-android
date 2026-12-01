@@ -229,19 +229,21 @@ class AppRuntime private constructor(context: Context) {
         SpeechRecognitionBackend.WHISPER -> WhisperConversationRecognitionEngine(speechModels, config)
     }
 
-    suspend fun createConversationOwner(
+    internal suspend fun createConversationOwner(
         config: ConversationSessionConfig,
+        delegateDecorators: ConversationDelegateDecorators? = null,
         captureFactory: (SpeechModelStore, ConversationSessionConfig) -> SpeechCaptureEngine = conversationCaptureFactory,
     ): ConversationRuntimeOwner = owners.replace {
         check(!closed)
         val current = settings.current()
         requireConversationValid(current)
         if (!matches(current, config)) throw CancellationException("Stale conversation configuration")
-        buildConversationOwner(config, captureFactory)
+        buildConversationOwner(config, captureFactory, delegateDecorators)
     }
 
-    suspend fun createConversationOwnerIfUnowned(
+    internal suspend fun createConversationOwnerIfUnowned(
         config: ConversationSessionConfig,
+        delegateDecorators: ConversationDelegateDecorators? = null,
         captureFactory: (SpeechModelStore, ConversationSessionConfig) -> SpeechCaptureEngine = conversationCaptureFactory,
     ): ConversationRuntimeOwner? = owners.createIfUnowned(
         isFresh = {
@@ -252,12 +254,13 @@ class AppRuntime private constructor(context: Context) {
                 true
             }
         },
-        build = { buildConversationOwner(config, captureFactory) },
+        build = { buildConversationOwner(config, captureFactory, delegateDecorators) },
     )
 
     private suspend fun buildConversationOwner(
         config: ConversationSessionConfig,
         captureFactory: (SpeechModelStore, ConversationSessionConfig) -> SpeechCaptureEngine,
+        delegateDecorators: ConversationDelegateDecorators?,
     ): ConversationRuntimeOwner {
         val ownerScope = CoroutineScope(SupervisorJob(job) + Dispatchers.Main.immediate)
         var models: ConversationModelRepository? = null
@@ -276,7 +279,7 @@ class AppRuntime private constructor(context: Context) {
                 SpeechOutputBackend.PIPER -> SherpaConversationSpeechOutput(context, speechModels, config)
             }
             return ConversationRuntimeOwner(config, models, capture, recognition, translation, output, ownerScope,
-                speechOutputEnabled = settings.current().speechOutputEnabled)
+                speechOutputEnabled = settings.current().speechOutputEnabled, delegateDecorators = delegateDecorators)
         } catch (failure: Throwable) {
             withContext(NonCancellable) {
                 try { capture?.closeAndJoin() } catch (closing: Throwable) {

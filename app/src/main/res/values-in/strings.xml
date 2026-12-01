@@ -50,7 +50,6 @@
     <string name="conversation_preparation_missing">Bahasa yang dipilih belum siap.</string>
     <string name="conversation_resource_ready">Siap</string>
     <string name="conversation_permission_denied">Izin mikrofon diperlukan. Ketuk Mulai percakapan untuk mencoba lagi, atau aktifkan izin di pengaturan aplikasi.</string>
-    <string name="conversation_dropped">Ucapan dilewati: %1$d. Tunggu giliran saat ini selesai, lalu ulangi.</string>
     <string name="conversation_phase_preparing">Memulai sumber daya suara…</string>
     <string name="conversation_capture_stopped">Dihentikan</string>
     <string name="conversation_capture_active">Silakan bicara</string>

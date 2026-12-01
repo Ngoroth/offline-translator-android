@@ -219,7 +219,6 @@ object ConversationProofFixtures {
         .put("nativeAllocatedBytes", android.os.Debug.getNativeHeapAllocatedSize())
 
     class RetentionObservation {
-        @Volatile var peakQueue = 0
         @Volatile var peakTranscripts = 0
     }
 
@@ -252,9 +251,9 @@ object ConversationProofFixtures {
             .put("outputThroughDrainMillis", interval(outputStarted, outputFinished))
     }
 
-    class FramePacing(capacity: Int) {
-        private val scheduled = LongArray(capacity)
-        private val delivered = LongArray(capacity)
+    class FramePacing(val plannedFrames: Int) {
+        private val scheduled = LongArray(plannedFrames)
+        private val delivered = LongArray(plannedFrames)
         @Volatile var frames = 0
             private set
         @Volatile var catchUpFrames = 0
@@ -277,7 +276,7 @@ object ConversationProofFixtures {
             val deadlines = JSONArray()
             val deliveries = JSONArray()
             repeat(frames) { index -> deadlines.put(scheduled[index]); deliveries.put(delivered[index]) }
-            return JSONObject().put("frames", frames).put("catchUpFrames", catchUpFrames)
+            return JSONObject().put("frames", frames).put("plannedFrames", plannedFrames).put("catchUpFrames", catchUpFrames)
                 .put("lateFramesOver5ms", lateFrames).put("maximumLatenessNanos", maximumLatenessNanos)
                 .put("scheduledOffsetsNanos", deadlines).put("deliveredOffsetsNanos", deliveries)
         }
@@ -293,20 +292,23 @@ object ConversationProofFixtures {
             private set
         @Volatile var running = false
             private set
+        @Volatile var openings = 0
+            private set
         private var listener: SpeechCaptureListener? = null
-        private var replay: Job? = null
+        @Volatile private var replay: Job? = null
 
         override suspend fun start(listener: SpeechCaptureListener) {
             check(!running)
             this.listener = listener
+            openings++
             running = true
         }
 
         suspend fun replay(pcm: ShortArray) {
             require(pcm.isNotEmpty()) { "A replay must contain PCM samples" }
-            check(running && replay?.isActive != true)
+            check(running && replay?.isCompleted != false)
             val observer = requireNotNull(listener)
-            replay = scope.launch(Dispatchers.Default) {
+            val producer = scope.launch(Dispatchers.Default, start = CoroutineStart.LAZY) {
                 val lead = 8_000
                 val frames = ShortArray(lead + pcm.size + 24_000)
                 pcm.copyInto(frames, lead)
@@ -335,6 +337,8 @@ object ConversationProofFixtures {
                     }
                 }
             }
+            replay = producer
+            producer.start()
         }
 
         suspend fun awaitReplay() {

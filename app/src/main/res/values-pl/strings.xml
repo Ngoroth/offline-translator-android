@@ -50,7 +50,6 @@
     <string name="conversation_preparation_missing">Wybrane języki nie są gotowe.</string>
     <string name="conversation_resource_ready">Gotowe</string>
     <string name="conversation_permission_denied">Potrzebne jest uprawnienie do mikrofonu. Dotknij Rozpocznij rozmowę, aby spróbować ponownie, lub włącz uprawnienie w ustawieniach aplikacji.</string>
-    <string name="conversation_dropped">Pominięte wypowiedzi: %1$d. Poczekaj na zakończenie bieżącej wypowiedzi, a następnie powtórz.</string>
     <string name="conversation_phase_preparing">Uruchamianie zasobów mowy…</string>
     <string name="conversation_capture_stopped">Zatrzymano</string>
     <string name="conversation_capture_active">Możesz mówić</string>

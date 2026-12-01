@@ -18,7 +18,7 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ConversationPipelineTest {
-    @Test fun disabledOutputCompletesTextWithMissingVoicesWithoutPausingCaptureOrReportingLatency() = runTest {
+    @Test fun disabledOutputCompletesTextThenReopensWithoutUsingVoicesOrReportingLatency() = runTest {
         val fixture = Fixture(this, speechOutputEnabled = false)
         fixture.output.ready = SpeechOutputReadiness.MISSING_LOCAL_VOICE
         fixture.output.rejectUse = true
@@ -32,35 +32,37 @@ class ConversationPipelineTest {
         assertNull(row.latencyMillis)
         assertFalse(row.latencyMeasured)
         assertTrue(fixture.pipeline.state.value.captureActive)
-        assertEquals(1, fixture.capture.starts)
+        assertEquals(2, fixture.capture.starts)
         assertEquals(0, fixture.output.started)
         fixture.pipeline.clear().getOrThrow()
     }
 
-    @Test fun mutePreservesRecognitionTranslationAndBoundedQueuedTurns() = runTest {
+    @Test fun mutePreservesRecognitionAndTranslationWithoutAcceptingBusySpeech() = runTest {
         val fixture = Fixture(this)
         fixture.pipeline.start()
         runCurrent()
         val recognition = CompletableDeferred<Unit>()
+        val first = fixture.capture.listener
         fixture.recognition.gate = recognition
         fixture.capture.emit(segment())
         runCurrent()
-        fixture.capture.emit(segment())
-        assertEquals(1, fixture.pipeline.state.value.queuedSegments)
+        assertFalse(fixture.capture.microphoneOwned)
+        requireNotNull(first).onSegment(segment())
         fixture.pipeline.disableSpeechOutput()
         recognition.complete(Unit)
         runCurrent()
-        assertEquals(2, fixture.pipeline.state.value.transcripts.size)
-        assertTrue(fixture.pipeline.state.value.transcripts.all {
-            it.translation == "No bus today" && it.status == ConversationTranscriptStatus.COMPLETE
-        })
+        val completed = fixture.pipeline.state.value.transcripts.single()
+        assertEquals("No bus today", completed.translation)
+        assertEquals(ConversationTranscriptStatus.COMPLETE, completed.status)
         assertEquals(0, fixture.output.started)
-        assertEquals(1, fixture.capture.starts)
+        assertEquals(2, fixture.capture.starts)
         assertTrue(fixture.pipeline.state.value.captureActive)
         val translating = CompletableDeferred<Unit>()
         fixture.translation.translationGate = translating
         fixture.capture.emit(segment())
         runCurrent()
+        assertEquals(ConversationPhase.TRANSLATING, fixture.pipeline.state.value.phase)
+        assertFalse(fixture.capture.microphoneOwned)
         val request = fixture.pipeline.disableSpeechOutput()
         assertEquals(SpeechOutputReadiness.READY, fixture.pipeline.prepareSpeechOutput(request))
         assertTrue(fixture.pipeline.enableSpeechOutput(request))
@@ -72,7 +74,7 @@ class ConversationPipelineTest {
         fixture.pipeline.clear().getOrThrow()
     }
 
-    @Test fun muteDuringCapturePauseJoinsReaderBeforeExactlyOneResumeAndKeepsTranslation() = runTest {
+    @Test fun muteDuringCaptureReleaseStillWaitsBeforeRecognitionThenReopensExactlyOnce() = runTest {
         val fixture = Fixture(this)
         fixture.pipeline.start()
         runCurrent()
@@ -84,7 +86,9 @@ class ConversationPipelineTest {
         runCurrent()
         assertFalse(fixture.pipeline.state.value.captureActive)
         assertEquals(1, fixture.capture.starts)
-        assertEquals("No bus today", fixture.pipeline.state.value.transcripts.single().translation)
+        assertTrue(fixture.pipeline.state.value.transcripts.isEmpty())
+        assertEquals(0, fixture.recognition.calls)
+        assertEquals(0, fixture.translation.calls)
         reader.complete(Unit)
         runCurrent()
         assertEquals(2, fixture.capture.starts)
@@ -171,7 +175,7 @@ class ConversationPipelineTest {
         assertFalse(fixture.pipeline.state.value.captureActive)
         assertEquals(completed, fixture.pipeline.state.value.transcripts.first())
         assertEquals("No bus today", fixture.pipeline.state.value.transcripts.last().translation)
-        assertEquals(1, fixture.capture.starts)
+        assertEquals(2, fixture.capture.starts)
         assertFalse(fixture.pipeline.enableSpeechOutput(enabling))
         fixture.pipeline.clear().getOrThrow()
     }
@@ -280,6 +284,7 @@ class ConversationPipelineTest {
         native.complete(Unit)
         runCurrent()
         assertEquals(0, fixture.output.started)
+        assertEquals(0, fixture.translation.calls)
         assertNull(fixture.pipeline.state.value.transcripts.single().translation)
         fixture.pipeline.clear().getOrThrow()
     }
@@ -306,6 +311,8 @@ class ConversationPipelineTest {
         assertTrue(restart.await())
         runCurrent()
         assertEquals(0, fixture.output.started)
+        assertEquals(0, fixture.recognition.calls)
+        assertEquals(0, fixture.translation.calls)
         assertTrue(fixture.capture.running)
         assertEquals(ConversationPhase.LISTENING, fixture.pipeline.state.value.phase)
         fixture.pipeline.clear().getOrThrow()
@@ -338,24 +345,70 @@ class ConversationPipelineTest {
         fixture.pipeline.clear().getOrThrow()
     }
 
-    @Test fun burstIsBoundedAndStoppingDropsAllQueuedSpeech() = runTest {
+    @Test fun busyBurstsAndRetiredCallbacksCannotBecomeTurnsOrMutateFreshCapture() = runTest {
         val fixture = Fixture(this)
         val native = CompletableDeferred<Unit>()
         fixture.recognition.gate = native
         fixture.pipeline.start()
         runCurrent()
-        fixture.capture.emit(segment())
+        val retired = requireNotNull(fixture.capture.listener)
+        val speech = segment()
+        retired.onSegment(speech)
+        assertFalse(fixture.pipeline.state.value.captureActive)
         runCurrent()
-        repeat(32_000) { fixture.capture.emit(segment()) }
-        val state = fixture.pipeline.state.value
-        assertEquals(ConversationPipeline.MAX_QUEUED_SEGMENTS, state.queuedSegments)
-        assertEquals(31_999, state.droppedSegments)
-        fixture.pipeline.stop().getOrThrow()
+        repeat(32_000) { retired.onSegment(speech) }
+        assertEquals(1, fixture.recognition.calls)
+        assertFalse(fixture.capture.microphoneOwned)
+        native.complete(Unit)
         runCurrent()
-        assertEquals(0, fixture.pipeline.state.value.queuedSegments)
-        assertEquals(0, fixture.output.started)
-        assertFalse(fixture.capture.running)
+        val fresh = fixture.pipeline.state.value
+        assertTrue(fresh.captureActive)
+        assertEquals(ConversationTranscriptStatus.COMPLETE, fresh.transcripts.single().status)
+        retired.onSegment(speech)
+        retired.onFailure(SpeechCaptureFailure.READ_FAILED)
+        runCurrent()
+        assertEquals(fresh, fixture.pipeline.state.value)
+        assertEquals(1, fixture.recognition.calls)
+        fixture.capture.emit(speech)
+        runCurrent()
+        assertEquals(2, fixture.pipeline.state.value.transcripts.size)
+        assertEquals(2, fixture.recognition.calls)
         fixture.pipeline.clear().getOrThrow()
+    }
+
+    @Test fun callbackBeforeStartReturnsDoesNotPublishCaptureOrPermitRecognitionBeforeRelease() = runTest {
+        val fixture = Fixture(this, speechOutputEnabled = false)
+        val start = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        fixture.capture.beforeStartReturns = { listener ->
+            listener.onSegment(segment())
+            listener.onSegment(segment())
+            start.await()
+        }
+        fixture.capture.stopGate = release
+        try {
+            fixture.pipeline.start()
+            runCurrent()
+            assertFalse(fixture.pipeline.state.value.captureActive)
+            assertEquals(ConversationPhase.UNDERSTANDING, fixture.pipeline.state.value.phase)
+            assertEquals(0, fixture.recognition.calls)
+            start.complete(Unit)
+            runCurrent()
+            assertTrue(fixture.capture.microphoneOwned)
+            assertFalse(fixture.pipeline.state.value.captureActive)
+            assertEquals(0, fixture.recognition.calls)
+            fixture.capture.beforeStartReturns = null
+            release.complete(Unit)
+            runCurrent()
+            assertFalse(fixture.recognition.sawMicrophoneOwned)
+            assertEquals(1, fixture.recognition.calls)
+            assertEquals(2, fixture.capture.starts)
+            assertTrue(fixture.pipeline.state.value.captureActive)
+        } finally {
+            start.complete(Unit)
+            release.complete(Unit)
+            fixture.pipeline.clear().getOrThrow()
+        }
     }
 
     @Test fun missingResourcesDoNotAcquireMicrophoneOwnership() = runTest {
@@ -422,46 +475,66 @@ class ConversationPipelineTest {
         fixture.pipeline.clear().getOrThrow()
     }
 
-    @Test fun failedCapturePauseCannotPlayAndReacquiresListeningBeforeReportingReady() = runTest {
+    @Test fun uncertainCaptureReleaseCannotRecognizeTranslatePlayOrReopen() = runTest {
         val fixture = Fixture(this)
-        fixture.capture.failNextStop = true
+        val failure = IllegalStateException("Microphone release failed")
+        fixture.capture.stopFailure = failure
         fixture.pipeline.start()
         runCurrent()
         fixture.capture.emit(segment())
-        runCurrent()
-        val row = fixture.pipeline.state.value.transcripts.single()
-        assertEquals(ConversationFailure.CAPTURE_FAILED, row.failure)
-        assertEquals(ConversationTranscriptStatus.ERROR, row.status)
-        assertEquals("No bus today", row.translation)
-        assertEquals(0, fixture.output.started)
-        assertTrue(fixture.capture.running)
-        assertTrue(fixture.pipeline.state.value.captureActive)
-        assertEquals(ConversationPhase.LISTENING, fixture.pipeline.state.value.phase)
-        fixture.pipeline.clear().getOrThrow()
-    }
-
-    @Test fun microphoneFailureTerminatesPendingTurnAndRejectsLateNativeResults() = runTest {
-        val fixture = Fixture(this)
-        val native = CompletableDeferred<Unit>()
-        fixture.recognition.gate = native
-        fixture.recognition.ignoreCancellation = true
-        fixture.pipeline.start()
-        runCurrent()
-        fixture.capture.emit(segment())
-        runCurrent()
-        fixture.capture.fail(SpeechCaptureFailure.READ_FAILED)
-        native.complete(Unit)
         runCurrent()
         val state = fixture.pipeline.state.value
-        fixture.pipeline.clear().getOrThrow()
+        assertEquals(ConversationFailure.CAPTURE_FAILED, state.failure)
+        assertFalse(state.sessionActive)
+        assertFalse(state.captureActive)
+        assertEquals(1, fixture.capture.starts)
+        assertEquals(0, fixture.recognition.calls)
+        assertEquals(0, fixture.translation.calls)
+        assertEquals(0, fixture.output.started)
+        assertSame(failure, fixture.pipeline.stop().exceptionOrNull())
+        assertContainsFailure(failure, runCatching { fixture.pipeline.start() }.exceptionOrNull())
+    }
+
+    @Test fun failureFromCurrentMicrophoneIsTerminalAndCannotAcceptMoreSpeech() = runTest {
+        val fixture = Fixture(this)
+        fixture.pipeline.start()
+        runCurrent()
+        fixture.capture.fail(SpeechCaptureFailure.READ_FAILED)
+        fixture.capture.emit(segment())
+        runCurrent()
+        val state = fixture.pipeline.state.value
         assertEquals(ConversationPhase.ERROR, state.phase)
         assertFalse(state.sessionActive)
         assertFalse(state.captureActive)
+        assertFalse(fixture.capture.microphoneOwned)
         assertEquals(ConversationFailure.CAPTURE_FAILED, state.failure)
-        assertEquals(ConversationTranscriptStatus.ERROR, state.transcripts.single().status)
-        assertEquals(ConversationFailure.CAPTURE_FAILED, state.transcripts.single().failure)
-        assertNull(state.transcripts.single().translation)
+        assertTrue(state.transcripts.isEmpty())
+        assertEquals(1, fixture.capture.starts)
+        assertEquals(0, fixture.recognition.calls)
+        assertEquals(0, fixture.translation.calls)
         assertEquals(0, fixture.output.started)
+        fixture.pipeline.clear().getOrThrow()
+    }
+
+    @Test fun recoverableTranslationFailureKeepsOriginalAndNextTurnUsesFreshCapture() = runTest {
+        val fixture = Fixture(this)
+        fixture.translation.failNext = true
+        fixture.pipeline.start()
+        runCurrent()
+        fixture.capture.emit(segment())
+        runCurrent()
+        val failed = fixture.pipeline.state.value.transcripts.single()
+        assertEquals(ConversationFailure.TRANSLATION_FAILED, failed.failure)
+        assertEquals("Сегодня без автобуса", failed.original)
+        assertNull(failed.translation)
+        assertEquals(0, fixture.output.started)
+        assertEquals(2, fixture.capture.starts)
+        assertTrue(fixture.pipeline.state.value.captureActive)
+        fixture.capture.emit(segment())
+        runCurrent()
+        assertEquals(failed, fixture.pipeline.state.value.transcripts.first())
+        assertEquals(ConversationTranscriptStatus.COMPLETE, fixture.pipeline.state.value.transcripts.last().status)
+        fixture.pipeline.clear().getOrThrow()
     }
 
     @Test fun unsupportedLanguageNeverGetsAGuessedTranslationAndSessionKeepsListening() = runTest {
@@ -599,9 +672,11 @@ class ConversationPipelineTest {
             runCurrent()
             assertEquals(1, fixture.pipeline.state.value.transcripts.size)
             fixture.capture.stopGate = firstRelease
+            val firstStop = CompletableDeferred<Unit>()
+            fixture.capture.stopStarted = firstStop
             fixture.pipeline.interruptCurrent()
             runCurrent()
-            assertTrue(fixture.capture.stopStarted.isCompleted)
+            assertTrue(firstStop.isCompleted)
             assertTrue(fixture.capture.microphoneOwned)
 
             val restart = async { fixture.pipeline.start() }
@@ -642,10 +717,7 @@ class ConversationPipelineTest {
 
     @Test fun interruptionRevokesStateAndAllAwaitersWaitForStickyReleaseFailures() = runTest {
         val fixture = Fixture(this)
-        fixture.recognition.gate = CompletableDeferred()
         fixture.pipeline.start()
-        runCurrent()
-        fixture.capture.emit(segment())
         runCurrent()
         val detail = IllegalArgumentException("Shared native lease detail")
         val captureFailure = IllegalStateException("Native lease release failed", detail)
@@ -663,7 +735,6 @@ class ConversationPipelineTest {
         assertFalse(fixture.pipeline.state.value.sessionActive)
         assertFalse(fixture.pipeline.state.value.captureActive)
         assertEquals(ConversationPhase.ERROR, fixture.pipeline.state.value.phase)
-        assertEquals(ConversationTranscriptStatus.INTERRUPTED, fixture.pipeline.state.value.transcripts.single().status)
         fixture.capture.emit(segment())
         val stop = async { fixture.pipeline.stop() }
         val clear = async { fixture.pipeline.clear() }
@@ -709,19 +780,23 @@ class ConversationPipelineTest {
         fixture.output.interruptFailure = primary
         fixture.capture.stopFailure = secondary
         fixture.capture.stopGate = release
-        assertTrue(runCatching { fixture.capture.fail(SpeechCaptureFailure.READ_FAILED) }.isSuccess)
-        assertEquals(1, fixture.capture.interrupts)
-        assertEquals(1, fixture.output.interrupts)
-        assertEquals(ConversationFailure.CAPTURE_FAILED, fixture.pipeline.state.value.failure)
-        assertFalse(fixture.pipeline.state.value.sessionActive)
-        val stop = async { fixture.pipeline.stop() }
-        runCurrent()
-        assertTrue(fixture.capture.stopStarted.isCompleted)
-        assertFalse(stop.isCompleted)
-        release.complete(Unit)
-        runCurrent()
-        assertSame(primary, stop.await().exceptionOrNull())
-        assertSame(secondary, primary.suppressed.single())
+        try {
+            assertTrue(runCatching { fixture.capture.fail(SpeechCaptureFailure.READ_FAILED) }.isSuccess)
+            runCurrent()
+            assertFalse(fixture.capture.running)
+            assertEquals(ConversationFailure.CAPTURE_FAILED, fixture.pipeline.state.value.failure)
+            assertFalse(fixture.pipeline.state.value.sessionActive)
+            val stop = async { fixture.pipeline.stop() }
+            runCurrent()
+            assertTrue(fixture.capture.stopStarted.isCompleted)
+            assertFalse(stop.isCompleted)
+            release.complete(Unit)
+            runCurrent()
+            assertSame(primary, stop.await().exceptionOrNull())
+            assertSame(secondary, primary.suppressed.single())
+        } finally {
+            release.complete(Unit)
+        }
         assertFalse(fixture.capture.microphoneOwned)
         assertContainsFailure(primary, runCatching { fixture.pipeline.start() }.exceptionOrNull())
         assertEquals(1, fixture.capture.starts)
@@ -746,7 +821,9 @@ class ConversationPipelineTest {
         assertFalse(fixture.pipeline.state.value.captureActive)
         assertEquals(ConversationPhase.ERROR, fixture.pipeline.state.value.phase)
         assertEquals(ConversationFailure.CAPTURE_FAILED, fixture.pipeline.state.value.failure)
-        assertEquals(ConversationTranscriptStatus.ERROR, fixture.pipeline.state.value.transcripts.single().status)
+        assertTrue(fixture.pipeline.state.value.transcripts.isEmpty())
+        assertEquals(0, fixture.recognition.calls)
+        assertEquals(0, fixture.translation.calls)
         assertEquals(0, fixture.output.started)
         assertTrue(fixture.output.interrupts > 0)
         val stop = async { fixture.pipeline.stop() }
@@ -802,7 +879,7 @@ class ConversationPipelineTest {
 
     private class Fixture(scope: CoroutineScope, speechOutputEnabled: Boolean = true) {
         val capture = Capture()
-        val recognition = Recognition()
+        val recognition = Recognition { capture.microphoneOwned }
         val models = Models(recognition)
         val output = Output()
         val translation = Translation()
@@ -815,12 +892,13 @@ class ConversationPipelineTest {
         var interrupts = 0
         var interruptFailure: Throwable? = null
         var stopFailure: Throwable? = null
-        val stopStarted = CompletableDeferred<Unit>()
-        var failNextStop = false
+        var stopStarted = CompletableDeferred<Unit>()
         var microphoneOwned = false
         var stopGate: CompletableDeferred<Unit>? = null
         private var stopClaimed = false
-        private var listener: SpeechCaptureListener? = null
+        var listener: SpeechCaptureListener? = null
+            private set
+        var beforeStartReturns: (suspend (SpeechCaptureListener) -> Unit)? = null
         override suspend fun start(listener: SpeechCaptureListener) {
             check(!running && !microphoneOwned)
             starts++
@@ -828,6 +906,7 @@ class ConversationPipelineTest {
             microphoneOwned = true
             stopClaimed = false
             this.listener = listener
+            beforeStartReturns?.invoke(listener)
         }
         fun emit(segment: SpeechSegment) { requireNotNull(listener).onSegment(segment) }
         fun fail(reason: SpeechCaptureFailure) { requireNotNull(listener).onFailure(reason) }
@@ -837,23 +916,22 @@ class ConversationPipelineTest {
             interruptFailure?.let { throw it }
         }
         override suspend fun stop(flush: Boolean): SpeechSegment? {
+            check(!flush)
             running = false
             if (!microphoneOwned || stopClaimed) return null
             stopClaimed = true
             stopStarted.complete(Unit)
             stopGate?.await()
             microphoneOwned = false
-            if (failNextStop) {
-                failNextStop = false
-                error("Microphone stop failed")
-            }
             stopFailure?.let { throw it }
             return null
         }
         override fun close() { running = false }
     }
 
-    private class Recognition : ConversationRecognitionEngine {
+    private class Recognition(private val microphoneOwned: () -> Boolean) : ConversationRecognitionEngine {
+        var calls = 0
+        var sawMicrophoneOwned = false
         var gate: CompletableDeferred<Unit>? = null
         var ignoreCancellation = false
         var unsupported = false
@@ -868,6 +946,8 @@ class ConversationPipelineTest {
         }
         override suspend fun prepare() { check(readiness() == SpeechRecognitionReadiness.READY) }
         override suspend fun recognize(segment: SpeechSegment): ConversationRecognitionResult {
+            calls++
+            sawMicrophoneOwned = sawMicrophoneOwned || microphoneOwned()
             val current = gate
             if (current != null) {
                 if (ignoreCancellation) withContext(NonCancellable) { current.await() } else current.await()
@@ -932,6 +1012,7 @@ class ConversationPipelineTest {
         var calls = 0
         var preparationGate: CompletableDeferred<Unit>? = null
         var translationGate: CompletableDeferred<Unit>? = null
+        var failNext = false
         override suspend fun modelAvailability() = ModelAvailability.READY
         override suspend fun prepare(): ModelAvailability {
             preparationGate?.await()
@@ -940,6 +1021,7 @@ class ConversationPipelineTest {
         override suspend fun translate(pair: LanguagePair, text: String): String {
             calls++
             translationGate?.await()
+            if (failNext) { failNext = false; error("Translation unavailable for this utterance") }
             return "No bus today"
         }
         override fun close() = Unit
