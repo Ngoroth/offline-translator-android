@@ -207,6 +207,8 @@
     <string name="listening_source">Gesprochene Sprache</string>
     <string name="listening_target">Zielsprache</string>
     <string name="listening_stop">Stopp</string>
+    <string name="listening_draft">Entwurf</string>
+    <string name="listening_clarifying">Wird präzisiert…</string>
     <string name="listening_microphone">Mikrofon an</string>
     <string name="listening_latest">Zum neuesten</string>
     <string name="listening_gap">Ein Teil der Rede wurde übersprungen.</string>

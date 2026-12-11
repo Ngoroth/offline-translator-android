@@ -4,6 +4,7 @@ import io.github.ngoroth.offlinetranslator.core.*
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
@@ -320,12 +321,16 @@ class ConversationRuntimeOwner(
 internal class ListeningRuntimeOwner(
     val pair: LanguagePair,
     private val capture: SpeechCaptureEngine,
-    val recognition: ConversationRecognitionEngine,
+    val recognition: ConversationRecognitionEngine?,
     nativeModels: ConversationModelRepository,
-    val translation: TranslationEngine,
+    val translation: ListeningTranslationLease,
     private val scope: CoroutineScope,
+    streaming: Boolean,
+    streamObserver: ListeningStreamObserver?,
+    initialPreview: Boolean,
+    overlapListeningStages: Boolean = false,
 ) : RuntimeOwner {
-    private val selected = ConversationResources(nativeModels, recognition)
+    private val selected = recognition?.let { ConversationResources(nativeModels, it) } ?: nativeModels
     val models = object : SpeechModelRepository {
         override val models = selected.models
         override suspend fun install() = selected.install(false)
@@ -335,13 +340,21 @@ internal class ListeningRuntimeOwner(
     val downloadPackages = selected.downloadPackages
     private val directed = object : SpeechRecognitionEngine {
         override suspend fun recognize(pair: LanguagePair, segment: SpeechSegment): String {
-            val result = recognition.recognize(segment)
+            val result = checkNotNull(recognition).recognize(segment)
             if (result !is RecognizedUtterance || result.direction != pair) throw UnsupportedSpeechLanguageException()
             return result.text
         }
-        override fun close() = recognition.close()
+        override fun close() { recognition?.close() }
     }
-    val pipeline = SpeechToTextPipeline(capture, directed, models, translation, scope, continueOnSegmentFailure = true)
+    val pipeline = SpeechToTextPipeline(capture, directed, models, translation, scope, continueOnSegmentFailure = true,
+        listeningDraftTranslation = translation, listeningStream = streaming, streamObserver = streamObserver,
+        initialListeningPreview = initialPreview, overlapListeningStages = overlapListeningStages)
+    init {
+        scope.launch(Dispatchers.Main) {
+            // Don't take the session monitor inline from a lease state update under the lifetime lock.
+            translation.listeningDraftEpoch.collect { pipeline.invalidateListeningDraft() }
+        }
+    }
     override val isBusy get() = pipeline.state.value.sessionActive
     override val activity = pipeline.state.map { it.sessionActive }.stateIn(scope, SharingStarted.Eagerly, false)
     private val closeLock = Mutex()
@@ -359,7 +372,7 @@ internal class ListeningRuntimeOwner(
             release { scope.coroutineContext[Job]?.join() }
             release { pipeline.clear() }
             release { capture.closeAndJoin() }
-            release { recognition.closeAndJoin() }
+            release { recognition?.closeAndJoin() }
             release { translation.closeAndJoin() }
             release { models.close() }
             (failure?.let { Result.failure<Unit>(it) } ?: Result.success(Unit)).also { result = it }

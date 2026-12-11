@@ -45,7 +45,10 @@ internal class ListeningViewModel(private val runtime: AppRuntime, private val f
                 runtime.owners.ownershipVersion.first { it != version }
             }
         } catch (e: CancellationException) { throw e }
-        catch (_: Exception) { if (current()) error = R.string.error_preparation_failed }
+        catch (failure: Exception) {
+            android.util.Log.e("Listening", "Could not open Listening", failure)
+            if (current()) error = R.string.error_preparation_failed
+        }
     }
 
     private fun action(block: suspend (ListeningRuntimeOwner) -> Unit) {
@@ -58,7 +61,10 @@ internal class ListeningViewModel(private val runtime: AppRuntime, private val f
             catch (e: CancellationException) {
                 if (available()) { confirmed = false; error = R.string.conversation_recognition_check_failed }
                 throw e
-            } catch (_: Exception) { if (available()) { confirmed = false; error = R.string.error_preparation_failed } }
+            } catch (failure: Exception) {
+                android.util.Log.e("Listening", "Listening operation failed", failure)
+                if (available()) { confirmed = false; error = R.string.error_preparation_failed }
+            }
             finally { working = false }
         }
     }
@@ -79,7 +85,7 @@ internal class ListeningViewModel(private val runtime: AppRuntime, private val f
 
     fun start() = action { selected ->
         if (!ready || selected.isBusy) return@action
-        selected.recognition.prepare()
+        selected.recognition?.prepare()
         currentCoroutineContext().ensureActive()
         if (available() && !selected.pipeline.start(selected.pair)) confirmed = false
     }
@@ -100,7 +106,14 @@ internal class ListeningViewModel(private val runtime: AppRuntime, private val f
         val snapshot = selected.pipeline.state.value
         selected.interrupt()
         runtime.scope.launch { runCatching { runtime.release(selected) } } // controller retains actual teardown failure
-        return snapshot.copy(sessionActive = false, captureActive = false, phase = SpeechPipelinePhase.READY,
-            transcripts = snapshot.transcripts.filter { it.status == SpeechTranscriptStatus.COMPLETE || it.status == SpeechTranscriptStatus.ERROR })
+        return snapshot.retainedListeningHistory()
     }
 }
+
+internal fun SpeechPipelineState.retainedListeningHistory() = copy(
+    sessionActive = false,
+    captureActive = false,
+    phase = SpeechPipelinePhase.READY,
+    listeningDraft = null,
+    transcripts = transcripts.filter { it.status == SpeechTranscriptStatus.COMPLETE || it.status == SpeechTranscriptStatus.ERROR },
+)

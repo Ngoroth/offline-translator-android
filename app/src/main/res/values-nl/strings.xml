@@ -207,6 +207,8 @@
     <string name="listening_source">Gesproken taal</string>
     <string name="listening_target">Vertaaltaal</string>
     <string name="listening_stop">Stop</string>
+    <string name="listening_draft">Concept</string>
+    <string name="listening_clarifying">Verduidelijken…</string>
     <string name="listening_microphone">Microfoon aan</string>
     <string name="listening_latest">Naar nieuwste</string>
     <string name="listening_gap">Een deel van de spraak is overgeslagen.</string>

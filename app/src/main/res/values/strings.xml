@@ -207,6 +207,8 @@
     <string name="listening_source">Speech language</string>
     <string name="listening_target">Translation language</string>
     <string name="listening_stop">Stop</string>
+    <string name="listening_draft">Draft</string>
+    <string name="listening_clarifying">Clarifying…</string>
     <string name="listening_microphone">Microphone on</string>
     <string name="listening_latest">Latest</string>
     <string name="listening_gap">Some speech was skipped.</string>

@@ -99,7 +99,7 @@ internal class AndroidMicrophoneSource private constructor(
         private var anchorNanos = 0L
         private var measuredAnchor = false
 
-        suspend fun read(buffer: ShortArray): Int = try {
+        suspend fun read(buffer: ShortArray, retainReadOnStop: Boolean = false): Int = try {
             withContext(Dispatchers.IO) {
                 if (stopped.get()) return@withContext 0
                 val count = try {
@@ -130,7 +130,8 @@ internal class AndroidMicrophoneSource private constructor(
                     throw SpeechCaptureException(SpeechCaptureFailure.READ_FAILED)
                 }
                 if (count == 0 && !stopped.get()) delay(10)
-                if (stopped.get()) 0 else count
+                // Stop must not discard PCM that the platform already copied for Listening.
+                if (stopped.get() && (!retainReadOnStop || count <= 0)) 0 else count
             }
         } catch (cancelled: CancellationException) {
             release()

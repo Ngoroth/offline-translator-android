@@ -207,6 +207,8 @@
     <string name="listening_source">讲话语言</string>
     <string name="listening_target">翻译语言</string>
     <string name="listening_stop">停止</string>
+    <string name="listening_draft">草稿</string>
+    <string name="listening_clarifying">正在澄清…</string>
     <string name="listening_microphone">麦克风已开启</string>
     <string name="listening_latest">跳至最新</string>
     <string name="listening_gap">部分讲话已跳过。</string>

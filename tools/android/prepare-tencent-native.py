@@ -108,7 +108,7 @@ def verify(root: Path = ROOT) -> dict[str, str]:
             expected_libraries = sorted(
                 f"jni/{abi}/lib{target}.so"
                 for abi in manifest["settings"]["abis"]
-                for target in BASELINE_TARGETS + ((SIMD_TARGET,) if abi == "arm64-v8a" else ())
+                for target in (*BASELINE_TARGETS, SIMD_TARGET)
             )
             if libraries != expected_libraries:
                 raise ValueError("Unexpected native library inventory")
@@ -276,7 +276,7 @@ def prepare(args: argparse.Namespace) -> None:
             receipt[f"tool.{name}.archive.sha256"] = manifest[name]["sha256"]
         abis = manifest["settings"]["abis"]
         builds = [(abi, abi, BASELINE_TARGETS, "OFF") for abi in abis]
-        builds.append(("arm64-v8a", "arm64-v8a-simd", (SIMD_TARGET,), "ON"))
+        builds.extend((abi, f"{abi}-simd", (SIMD_TARGET,), "ON") for abi in abis)
         llvm_bin = ndk / "toolchains/llvm/prebuilt/linux-x86_64/bin"
         for abi, variant, targets, simd in builds:
             build = cache / f"build-{variant}"
@@ -285,7 +285,7 @@ def prepare(args: argparse.Namespace) -> None:
                        f"-DTENCENT_LLAMA_SOURCE={source}",
                        f"-DCMAKE_TOOLCHAIN_FILE={ndk}/build/cmake/android.toolchain.cmake",
                        f"-DANDROID_ABI={abi}", "-DANDROID_PLATFORM=android-26", "-DANDROID_STL=c++_static",
-                       f"-DTENCENT_ARM_SIMD={simd}"]
+                       f"-DTENCENT_SIMD={simd}"]
             run(command, cache / f"{variant}-configure.log")
             run([str(cmake), "--build", str(build), "--target", *targets, "-j", "2"],
                 cache / f"{variant}-build.log")

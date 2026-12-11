@@ -11,6 +11,25 @@ interface SpeechCaptureListener {
     fun onFailure(reason: SpeechCaptureFailure)
 }
 
+/** Opt-in for the active Listening session. Snapshots and final callbacks are ordered on the reader. */
+interface ListeningDraftCaptureListener : SpeechCaptureListener {
+    fun onListeningDraft(snapshot: ListeningDraftSnapshot)
+}
+
+/** Recognized source already decoded by the sequential Whisper Listening reader. */
+interface ListeningStreamCaptureListener : SpeechCaptureListener {
+    fun refreshListeningBlock(block: ListeningBlock?, hasHeadroom: () -> Boolean)
+    fun closeListeningBlock(block: ListeningBlock): Boolean
+    fun failListeningStream(error: SpeechPipelineError, unprocessedSamples: Long)
+}
+
+data class ListeningBlock(val text: String, val startSample: Long?, val endSample: Long?)
+
+/** Optional, passive evidence from a production Listening session. */
+fun interface ListeningStreamObserver {
+    fun observe(event: String, fields: Map<String, Any>)
+}
+
 enum class SpeechCaptureFailure {
     PERMISSION_DENIED,
     MICROPHONE_UNAVAILABLE,

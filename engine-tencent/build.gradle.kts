@@ -82,6 +82,7 @@ val verifyTencentNativeArchive = tasks.register("verifyTencentNativeArchive") {
                         "jni/arm64-v8a/libtencent_jni_simd.so",
                         "jni/x86_64/libtencent_cpu_features.so",
                         "jni/x86_64/libtencent_jni.so",
+                        "jni/x86_64/libtencent_jni_simd.so",
                     )) {
                     reject("unexpected native library inventory")
                 }
@@ -129,6 +130,7 @@ android {
     defaultConfig {
         minSdk = 26
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        consumerProguardFiles("consumer-rules.pro")
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

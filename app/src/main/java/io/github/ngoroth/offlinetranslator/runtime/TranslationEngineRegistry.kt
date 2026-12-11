@@ -18,6 +18,7 @@ class TranslationEngineRegistry internal constructor(registrations: List<Registr
         val descriptor: TranslationProviderDescriptor,
         val capability: (LanguagePair) -> TranslationCapability,
         val supportsArtifactUpdate: Boolean = false,
+        val createForOverlappedListening: ((Set<LanguagePair>) -> TranslationEngine)? = null,
         val create: (Set<LanguagePair>) -> TranslationEngine,
     )
 
@@ -36,9 +37,9 @@ class TranslationEngineRegistry internal constructor(registrations: List<Registr
 
     constructor(artifacts: TencentArtifactPreparation, preparation: MozillaTranslationPreparation) : this(
         listOf(
-            Registration(TencentTranslationEngine.descriptor, TencentTranslationEngine::capability, supportsArtifactUpdate = true) { pairs ->
-                TencentTranslationEngine(pairs, artifacts)
-            },
+            Registration(TencentTranslationEngine.descriptor, TencentTranslationEngine::capability, supportsArtifactUpdate = true,
+                createForOverlappedListening = { pairs -> TencentTranslationEngine(pairs, artifacts, overlapListeningStages = true) },
+                create = { pairs -> TencentTranslationEngine(pairs, artifacts) }),
             Registration(MozillaTranslationEngine.descriptor, { MozillaTranslationEngine.capability(it) }) { pairs ->
                 MozillaTranslationEngine(pairs, preparation)
             },
@@ -54,6 +55,8 @@ class TranslationEngineRegistry internal constructor(registrations: List<Registr
 
     internal fun supportsArtifactUpdate(id: String): Boolean = registration(id).supportsArtifactUpdate
 
+    internal fun supportsOverlappedListening(id: String): Boolean = registration(id).createForOverlappedListening != null
+
     fun capability(engineId: String, pair: LanguagePair): TranslationCapability =
         registration(engineId).capability(pair)
 
@@ -63,9 +66,11 @@ class TranslationEngineRegistry internal constructor(registrations: List<Registr
         pairs.forEach { capability(engineId, it).requireSupported() }
     }
 
-    fun create(engineId: String, pairs: Set<LanguagePair>): TranslationEngine {
+    fun create(engineId: String, pairs: Set<LanguagePair>, overlapListeningStages: Boolean = false): TranslationEngine {
         val selected = pairs.toSet()
         validate(engineId, selected)
-        return registration(engineId).create(selected)
+        val entry = registration(engineId)
+        val factory = if (overlapListeningStages) checkNotNull(entry.createForOverlappedListening) else entry.create
+        return factory(selected)
     }
 }

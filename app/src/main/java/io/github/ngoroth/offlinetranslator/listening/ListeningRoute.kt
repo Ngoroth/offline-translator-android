@@ -4,10 +4,17 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -91,6 +98,7 @@ internal fun ListeningRoute(runtime: AppRuntime, captureFactory: (SpeechModelSto
     val preparation = owner?.translation?.preparation?.collectAsStateWithLifecycle()?.value
     val recognition = owner?.recognition?.readinessState?.collectAsStateWithLifecycle()?.value
     ListeningScreen(pair, shown, ready = editable && vm.available() && vm.ready, editable = editable,
+        listeningDraftEpoch = owner?.translation?.listeningDraftEpoch,
         canStop = vm.available() && !vm.working && shown.captureActive,
         onPair = select@{ selected ->
             if (!editable || !fresh() || changing || vm.working || owner?.isBusy == true) return@select
@@ -113,7 +121,7 @@ internal fun ListeningRoute(runtime: AppRuntime, captureFactory: (SpeechModelSto
             } else { pending = vm; permission.launch(Manifest.permission.RECORD_AUDIO) }
         }, provider = if (update == null) provider else update.activeProvider) {
         TranslatorHelp(false, provider, activeProvider = if (update == null) provider else update.activeProvider, listening = true)
-        problem?.let { Text(configurationProblemMessage(it)) }
+        problem?.let { Text(configurationProblemMessage(it), color = MaterialTheme.colorScheme.error) }
         val error = if (failed) R.string.language_pair_teardown_error else notice ?: vm.error ?: state?.error?.let {
             when (it.stage) {
                 SpeechFailureStage.CAPTURE -> if (it.reason == SpeechFailureReason.PERMISSION_DENIED) R.string.listening_permission else R.string.conversation_failure_capture
@@ -124,17 +132,34 @@ internal fun ListeningRoute(runtime: AppRuntime, captureFactory: (SpeechModelSto
         error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
         if (!failed && problem == null && owner == null && vm.error != null) TextButton({ attempt++ }) { Text(stringResource(R.string.retry_action)) }
         if (owner != null && !vm.ready) {
-            val packages = owner.downloadPackages.collectAsStateWithLifecycle().value
-            ListeningPreparation(vm.checked, vm.speechReady, vm.installing, recognition, preparation, packages)
-            if (vm.checked && preparation?.phase == TranslationPreparationPhase.MISSING && provider != null) Text(stringResource(if (provider.id == "tencent") R.string.tencent_model_download_hint else R.string.mozilla_model_download_hint))
-            if ((vm.checked || vm.installing) && recognition != null && recognition != SpeechRecognitionReadiness.READY) Text(stringResource(recognitionReadinessLabel(recognition, settings.speechRecognitionService != null)))
-            if (vm.checked || vm.error != null) Button({ vm.checkReady(true) }, enabled = editable) { Text(stringResource(R.string.conversation_prepare)) }
-            TextButton({ vm.checkReady(false) }, enabled = editable) { Text(stringResource(R.string.retry_action)) }
-            if (settings.speechRecognitionBackend == SpeechRecognitionBackend.SYSTEM_OFFLINE) {
-                if (vm.checked && settings.speechRecognitionService != null && recognition in listOf(SpeechRecognitionReadiness.MISSING_LOCAL_MODEL, SpeechRecognitionReadiness.SCHEDULED)) {
-                    TextButton({ vm.installer(AndroidRecognitionDataInstaller(context)::install) }, enabled = editable) { Text(stringResource(R.string.conversation_install_recognition_data)) }
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    val packages = owner.downloadPackages.collectAsStateWithLifecycle().value
+                    ListeningPreparation(vm.checked, vm.speechReady, vm.installing, recognition, preparation, packages)
+                    if (vm.checked && preparation?.phase == TranslationPreparationPhase.MISSING && provider != null) {
+                        Text(stringResource(if (provider.id == "tencent") R.string.tencent_model_download_hint else R.string.mozilla_model_download_hint))
+                    }
+                    if ((vm.checked || vm.installing) && recognition != null && recognition != SpeechRecognitionReadiness.READY) {
+                        Text(stringResource(recognitionReadinessLabel(recognition, settings.speechRecognitionService != null)))
+                    }
+                    if (vm.checked || vm.error != null) {
+                        Button({ vm.checkReady(true) }, enabled = editable,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                            Text(stringResource(R.string.conversation_prepare))
+                        }
+                    }
+                    TextButton({ vm.checkReady(false) }, enabled = editable) { Text(stringResource(R.string.retry_action)) }
+                    if (settings.speechRecognitionBackend == SpeechRecognitionBackend.SYSTEM_OFFLINE) {
+                        if (vm.checked && settings.speechRecognitionService != null &&
+                            recognition in listOf(SpeechRecognitionReadiness.MISSING_LOCAL_MODEL, SpeechRecognitionReadiness.SCHEDULED)
+                        ) {
+                            TextButton({ vm.installer(AndroidRecognitionDataInstaller(context)::install) }, enabled = editable) {
+                                Text(stringResource(R.string.conversation_install_recognition_data))
+                            }
+                        }
+                        TextButton(onOpenSettings, enabled = editable) { Text(stringResource(R.string.conversation_recognition_settings_action)) }
+                    }
                 }
-                TextButton(onOpenSettings, enabled = editable) { Text(stringResource(R.string.conversation_recognition_settings_action)) }
             }
         }
     }

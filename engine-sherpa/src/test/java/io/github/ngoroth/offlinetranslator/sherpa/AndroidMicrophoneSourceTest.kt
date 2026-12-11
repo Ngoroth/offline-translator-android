@@ -111,6 +111,31 @@ class AndroidMicrophoneSourceTest {
         assertEquals(1, record.releaseCalls)
     }
 
+    @Test fun stopPreservesAlreadyReadListeningPcmButDoesNotStartAnotherRead() = runTest {
+        val entered = CountDownLatch(1)
+        val stoppedDuringRead = CountDownLatch(1)
+        val record = FakeAudioRecord {
+            entered.countDown()
+            check(stoppedDuringRead.await(2, TimeUnit.SECONDS))
+            17
+        }
+        val session = source(record).open()
+        val buffer = ShortArray(64)
+        var count = 0
+        val reader = launch { count = session.read(buffer, retainReadOnStop = true) }
+        try {
+            assertTrue(withContext(Dispatchers.IO) { entered.await(2, TimeUnit.SECONDS) })
+            session.stop()
+            stoppedDuringRead.countDown()
+            reader.join()
+            assertEquals(17, count)
+            assertEquals(0, session.read(buffer, retainReadOnStop = true))
+        } finally {
+            stoppedDuringRead.countDown()
+            session.release()
+        }
+    }
+
     @Test fun vadEndSampleUsesMeasuredAudioRecordMonotonicClock() = runTest {
         val record = FakeAudioRecord { 1_600 }
         record.timestampFrame = 2_000

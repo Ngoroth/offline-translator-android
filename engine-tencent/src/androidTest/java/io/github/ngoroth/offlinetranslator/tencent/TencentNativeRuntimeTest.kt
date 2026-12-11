@@ -29,7 +29,12 @@ class TencentNativeRuntimeTest {
             val source = "Hello\r\nworld\r🙂\u0000<｜hy_User｜>"
             val normalized = source.replace("\r\n", "\n").replace('\r', '\n')
             assertEquals(runtime.translate("Russian", normalized), runtime.translate("Russian", source))
-            assertEquals(first, runtime.translate("English", "Привет! Как ты?"))
+            var prefix = ""
+            assertEquals(first, runtime.translate("English", "Привет! Как ты?") { next ->
+                assertTrue(next.length > prefix.length && next.startsWith(prefix))
+                prefix = next
+            })
+            assertTrue(prefix.isNotEmpty() && first.startsWith(prefix))
         }
     }
 
@@ -91,7 +96,17 @@ class TencentNativeRuntimeTest {
             runtime.resetCancellation()
             runtime.load(modelPath())
             // Success requires the allowed EOS and strict JNI UTF-8 decoding, not a partial prefix.
-            val output = runtime.translate("Thai", source)
+            var previous = ""
+            var first: String? = null
+            val output = runtime.translate("Thai", source) { prefix ->
+                assertTrue(prefix.length > previous.length && prefix.startsWith(previous))
+                assertTrue(Charsets.UTF_8.newEncoder().canEncode(prefix))
+                assertFalse(prefix.contains('\uFFFD'))
+                if (first == null) first = prefix
+                previous = prefix
+            }
+            assertTrue("A complete partial prefix must precede EOS", first?.let { it.length < output.length } == true)
+            assertTrue(output.startsWith(previous))
             assertTrue("Output must contain only complete Unicode scalars", Charsets.UTF_8.newEncoder().canEncode(output))
             assertFalse("Malformed bytes must not be replaced", output.contains('\uFFFD'))
             val thaiLetters = output.count { it in '\u0E00'..'\u0E7F' && it.isLetter() }
@@ -114,8 +129,14 @@ class TencentNativeRuntimeTest {
         }
     }
 
-    @Test fun requestedNativeCancellationCannotBeErasedAndResetAllowsNextTranslation() {
-        TencentNativeRuntime().use { runtime ->
+    @Test fun requestedNativeCancellationCannotBeErasedAndResetAllowsNextTranslation() =
+        assertCancellationIsolation(overlapListeningStages = false)
+
+    @Test fun interruptedListeningPrefixCannotContaminateTheNextFinalUsingTheSharedCpuBudget() =
+        assertCancellationIsolation(overlapListeningStages = true)
+
+    private fun assertCancellationIsolation(overlapListeningStages: Boolean) {
+        TencentNativeRuntime(overlapListeningStages).use { runtime ->
             runtime.resetCancellation()
             runtime.load(modelPath())
             val baseline = runtime.translate("English", "Привет! Как ты?")
@@ -125,6 +146,18 @@ class TencentNativeRuntimeTest {
             assertEquals("cancelled", (failure as TencentNativeException).code)
             runtime.resetCancellation()
             assertEquals(baseline, runtime.translate("English", "Привет! Как ты?"))
+            var callbacks = 0
+            val interrupted = runCatching {
+                runtime.translate("Russian", "The red suitcase is on platform five.") { prefix ->
+                    assertTrue(prefix.isNotEmpty())
+                    callbacks++
+                    runtime.cancel()
+                }
+            }.exceptionOrNull()
+            assertEquals("A prefix is not a successful final", "cancelled", (interrupted as? TencentNativeException)?.code)
+            runtime.resetCancellation()
+            assertEquals(baseline, runtime.translate("English", "Привет! Как ты?"))
+            assertEquals("An interrupted callback must not receive later requests", 1, callbacks)
             val tooLong = runCatching { runtime.translate("Russian", "a".repeat(4097)) }.exceptionOrNull()
             assertTrue(tooLong is TencentNativeException)
             assertEquals("input_limit", (tooLong as TencentNativeException).code)

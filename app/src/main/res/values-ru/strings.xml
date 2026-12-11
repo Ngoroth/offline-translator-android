@@ -207,6 +207,8 @@
     <string name="listening_source">Язык речи</string>
     <string name="listening_target">Язык перевода</string>
     <string name="listening_stop">Стоп</string>
+    <string name="listening_draft">Черновик</string>
+    <string name="listening_clarifying">Уточняю…</string>
     <string name="listening_microphone">Микрофон включён</string>
     <string name="listening_latest">К последнему</string>
     <string name="listening_gap">Часть речи пропущена.</string>

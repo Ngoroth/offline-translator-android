@@ -4,10 +4,10 @@ The provider uses CPU-only llama.cpp [v1.0.0](https://github.com/ggml-org/llama.
 at immutable commit `b1b770d90d94cad9e9ea5b993bdbc383a522fb28` from
 <https://github.com/ggml-org/llama.cpp/tree/b1b770d90d94cad9e9ea5b993bdbc383a522fb28>.
 The prepared AAR statically links llama/ggml into `libtencent_jni.so` for
-`arm64-v8a` and `x86_64`. ARM64 also includes `libtencent_jni_simd.so`, built with
-`armv8-a+dotprod+fp16+i8mm`. A separate baseline-compiled probe uses Android's
-hardware capability bits before loading exactly one runtime; if any required
-ARM64 feature is absent, the ARMv8-A runtime is loaded instead.
+`arm64-v8a` and `x86_64`. Each ABI also includes `libtencent_jni_simd.so`:
+ARM64 uses `armv8-a+dotprod+fp16+i8mm`; x86-64 uses AVX, AVX2, F16C and FMA.
+A baseline probe checks the CPU features and, on x86-64, OS support for AVX
+register state before loading one runtime. Unsupported devices use the baseline.
 The AAR contains no model weights. Its `assets/tencent-native/` directory includes
 the upstream MIT license and additional upstream license inputs.
 
@@ -44,8 +44,8 @@ an existing WSL Ubuntu installation, without changing the Android SDK.
 Python 3.12+, Git, HTTPS access and standard archive support are required.
 The recipe obtains SHA-256-pinned official NDK r29-beta1 (29.0.13113456-beta1),
 CMake 4.2.3 and Ninja 1.13.2 and resolves the exact upstream commit. Archives,
-source snapshots, tools and sequential two-job builds for baseline `arm64-v8a`,
-baseline `x86_64` and optional ARM64 SIMD live in ignored
+source snapshots, tools and sequential two-job builds for both baseline and
+SIMD variants of `arm64-v8a` and `x86_64` live in ignored
 `engine-tencent/.native-cache`. Optional `--source-repository PATH` and
 `--ndk-archive PATH` seed preparation with verified local inputs, not runtime dependencies.
 All effective native compiler/backend settings are pinned by the tool manifest,

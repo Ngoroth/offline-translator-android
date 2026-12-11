@@ -27,9 +27,9 @@ Notable capability, behavior and developer-facing compatibility changes. Entries
 - Reuse exact system-instruction token prefixes for the two most recent cached target languages. Full prompt tokenization and the decoding policy are unchanged; boundary mismatches run full prefill.
 - Release source and generated KV entries after each translation and clear the KV buffer on in-flight cancellation or inference failure. Re-run explicit Tencent native preparation before building.
 
-### Tencent ARM64 CPU acceleration
+### Tencent CPU acceleration
 
-- Load the dot-product, FP16 and i8mm Tencent CPU runtime only on ARM64 devices that report every required feature. Other ARM64 devices retain the ARMv8-A runtime; x86_64 continues using SSE4.2.
+- ARM64 uses the dot-product, FP16 and i8mm runtime on supported devices. On x86_64, Tencent now selects the AVX2 runtime when the CPU supports AVX, AVX2, F16C and FMA and the OS supports AVX register state. Other devices keep their ABI's baseline runtime.
 - The model, decoder, thread settings, KV clearing and Flash Attention policy are unchanged. Re-run explicit Tencent native preparation to obtain the verified variant-aware AAR.
 
 ### Tencent llama.cpp v1.0.0

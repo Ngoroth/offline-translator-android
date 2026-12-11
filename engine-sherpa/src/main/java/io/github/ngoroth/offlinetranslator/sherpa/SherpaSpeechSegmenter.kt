@@ -1,5 +1,6 @@
 package io.github.ngoroth.offlinetranslator.sherpa
 
+import io.github.ngoroth.offlinetranslator.core.ListeningDraftSnapshot
 import io.github.ngoroth.offlinetranslator.core.SpeechSegment
 import io.github.ngoroth.offlinetranslator.speechmodels.SpeechModelStore
 import kotlinx.coroutines.ensureActive
@@ -136,7 +137,13 @@ class SherpaSpeechSegmenter private constructor(
         private const val POST_ROLL_SAMPLES = SpeechSegment.SAMPLE_RATE_HZ * POST_ROLL_MILLISECONDS / 1_000
         private const val HISTORY_SAMPLES = SpeechSegment.MAX_SAMPLE_COUNT + SpeechSegment.SAMPLE_RATE_HZ
 
-        suspend fun createListening(store: SpeechModelStore, vadModelId: String, vadMinSilenceMs: Int): ListeningSegmenter {
+        suspend fun createListening(
+            store: SpeechModelStore,
+            vadModelId: String,
+            vadMinSilenceMs: Int,
+            onListeningDraft: ((ListeningDraftSnapshot) -> Unit)? = null,
+            earlyBoundaries: Boolean = false,
+        ): ListeningSegmenter {
             val definition = store.catalog.model(vadModelId)
             val config = SherpaModelFactories.selectedVadConfig(store, definition, vadMinSilenceMs)
             val selected = config.sileroVadModelConfig
@@ -144,8 +151,20 @@ class SherpaSpeechSegmenter private constructor(
             val vad = Vad(config = config)
             return try {
                 ListeningSegmenter(selected.threshold, kotlin.math.ceil(selected.minSpeechDuration * 16_000).toInt(),
-                    vadMinSilenceMs * 16, vad::compute, vad::release)
+                    vadMinSilenceMs * 16, vad::compute, onListeningDraft, earlyBoundaries, vad::release)
             } catch (failure: Throwable) { vad.release(); throw failure }
+        }
+
+        internal suspend fun createListeningEndpointDetector(
+            store: SpeechModelStore, vadModelId: String, silenceMs: Int,
+        ): ListeningEndpointDetector {
+            val config = SherpaModelFactories.selectedVadConfig(store, store.catalog.model(vadModelId), silenceMs)
+            val selected = config.sileroVadModelConfig
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            val vad = Vad(config = config)
+            return ListeningEndpointDetector(selected.threshold,
+                kotlin.math.ceil(selected.minSpeechDuration * SpeechSegment.SAMPLE_RATE_HZ).toInt(),
+                silenceMs * 16, vad::compute, vad::release)
         }
 
         suspend fun create(

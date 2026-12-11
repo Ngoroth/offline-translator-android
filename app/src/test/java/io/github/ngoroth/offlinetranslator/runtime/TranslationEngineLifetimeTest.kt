@@ -1,6 +1,7 @@
 package io.github.ngoroth.offlinetranslator.runtime
 
 import io.github.ngoroth.offlinetranslator.core.*
+import io.github.ngoroth.offlinetranslator.listening.visibleListeningDraft
 import io.github.ngoroth.offlinetranslator.mozilla.MozillaTranslationEngine
 import io.github.ngoroth.offlinetranslator.tencent.TencentTranslationEngine
 import kotlinx.coroutines.*
@@ -30,6 +31,7 @@ class TranslationEngineLifetimeTest {
         var drainError: Throwable? = null
         var drains = 0
         var translationError: Throwable? = null
+        var provisionalInputFailure: TranslationFailure? = null
         var sdkFinished = CompletableDeferred(Unit)
         var entered = CompletableDeferred<Unit>()
         var blockTranslation = false
@@ -54,6 +56,7 @@ class TranslationEngineLifetimeTest {
         override suspend fun prepare() = prepareLocal()
         override suspend fun translate(pair: LanguagePair, text: String): String {
             entered.complete(Unit)
+            provisionalInputFailure?.let { throw it }
             translationError?.let {
                 preparation.value = TranslationPreparationState(TranslationPreparationPhase.FAILED, lastFailure = it as? TranslationFailure)
                 throw it
@@ -390,6 +393,197 @@ class TranslationEngineLifetimeTest {
         assertEquals(drains, engines.last().drains)
         assertEquals("live", successor.translate(pair.reverse(), "live"))
         successor.closeAndJoin()
+        lifetime.closeAndJoin()
+    }
+
+    @Test fun switchingTheSameListeningDirectionChangesBudgetButSegmentsReuseOneDelegate() = runTest {
+        val serial = mutableListOf<Provider>()
+        val parallel = mutableListOf<Provider>()
+        val registry = TranslationEngineRegistry(listOf(TranslationEngineRegistry.Registration(
+            TencentTranslationEngine.descriptor, TencentTranslationEngine::capability,
+            createForOverlappedListening = { Provider().also(parallel::add) },
+            create = { Provider().also(serial::add) },
+        )))
+        val lifetime = TranslationEngineLifetime(backgroundScope, registry)
+        val ordinary = lifetime.listeningLease("tencent", pair)
+        val overlapped = lifetime.listeningLease("tencent", pair, overlapListeningStages = true)
+        try {
+            ordinary.prepareLocal()
+            val oldEpoch = ordinary.listeningDraftEpoch.value
+            overlapped.prepareLocal()
+            assertTrue(ordinary.listeningDraftEpoch.value > oldEpoch)
+            assertEquals(1, serial.single().closes)
+            assertEquals("first", overlapped.translate(pair, "first"))
+            assertEquals("second", overlapped.translate(pair, "second"))
+            assertEquals(1, parallel.single().warms)
+            assertEquals(0, parallel.single().closes)
+            ordinary.prepareLocal()
+            assertEquals(1, parallel.single().closes)
+            assertEquals(2, serial.size)
+        } finally { overlapped.closeAndJoin(); ordinary.closeAndJoin(); lifetime.closeAndJoin() }
+    }
+
+    @Test fun initialPreviewForwardsLivePrefixesButNotRejectedOrRetiredOnes() = runTest {
+        val firstPrefix = CompletableDeferred<String>()
+        val finish = CompletableDeferred<Unit>()
+        var calls = 0
+        var late: ((String) -> Unit)? = null
+        val provider = object : TranslationEngine by Provider(), ListeningPrefixTranslation {
+            override suspend fun translateListeningWithPrefix(pair: LanguagePair, text: String, onPrefix: (String) -> Unit): String {
+                calls++
+                late = onPrefix
+                onPrefix("the train")
+                finish.await()
+                return "the train is arriving"
+            }
+        }
+        val lifetime = TranslationEngineLifetime(backgroundScope, TranslationEngineRegistry { provider })
+        val lease = lifetime.listeningLease("tencent", pair)
+        try {
+            lease.prepareLocal()
+            val epoch = lease.listeningDraftEpoch.value
+            assertTrue(runCatching {
+                lease.translateListeningDraft(epoch, pair, "cut", { fail("retired before admission") }) { false }
+            }.exceptionOrNull() is CancellationException)
+            assertEquals(0, calls)
+            val delivered = mutableListOf<String>()
+            val preview = async {
+                lease.translateListeningDraft(epoch, pair, "snapshot", { delivered.add(it); firstPrefix.complete(it) }) { true }
+            }
+            assertEquals("the train", firstPrefix.await())
+            assertFalse(preview.isCompleted)
+            finish.complete(Unit)
+            assertEquals("the train is arriving", preview.await())
+            checkNotNull(late)("retired")
+            assertEquals(listOf("the train"), delivered)
+            assertEquals(1, calls)
+        } finally { finish.complete(Unit); lease.closeAndJoin(); lifetime.closeAndJoin() }
+    }
+
+    @Test fun finalOnlyProviderWorksInListeningAndReplacingItsDelegateRetiresTheLeaseEpoch() = runTest {
+        val lifetime = TranslationEngineLifetime(backgroundScope, TranslationEngineRegistry { Provider() })
+        val listening = lifetime.listeningLease("tencent", pair)
+        val other = lifetime.lease("mozilla", setOf(pair))
+        try {
+            listening.prepareLocal()
+            val epoch = listening.listeningDraftEpoch.value
+            assertEquals("final", listening.translateListeningWithPrefix(pair, "final") { fail("No provisional capability") })
+            other.prepareLocal()
+            assertTrue(listening.listeningDraftEpoch.value > epoch)
+            assertTrue(runCatching {
+                listening.translateListeningWithPrefix(pair, "stale") { fail("Replaced delegate must not publish") }
+            }.exceptionOrNull() is CancellationException)
+        } finally { listening.closeAndJoin(); other.closeAndJoin(); lifetime.closeAndJoin() }
+    }
+
+    @Test fun provisionalInputRejectionKeepsPreparedDelegateForNextFinal() = runTest {
+        val engines = mutableListOf<Provider>()
+        val lifetime = TranslationEngineLifetime(backgroundScope, TranslationEngineRegistry({ Provider().also(engines::add) }))
+        val lease = lifetime.listeningLease("tencent", pair)
+        assertEquals(ModelAvailability.READY, lease.prepareLocal())
+        val epoch = lease.listeningDraftEpoch.value
+        val inputFailure = TranslationFailure.TokenLimit()
+        val provider = engines.single()
+        provider.provisionalInputFailure = inputFailure
+        assertSame(inputFailure, runCatching { lease.translateListeningDraft(epoch, pair, "draft") { true } }.exceptionOrNull())
+        assertEquals(epoch, lease.listeningDraftEpoch.value)
+        assertEquals(TranslationPreparationPhase.READY, lease.preparation.value.phase)
+        provider.provisionalInputFailure = null
+        assertEquals("final", lease.translate(pair, "final"))
+        assertSame(provider, engines.single())
+        assertEquals(1, provider.warms)
+        assertEquals(0, provider.closes)
+        lifetime.closeAndJoin()
+    }
+
+    @Test fun provisionalDelegateFaultPublishesFailureAndRetiresEpochBeforeNextCapture() = runTest {
+        val engines = mutableListOf<Provider>()
+        val lifetime = TranslationEngineLifetime(backgroundScope, TranslationEngineRegistry({ Provider().also(engines::add) }))
+        val lease = lifetime.listeningLease("tencent", pair)
+        lease.prepareLocal()
+        val epoch = lease.listeningDraftEpoch.value
+        val failure = TranslationFailure.RuntimeLoad(IllegalStateException("native"))
+        engines.single().translationError = failure
+        assertSame(failure, runCatching { lease.translateListeningDraft(epoch, pair, "draft") { true } }.exceptionOrNull())
+        assertSame(failure, lease.preparation.value.lastFailure)
+        assertEquals(TranslationPreparationPhase.FAILED, lease.preparation.value.phase)
+        assertTrue(lease.listeningDraftEpoch.value > epoch)
+        assertEquals(1, engines.single().closes)
+        assertTrue(runCatching { lease.translateListeningDraft(epoch, pair, "stale") { true } }.exceptionOrNull() is CancellationException)
+        assertEquals(1, engines.size)
+        lease.prepareLocal()
+        assertEquals("new capture", lease.translateListeningDraft(lease.listeningDraftEpoch.value, pair, "new capture") { true })
+        val beforeEviction = lease.listeningDraftEpoch.value
+        lifetime.trimMemory()
+        assertTrue(lease.listeningDraftEpoch.value > beforeEviction)
+        assertEquals(TranslationPreparationPhase.MISSING, lease.preparation.value.phase)
+        lifetime.closeAndJoin()
+    }
+
+    @Test fun cancelledProvisionalSdkCallHoldsSlotUntilRealReturn() = runTest {
+        val provider = Provider()
+        val lifetime = TranslationEngineLifetime(backgroundScope, TranslationEngineRegistry({ provider }))
+        val lease = lifetime.listeningLease("tencent", pair)
+        lease.prepareLocal()
+        provider.blockTranslation = true
+        provider.sdkFinished = CompletableDeferred()
+        val draft = launch { lease.translateListeningDraft(lease.listeningDraftEpoch.value, pair, "draft") { true } }
+        provider.entered.await()
+        draft.cancel()
+        provider.blockTranslation = false
+        val final = async { lease.translate(pair, "final") }
+        testScheduler.runCurrent()
+        assertFalse(draft.isCompleted)
+        assertFalse(final.isCompleted)
+        provider.sdkFinished.complete(Unit)
+        draft.join()
+        assertEquals("final", final.await())
+        lifetime.closeAndJoin()
+    }
+
+    @Test fun actualLeaseEvictionHidesDisplayedDraftBeforeDelayedPipelineClear() = runTest {
+        val lifetime = TranslationEngineLifetime(backgroundScope, TranslationEngineRegistry({ Provider() }))
+        val lease = lifetime.listeningLease("tencent", pair)
+        lease.prepareLocal()
+        val epoch = lease.listeningDraftEpoch.value
+        assertEquals("old", lease.translateListeningDraft(epoch, pair, "old") { true })
+        val row = SpeechTranscript(1, pair, translation = "final", status = SpeechTranscriptStatus.COMPLETE)
+        val rendered = SpeechPipelineState(sessionActive = true, captureActive = true, transcripts = listOf(row),
+            listeningDraft = ListeningDraft("old", 0, 32256, epoch))
+        assertEquals("old", rendered.visibleListeningDraft(lease.listeningDraftEpoch.value)?.translation)
+        lifetime.trimMemory()
+        assertNotNull(rendered.listeningDraft) // Simulate the route still holding yesterday's snapshot.
+        assertNull(rendered.visibleListeningDraft(lease.listeningDraftEpoch.value))
+        assertEquals(row, rendered.transcripts.single())
+        lease.prepareLocal()
+        assertNull(rendered.visibleListeningDraft(lease.listeningDraftEpoch.value))
+        val newEpoch = lease.listeningDraftEpoch.value
+        val next = rendered.copy(listeningDraft = ListeningDraft("new", 0, 32256, newEpoch))
+        assertEquals("new", next.visibleListeningDraft(newEpoch)?.translation)
+        lifetime.closeAndJoin()
+    }
+
+    @Test fun retiredAdmissionDoesNotEnterDelegate() = runTest {
+        val provider = Provider()
+        val lifetime = TranslationEngineLifetime(backgroundScope, TranslationEngineRegistry({ provider }))
+        val lease = lifetime.listeningLease("tencent", pair)
+        lease.prepareLocal()
+        val events = mutableListOf<Triple<String, Long, Long>>()
+        val observer = ListeningStreamObserver { name, fields ->
+            events += Triple(name, fields.getValue("workId") as Long, fields.getValue("atNs") as Long)
+        }
+        val rejected = ListeningTranslationTiming(observer, 31, false)
+        assertTrue(runCatching {
+            withContext(rejected) { lease.translateListeningDraft(lease.listeningDraftEpoch.value, pair, "retired") { false } }
+        }.exceptionOrNull() is CancellationException)
+        assertTrue(events.isEmpty())
+        assertFalse(provider.entered.isCompleted)
+        val required = ListeningTranslationTiming(observer, 32, true)
+        required.record("mtEnqueue")
+        assertEquals("final", withContext(required) { lease.translate(pair, "final") })
+        assertEquals(listOf("mtEnqueue", "mtDelegateEnter", "mtDelegateReturn"), events.map { it.first })
+        assertTrue(events.all { it.second == 32L })
+        assertEquals(events.map { it.third }.sorted(), events.map { it.third })
         lifetime.closeAndJoin()
     }
 

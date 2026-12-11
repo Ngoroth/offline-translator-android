@@ -100,6 +100,22 @@ class SherpaSpeechModelCatalogTest {
         }
     }
 
+    @Test fun directedWhisperUsesSelectedModelEvenWhenOnlyTheSourceOfThePairIsCovered() {
+        val document = document()
+        val id = "selected-whisper"
+        whisper(document).put("id", id).put("languages", JSONArray().put("en").put("ru"))
+        val catalog = parse(document)
+        val forward = config(listOf("en", "nl"))
+        val selected = WhisperConversationRecognitionEngine.selectedDefinition(catalog, forward, id, listening = true)
+        assertEquals(id, selected.id)
+        assertThrows(IllegalArgumentException::class.java) {
+            WhisperConversationRecognitionEngine.selectedDefinition(catalog, forward, id, listening = false)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            WhisperConversationRecognitionEngine.selectedDefinition(catalog, config(listOf("nl", "en")), id, listening = true)
+        }
+    }
+
     @Test fun selectedDependenciesDeduplicateSharedWeightsAndExcludeUnselectedArtifacts() {
         val catalog = parse(document())
         val alternate = catalog.requiredPackages(setOf("asr-en-whisper-tiny"))

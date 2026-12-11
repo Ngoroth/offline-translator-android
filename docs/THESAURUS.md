@@ -41,6 +41,7 @@ skill: ubiquitous-language
 - **Language identifier** `LanguageId` kind:value
 - **Language pair** `LanguagePair` kind:value
 - **Listening** `Listening` kind:process
+- **Listening Draft** `ListeningDraft` kind:value
 - **Pivot translation** `Pivot` kind:value
 - **Playback start** `SpeechPlaybackStart` kind:value
 - **Prepare** `Prepare` kind:command
@@ -148,6 +149,12 @@ skill: ubiquitous-language
 - **Definition**: Foreground, one-way speech translation that shows completed translations progressively while capture continues and never plays speech output.
 - **NOT**: Conversation, saved transcripts, or background capture.
 - **Related**: Language pair, Speech segment, Utterance recognition.
+
+### Listening Draft
+- **Definition**: The provisional Listening feed slot for the current passage. It can show the active request's translation so far, a preliminary translation, or a pending status.
+- **NOT**: A finalized history row or confirmation of a speech boundary; a pending status is not a translation.
+- **Related**: Listening, Recognized utterance.
+- **Evidence**: `docs/workflow/archive/2026-12-09-2030-listening-travel/plans/2026-12-09-2030-listening-travel.md`.
 
 ### Pivot translation
 - **Definition**: A translation path for which the engine reports an intermediate language, `via`.

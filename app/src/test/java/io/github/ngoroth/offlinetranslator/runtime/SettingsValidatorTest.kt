@@ -27,10 +27,13 @@ class SettingsValidatorTest {
     }
 
     private fun catalogDocument() = JSONObject(File("../engine-sherpa/src/main/assets/speech-models.json").readText())
-    private fun validator(document: JSONObject = catalogDocument()) = SettingsValidator(
+    private fun validator(
+        document: JSONObject = catalogDocument(),
+        capability: (LanguagePair) -> TranslationCapability = TencentTranslationEngine::capability,
+    ) = SettingsValidator(
         SherpaSpeechModelCatalog.parse(document.toString().byteInputStream()),
         setOf("tencent"),
-        { _, pair -> TencentTranslationEngine.capability(pair) },
+        { _, pair -> capability(pair) },
     )
 
     @Test fun systemPairIsEligibleButNativeRecognitionAndOutputKeepTheirRealCoverage() {
@@ -152,7 +155,7 @@ class SettingsValidatorTest {
         }
     }
 
-    @Test fun incompleteWhisperPairBlocksConversationWithoutBlockingTextOrSavingSettings() {
+    @Test fun directedListeningRequiresOnlySourceAsrWhileConversationAndRollingRequireBoth() {
         val document = catalogDocument()
         val models = document.getJSONArray("models")
         for (index in 0 until models.length()) {
@@ -174,7 +177,24 @@ class SettingsValidatorTest {
             assertTrue(ConfigurationProblem.INCOMPATIBLE_MODEL in
                 validation.conversationProblems(settings.copy(languagePair = pair)))
         }
+        val directed = settings.copy(listeningLanguagePair = settings.languagePair.reverse(),
+            speechOutputBackend = SpeechOutputBackend.PIPER)
+        assertEquals(emptyList<ConfigurationProblem>(), validation.listeningProblems(directed))
+        assertEquals(listOf(ConfigurationProblem.INCOMPATIBLE_MODEL),
+            validation.listeningProblems(directed.copy(listeningLanguagePair = settings.languagePair)))
+        assertEquals(listOf(ConfigurationProblem.INCOMPATIBLE_MODEL), validation.listeningProblems(directed, rolling = true))
         assertTrue(LanguageCatalog.ENGLISH in validation.conversationLanguageCoverage(settings))
         assertFalse(LanguageCatalog.DUTCH in validation.conversationLanguageCoverage(settings))
+    }
+
+    @Test fun listeningChecksItsTranslationDirectionWithoutRequiringReverseTranslation() {
+        val direction = LanguagePair(LanguageCatalog.ENGLISH, LanguageCatalog.DUTCH)
+        val validation = validator { pair ->
+            if (pair == direction) TranslationCapability.Direct else TranslationCapability.Unsupported
+        }
+        val settings = AppSettings(languagePair = direction.reverse(), listeningLanguagePair = direction)
+        assertEquals(emptyList<ConfigurationProblem>(), validation.listeningProblems(settings))
+        assertEquals(listOf(ConfigurationProblem.UNSUPPORTED_PAIR),
+            validation.listeningProblems(settings.copy(listeningLanguagePair = direction.reverse())))
     }
 }
