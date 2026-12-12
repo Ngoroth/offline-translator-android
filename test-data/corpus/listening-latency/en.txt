@@ -1,0 +1,29 @@
+# direction: Turn left at the blue door | number: Seventeen printed maps | negation: Do not use the lift
+Welcome to the morning briefing for the volunteer team at the riverside exhibition, where we have a few changes to the way visitors will move through the building, so turn left at the blue door just beyond the reception desk, collect seventeen printed maps from the table under the notice board, and do not use the lift on this journey because a technician will be checking the controls until the first group has arrived to begin the tour.
+
+# direction: Go upstairs from the rear courtyard | number: Leave at eight forty five | negation: The west gate is not open
+Once you have handed the maps to the front desk, go upstairs from the rear courtyard by the wide stone staircase, and make sure your group leaves at eight forty five so the next team can use the landing, since the west gate is not open even if its lights are on, and anyone who arrives there should follow the footpath alongside the brick wall, pass the little shelter, and wait at the usual meeting point by the main entrance.
+
+# direction: Stay on the right side of the bridge | number: The new limit is twenty six | negation: Do not gather at the midpoint
+At the low wooden bridge, stay on the right side so the staff returning with supplies can pass easily on the other side, and keep the smaller groups together until everybody reaches solid ground, since the new limit is twenty six people on the bridge at once including staff, and please do not gather at the midpoint for pictures when there is a better place to take them just beyond the path on the far bank where there is more room.
+
+# direction: Go east along the canal | number: Collect fourteen keys | negation: Do not hand out the spare key
+The next part of the route takes us past the canal and through the service yard, so go east along the canal until you see the stone clock on the wall of the workshop and collect fourteen keys in envelopes from the attendant, but do not hand out the spare key with the others, because the person making the final round will need it when the main group has gone back inside to return the notebooks and answer any questions.
+
+# direction: Turn right at the green kiosk | number: Number thirty two | negation: Do not enter the loading area
+Before the delivery window begins, turn right at the green kiosk and take the paved passage all the way to the workshop marked number thirty two, where you can leave the boxes against the wall under the shelves, but do not enter the loading area even just to drop off a single box, since the forklift driver will be backing through that space and cannot see people walking beside the crates from the driver's seat when the machine is moving.
+
+# direction: Walk south along the fence | number: Two hundred and forty meters | negation: The shortcut is not open
+From the corner of the workshop, walk south along the fence for two hundred and forty meters, keeping the garden and the old stone wall on your left as you make your way down to the wooden post, and remember that the shortcut through the grass is not open today because the ground is soft after all the rain, so take the path around the outside of the garden until you reach the wooden post and see the next sign by the bench.
+
+# direction: Walk down to the lower hall | number: Starts at quarter past one | negation: Do not reserve the front bench
+When the morning visitors leave the garden, walk down to the lower hall and check the notice on the glass panel to find the afternoon meeting point beneath the old staircase, where the demonstration starts at quarter past one, and do not reserve the front bench for your own team, because visitors who need a clear view of the work should be able to use those seats when the people from the second tour come back inside after their lunch break.
+
+# direction: Use the north entrance | number: Keep eleven bottles | negation: Do not refill the glass bottles
+After the demonstration, use the north entrance to bring the empty crates into the room where we keep the water, since the other entrance will be full of people leaving the exhibition, then keep eleven bottles on the tray beside the jug, and do not refill the glass bottles that are lined up on the floor, because those are waiting to be collected by the supplier and the labels have already been removed from the ones in the cardboard rack by the door.
+
+# direction: Take the path to the left of the pond | number: Thirty eight tickets | negation: Do not count the yellow tickets
+For the final walk, take the narrow path to the left of the pond and follow it to the small shelter where the volunteers from the afternoon group have left their bags, and look for the thirty eight tickets in the gray envelope beside the clipboard, but do not count the yellow tickets in that total, because they belong to a different event and will be returned to the ticket desk separately once we have finished collecting the papers from the shelter.
+
+# direction: Leave by the eastern door | number: Wait forty seconds | negation: Do not lock the latch
+At the end of the afternoon, leave by the eastern door beside the big notice board, then wait forty seconds before the last volunteer follows you out to the small paved square, where someone will walk back to meet us when the team has checked that the room is empty and the torches have been collected, and if you are the last person out of the building, remember to leave the door closed, but do not lock the latch.
