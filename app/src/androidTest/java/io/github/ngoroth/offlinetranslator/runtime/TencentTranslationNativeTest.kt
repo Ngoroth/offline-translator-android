@@ -36,7 +36,10 @@ class TencentTranslationNativeTest {
 
     @Test fun preparedOfflineTextWorksAfterRuntimeRestartWithoutDownloading() = runBlocking {
         val first = translateSelected("Привет! Как ты?")
-        assertTrue(first.lowercase().contains("hello"))
+        val english = first.lowercase()
+        assertTrue("Expected an English greeting, got: $first", Regex("\\b(hello|hi|hey)\\b").containsMatchIn(english))
+        assertTrue("Expected the follow-up question, got: $first",
+            Regex("\\b(how are you|how['’]s it going|how are things|how do you do)\\b").containsMatchIn(english))
         runtime.closeAndJoin()
         runtime = AppRuntime.get(context)
         assertEquals("tencent", runtime.settings.current().translationEngineId)
