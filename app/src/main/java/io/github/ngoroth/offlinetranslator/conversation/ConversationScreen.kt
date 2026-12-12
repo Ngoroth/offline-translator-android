@@ -495,11 +495,12 @@ fun ConversationScreen(
         Surface(modifier = Modifier.navigationBarsPadding(), color = footer, tonalElevation = if (footer == backdrop) 3.dp else 0.dp) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Column(
-                    Modifier.widthIn(max = 680.dp).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                    Modifier.widthIn(max = 680.dp).fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = if (compactHeight) 4.dp else 8.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    ConversationCaptureStatus(captureStatus, captureReason.takeUnless { compactHeight })
+                    ConversationCaptureStatus(captureStatus, captureReason.takeUnless { compactHeight }, compactHeight)
                     Row(Modifier.widthIn(max = 372.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         TooltipBox(
@@ -559,22 +560,16 @@ fun ConversationScreen(
 }
 
 @Composable
-private fun ConversationCaptureStatus(captureStatus: Int, captureReason: Int?) {
+private fun ConversationCaptureStatus(captureStatus: Int, captureReason: Int?, compact: Boolean) {
     val captureActive = captureStatus == R.string.conversation_capture_active
     Column(
         Modifier.fillMaxWidth().testTag(ConversationTestTags.CAPTURE_STATUS)
             .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        CaptureStatus(captureActive, captureStatus)
-        Text(
-            captureReason?.let { stringResource(it) }.orEmpty(),
-            modifier = if (captureReason != null) Modifier.testTag(ConversationTestTags.CAPTURE_REASON) else Modifier,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            minLines = 1,
-        )
+        CaptureStatus(captureActive, captureStatus,
+            textStyle = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.titleLarge)
+        if (captureReason != null) ConversationCaptureReason(captureReason)
     }
 }
 
