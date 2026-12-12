@@ -52,7 +52,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.ngoroth.offlinetranslator.R
@@ -67,6 +66,7 @@ import io.github.ngoroth.offlinetranslator.core.ConfigurationProblem
 import io.github.ngoroth.offlinetranslator.core.LanguagePair
 import io.github.ngoroth.offlinetranslator.core.SpeechOutputReadiness
 import io.github.ngoroth.offlinetranslator.core.SpeechRecognitionReadiness
+import io.github.ngoroth.offlinetranslator.ui.CaptureStatus
 import io.github.ngoroth.offlinetranslator.ui.LanguagePairControls
 import io.github.ngoroth.offlinetranslator.core.TranslationArtifactUpdateState
 import io.github.ngoroth.offlinetranslator.core.TranslationProviderDescriptor
@@ -548,27 +548,7 @@ private fun ConversationCaptureStatus(captureActive: Boolean, captureStatus: Int
             .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-        ) {
-            Icon(
-                painterResource(if (captureActive) R.drawable.conversation_microphone else R.drawable.conversation_microphone_off),
-                contentDescription = null,
-                modifier = Modifier.size(28.dp),
-                tint = if (captureActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                stringResource(captureStatus),
-                modifier = Modifier.weight(1f, fill = false),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = if (captureStatus == R.string.conversation_capture_off) FontWeight.Normal else FontWeight.SemiBold,
-                color = if (captureStatus == R.string.conversation_capture_off)
-                    MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-            )
-        }
+        CaptureStatus(captureActive, captureStatus)
         Text(
             captureReason?.let { stringResource(it) }.orEmpty(),
             modifier = if (captureReason != null) Modifier.testTag(ConversationTestTags.CAPTURE_REASON) else Modifier,

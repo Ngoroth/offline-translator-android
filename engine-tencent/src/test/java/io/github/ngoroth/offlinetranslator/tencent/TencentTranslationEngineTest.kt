@@ -364,7 +364,7 @@ class TencentTranslationEngineTest {
                     events += "load $name"
                     assertArrayEquals(if (name == "old") previousBytes else currentBytes, File(modelPath).readBytes())
                 }
-                override fun translate(target: String, text: String): String {
+                override fun translate(target: String, text: String, onPrefix: ((String) -> Unit)?): String {
                     if (text == "1") probe(fileName)
                     return "$name translation"
                 }

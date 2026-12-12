@@ -46,5 +46,24 @@ class SpeechSegment private constructor(
             require(!speechEndMeasured || speechEndNanos != null) { "Measured timing needs a timestamp" }
             return SpeechSegment(pcm.copyOf(sampleCount), speechEndNanos, speechEndMeasured)
         }
+
+        internal fun fromPcmWindow(pcm: ShortArray, start: Int, end: Int): SpeechSegment {
+            require(end - start in 1..MAX_SAMPLE_COUNT)
+            return SpeechSegment(pcm.copyOfRange(start, end), null, false)
+        }
+    }
+}
+
+/** Owned PCM from one active cut, never a finalized segment. Sample bounds are session-relative. */
+class ListeningDraftSnapshot private constructor(
+    val generation: Long,
+    val endSampleExclusive: Long,
+    val segment: SpeechSegment,
+) {
+    val startSample: Long get() = endSampleExclusive - segment.sampleCount
+
+    companion object {
+        fun fromPcm(generation: Long, endSampleExclusive: Long, pcm: ShortArray, start: Int, end: Int) =
+            ListeningDraftSnapshot(generation, endSampleExclusive, SpeechSegment.fromPcmWindow(pcm, start, end))
     }
 }

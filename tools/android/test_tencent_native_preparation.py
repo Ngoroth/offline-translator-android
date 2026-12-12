@@ -44,6 +44,7 @@ class PreparedArtifactTest(unittest.TestCase):
             "jni/arm64-v8a/libtencent_jni_simd.so": elf(183),
             "jni/x86_64/libtencent_cpu_features.so": elf(62),
             "jni/x86_64/libtencent_jni.so": elf(62),
+            "jni/x86_64/libtencent_jni_simd.so": elf(62),
             "assets/tencent-native/LICENSE": b"Fixture license",
         }
         self.symbol_members = [name.removeprefix("jni/") for name in self.members if name.startswith("jni/")]
@@ -121,7 +122,8 @@ class PreparedArtifactTest(unittest.TestCase):
             PREP.verify(self.root)
 
     def test_self_consistent_missing_simd_or_probe_is_rejected(self):
-        for member in ("jni/arm64-v8a/libtencent_jni_simd.so", "jni/x86_64/libtencent_cpu_features.so"):
+        for member in ("jni/arm64-v8a/libtencent_jni_simd.so", "jni/x86_64/libtencent_jni_simd.so",
+                       "jni/x86_64/libtencent_cpu_features.so"):
             with self.subTest(member=member):
                 original = self.members.pop(member)
                 self.publish()
@@ -129,8 +131,8 @@ class PreparedArtifactTest(unittest.TestCase):
                     PREP.verify(self.root)
                 self.members[member] = original
 
-    def test_self_consistent_simd_for_x86_is_rejected(self):
-        self.members["jni/x86_64/libtencent_jni_simd.so"] = elf(62)
+    def test_self_consistent_unexpected_variant_is_rejected(self):
+        self.members["jni/x86_64/libtencent_jni_avx512.so"] = elf(62)
         self.publish()
         with self.assertRaisesRegex(RuntimeError, "native library inventory"):
             PREP.verify(self.root)

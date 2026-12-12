@@ -207,6 +207,8 @@
     <string name="listening_source">Bahasa ucapan</string>
     <string name="listening_target">Bahasa terjemahan</string>
     <string name="listening_stop">Berhenti</string>
+    <string name="listening_draft">Draf</string>
+    <string name="listening_clarifying">Sedang memperjelas…</string>
     <string name="listening_microphone">Mikrofon aktif</string>
     <string name="listening_latest">Ke terbaru</string>
     <string name="listening_gap">Sebagian ucapan terlewat.</string>

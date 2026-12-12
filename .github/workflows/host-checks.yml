@@ -40,6 +40,10 @@ jobs:
           accept-android-sdk-licenses: true
           log-accepted-android-sdk-licenses: false
 
+      - name: Install pinned Listening JNI toolchain
+        shell: bash
+        run: sdkmanager 'ndk;28.2.13676358' 'cmake;3.22.1'
+
       - name: Prepare pinned Tencent JNI runtime
         shell: bash
         run: python3 tools/android/prepare-tencent-native.py

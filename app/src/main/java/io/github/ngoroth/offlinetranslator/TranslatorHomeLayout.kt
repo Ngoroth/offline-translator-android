@@ -1,6 +1,8 @@
 package io.github.ngoroth.offlinetranslator
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -52,12 +54,17 @@ private fun TranslatorHomeControls(
             .testTag("home_controls"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.weight(1f)) {
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
             HomeMode.entries.forEachIndexed { index, tab ->
-                SegmentedButton(selected = mode == tab, onClick = { onModeChanged(tab) },
-                    shape = SegmentedButtonDefaults.itemShape(index, HomeMode.entries.size),
-                    icon = {},
-                ) { Text(stringResource(tab.label), maxLines = 2) }
+                // Keep each segment at the width of its localized label instead of applying the row's default weight.
+                Box {
+                    this@SingleChoiceSegmentedButtonRow.SegmentedButton(
+                        selected = mode == tab, onClick = { onModeChanged(tab) },
+                        shape = SegmentedButtonDefaults.itemShape(index, HomeMode.entries.size),
+                        contentPadding = PaddingValues(horizontal = 12.dp),
+                        icon = {},
+                    ) { Text(stringResource(tab.label), maxLines = 1) }
+                }
             }
         }
         Spacer(Modifier.width(8.dp))

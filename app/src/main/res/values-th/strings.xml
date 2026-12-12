@@ -207,6 +207,8 @@
     <string name="listening_source">ภาษาที่พูด</string>
     <string name="listening_target">ภาษาที่แปล</string>
     <string name="listening_stop">หยุด</string>
+    <string name="listening_draft">ฉบับร่าง</string>
+    <string name="listening_clarifying">กำลังปรับความหมายให้ชัดเจน…</string>
     <string name="listening_microphone">เปิดไมโครโฟนอยู่</string>
     <string name="listening_latest">ไปยังล่าสุด</string>
     <string name="listening_gap">ข้ามคำพูดบางส่วนแล้ว</string>

@@ -207,6 +207,8 @@
     <string name="listening_source">Konuşma dili</string>
     <string name="listening_target">Çeviri dili</string>
     <string name="listening_stop">Dur</string>
+    <string name="listening_draft">Taslak</string>
+    <string name="listening_clarifying">Netleştiriliyor…</string>
     <string name="listening_microphone">Mikrofon açık</string>
     <string name="listening_latest">En sona git</string>
     <string name="listening_gap">Konuşmanın bir bölümü atlandı.</string>

@@ -207,6 +207,8 @@
     <string name="listening_source">Idioma del habla</string>
     <string name="listening_target">Idioma de traducción</string>
     <string name="listening_stop">Parar</string>
+    <string name="listening_draft">Borrador</string>
+    <string name="listening_clarifying">Aclarando…</string>
     <string name="listening_microphone">Micrófono encendido</string>
     <string name="listening_latest">Ir al último</string>
     <string name="listening_gap">Se omitió parte del discurso.</string>

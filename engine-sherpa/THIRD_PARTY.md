@@ -12,7 +12,7 @@ Both unmodified AARs are obtained explicitly with
 `bash ./gradlew :engine-sherpa:prepareSherpaArchive --console=plain` (POSIX).
 Acquisition verifies the pinned size and SHA-256 before atomic placement and
 reuses valid local copies. Ordinary Gradle builds verify both files locally,
-without compilation, repair or downloads. The files are not vendored in the
+without repairing or downloading them. The files are not vendored in the
 current source tree. `:engine-sherpa` exposes sherpa-onnx configuration types
 through its public factories. The isolated `:engine-sherpa-model-smoke`
 instrumentation tests use those factories and call the Sherpa SDK directly.
@@ -30,6 +30,13 @@ identifies asset `766997436`; the release tag resolves to commit
 [`5d2bd37de78b223a2e8e00e25483d12c5b164299`](https://github.com/k2-fsa/sherpa-onnx/tree/5d2bd37de78b223a2e8e00e25483d12c5b164299).
 Sherpa's [Apache-2.0 license](https://github.com/k2-fsa/sherpa-onnx/blob/5d2bd37de78b223a2e8e00e25483d12c5b164299/LICENSE)
 matches the root [license text](../LICENSE). It does not cover every linked component.
+
+The Listening JNI bridge vendors only
+[`sherpa-onnx/c-api/c-api.h`](src/main/cpp/sherpa-onnx/c-api/c-api.h), the
+[unmodified Apache-2.0 header at the release commit](https://github.com/k2-fsa/sherpa-onnx/blob/5d2bd37de78b223a2e8e00e25483d12c5b164299/sherpa-onnx/c-api/c-api.h)
+(SHA-256 `1f738de63a206328253ff471edda96b011fa1bd6f2a028f82967a7761abc2edd`).
+The bridge resolves symbols from the packaged C API by SONAME; it embeds no
+Sherpa or ONNX Runtime binary or model.
 
 The tagged [Android release recipe](https://github.com/k2-fsa/sherpa-onnx/blob/5d2bd37de78b223a2e8e00e25483d12c5b164299/.github/workflows/android.yaml)
 uses `ANDROID_NDK_LATEST_HOME`, enables the C API, builds four ABIs and packages

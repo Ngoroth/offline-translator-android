@@ -207,6 +207,8 @@
     <string name="listening_source">Ngôn ngữ nói</string>
     <string name="listening_target">Ngôn ngữ dịch</string>
     <string name="listening_stop">Dừng</string>
+    <string name="listening_draft">Bản nháp</string>
+    <string name="listening_clarifying">Đang làm rõ…</string>
     <string name="listening_microphone">Micrô đang bật</string>
     <string name="listening_latest">Đến bản mới nhất</string>
     <string name="listening_gap">Đã bỏ qua một phần lời nói.</string>

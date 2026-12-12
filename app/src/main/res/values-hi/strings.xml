@@ -207,6 +207,8 @@
     <string name="listening_source">बोली की भाषा</string>
     <string name="listening_target">अनुवाद की भाषा</string>
     <string name="listening_stop">रोकें</string>
+    <string name="listening_draft">मसौदा</string>
+    <string name="listening_clarifying">स्पष्ट किया जा रहा है…</string>
     <string name="listening_microphone">माइक्रोफ़ोन चालू है</string>
     <string name="listening_latest">नवीनतम पर जाएँ</string>
     <string name="listening_gap">कुछ बातें छूट गईं।</string>

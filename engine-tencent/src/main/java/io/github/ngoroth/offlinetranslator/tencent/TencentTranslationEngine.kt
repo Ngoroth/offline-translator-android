@@ -13,15 +13,15 @@ import java.util.logging.Logger
 
 internal interface TencentInference : AutoCloseable {
     fun load(modelPath: String)
-    fun translate(target: String, text: String): String
+    fun translate(target: String, text: String, onPrefix: ((String) -> Unit)? = null): String
     fun resetCancellation()
     fun cancel()
 }
 
-private class NativeInference : TencentInference {
-    private val runtime = TencentNativeRuntime()
+private class NativeInference(overlapListeningStages: Boolean) : TencentInference {
+    private val runtime = TencentNativeRuntime(overlapListeningStages)
     override fun load(modelPath: String) = runtime.load(modelPath)
-    override fun translate(target: String, text: String) = runtime.translate(target, text)
+    override fun translate(target: String, text: String, onPrefix: ((String) -> Unit)?) = runtime.translate(target, text, onPrefix)
     override fun resetCancellation() = runtime.resetCancellation()
     override fun cancel() = runtime.cancel()
     override fun close() = runtime.close()
@@ -32,9 +32,9 @@ class TencentTranslationEngine internal constructor(
     pairs: Set<LanguagePair>,
     private val artifacts: TencentArtifactPreparation,
     private val createInference: () -> TencentInference,
-) : TranslationEngine {
-    constructor(pairs: Set<LanguagePair>, artifacts: TencentArtifactPreparation) :
-        this(pairs, artifacts, ::NativeInference)
+) : TranslationEngine, ListeningPrefixTranslation {
+    constructor(pairs: Set<LanguagePair>, artifacts: TencentArtifactPreparation, overlapListeningStages: Boolean = false) :
+        this(pairs, artifacts, { NativeInference(overlapListeningStages) })
 
     private val pairs = pairs.toSet().also { selected ->
         require(selected.isNotEmpty() && selected.size <= 2) { "Select one or two directed translation pairs" }
@@ -234,7 +234,12 @@ class TencentTranslationEngine internal constructor(
         }
     }
 
-    override suspend fun translate(pair: LanguagePair, text: String): String {
+    override suspend fun translate(pair: LanguagePair, text: String): String = translateRequest(pair, text, null)
+
+    override suspend fun translateListeningWithPrefix(pair: LanguagePair, text: String, onPrefix: (String) -> Unit): String =
+        translateRequest(pair, text, onPrefix)
+
+    private suspend fun translateRequest(pair: LanguagePair, text: String, onPrefix: ((String) -> Unit)?): String {
         capability(pair).requireSupported()
         require(pair in pairs) { "Translation pair was not selected" }
         if (text.length > TranslationEngine.MAX_INPUT_CHARACTERS) throw TranslationFailure.InputLimit()
@@ -246,6 +251,7 @@ class TencentTranslationEngine internal constructor(
                 nativeOperation { translate(
                     if (pair.target == LanguageCatalog.CHINESE) "Simplified Chinese" else LanguageCatalog.find(pair.target)!!.englishName,
                     text,
+                    onPrefix,
                 ) }
             } catch (cancelled: CancellationException) {
                 throw cancelled

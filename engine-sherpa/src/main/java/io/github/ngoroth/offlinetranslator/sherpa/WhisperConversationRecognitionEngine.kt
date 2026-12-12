@@ -36,11 +36,23 @@ class WhisperConversationRecognitionEngine internal constructor(
     private val installSelected: suspend () -> Unit,
     private val createRecognizer: suspend () -> NativeWhisperRecognizer,
 ) : ConversationRecognitionEngine {
-    constructor(store: SpeechModelStore, config: ConversationSessionConfig) : this(
-        pair = LanguagePair(config.languages[0], config.languages[1]),
-        ready = selectedReadiness(store, config),
-        installSelected = selectedInstaller(store, config),
-        createRecognizer = selectedFactory(store, config),
+    constructor(
+        store: SpeechModelStore, config: ConversationSessionConfig, listening: Boolean = false,
+        overlapListeningStages: Boolean = false, modelId: String = MODEL_ID,
+    ) : this(
+        store, config.pairFor(config.languages.first()), selectedDefinition(store.catalog, config, modelId, listening),
+        listening, overlapListeningStages,
+    )
+
+    private constructor(
+        store: SpeechModelStore, pair: LanguagePair, definition: SpeechModelDefinition,
+        listening: Boolean, overlapListeningStages: Boolean,
+        packages: Set<String> = definition.requiredRefs.mapTo(linkedSetOf()) { it.packageId },
+    ) : this(
+        pair = pair,
+        ready = { store.availability(packages) },
+        installSelected = { store.install(packages) },
+        createRecognizer = { SherpaModelFactories.createWhisperRecognizer(store, definition, pair, listening, overlapListeningStages) },
     )
 
     private val reverse = pair.reverse()
@@ -184,33 +196,19 @@ class WhisperConversationRecognitionEngine internal constructor(
     companion object {
         const val MODEL_ID = "asr-whisper-small-multilingual-int8"
 
-        internal fun selectedDefinition(catalog: SpeechModelCatalog, config: ConversationSessionConfig): SpeechModelDefinition {
+        internal fun selectedDefinition(
+            catalog: SpeechModelCatalog, config: ConversationSessionConfig, modelId: String = MODEL_ID, listening: Boolean = false,
+        ): SpeechModelDefinition {
             require(config.speechRecognitionBackend == SpeechRecognitionBackend.WHISPER) { "Whisper recognition is not selected" }
-            return catalog.model(MODEL_ID).also { definition ->
+            return catalog.model(modelId).also { definition ->
                 val adapter = definition.adapter as? SherpaSpeechModelAdapter.WhisperMultilingual
                     ?: error("Selected model is not a multilingual Whisper ASR")
-                require(definition.role == SpeechModelRole.ASR && definition.sampleRateHz == SpeechSegment.SAMPLE_RATE_HZ &&
-                    definition.languages.containsAll(config.languages)) { "Selected Whisper model does not support the session" }
+                require(definition.role == SpeechModelRole.ASR && definition.sampleRateHz == SpeechSegment.SAMPLE_RATE_HZ)
+                definition.requireWhisperCoverage(config.pairFor(config.languages.first()), sourceOnly = listening)
                 require(definition.requiredRefs == listOf(adapter.encoder, adapter.decoder, adapter.tokens)) {
                     "Selected Whisper model dependencies are incomplete"
                 }
             }
-        }
-
-        private fun selectedReadiness(store: SpeechModelStore, config: ConversationSessionConfig): suspend () -> Boolean {
-            val dependencies = selectedDefinition(store.catalog, config).requiredRefs.mapTo(linkedSetOf()) { it.packageId }
-            return { store.availability(dependencies) }
-        }
-
-        private fun selectedInstaller(store: SpeechModelStore, config: ConversationSessionConfig): suspend () -> Unit {
-            val dependencies = selectedDefinition(store.catalog, config).requiredRefs.mapTo(linkedSetOf()) { it.packageId }
-            return { store.install(dependencies) }
-        }
-
-        private fun selectedFactory(store: SpeechModelStore, config: ConversationSessionConfig): suspend () -> NativeWhisperRecognizer {
-            val definition = selectedDefinition(store.catalog, config)
-            val pair = LanguagePair(config.languages[0], config.languages[1])
-            return { SherpaModelFactories.createWhisperRecognizer(store, definition, pair) }
         }
     }
 }

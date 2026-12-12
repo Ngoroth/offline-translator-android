@@ -7,7 +7,6 @@ import io.github.ngoroth.offlinetranslator.sherpa.*
 import io.github.ngoroth.offlinetranslator.speechmodels.SelectedSpeechResources
 import io.github.ngoroth.offlinetranslator.speechmodels.SpeechModelCatalog
 import io.github.ngoroth.offlinetranslator.speechmodels.SpeechModelStore
-import io.github.ngoroth.offlinetranslator.speech.AndroidConversationRecognitionEngine
 import io.github.ngoroth.offlinetranslator.speech.SystemConversationSpeechOutput
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -48,7 +47,8 @@ class AppRuntime private constructor(context: Context) {
     internal val conversationCaptureFactory: (SpeechModelStore, ConversationSessionConfig) -> SpeechCaptureEngine =
         { store, selected -> SherpaSpeechCaptureEngine(this.context, store, selected.vadModelId, selected.vadMinSilenceMs) }
     internal val listeningCaptureFactory: (SpeechModelStore, ConversationSessionConfig) -> SpeechCaptureEngine =
-        { store, config -> SherpaSpeechCaptureEngine(this.context, store, config.vadModelId, config.vadMinSilenceMs, listening = true) }
+        { store, config -> SherpaSpeechCaptureEngine(this.context, store, config.vadModelId, config.vadMinSilenceMs,
+            listening = true) }
 
     val busy = owners.busy
     val editable: StateFlow<Boolean> = busy.map { !it }.stateIn(scope, SharingStarted.Eagerly, true)
@@ -193,23 +193,44 @@ class AppRuntime private constructor(context: Context) {
         expected: AppSettings,
         captureFactory: (SpeechModelStore, ConversationSessionConfig) -> SpeechCaptureEngine,
         isFresh: () -> Boolean,
-        recognizeWith: (ConversationSessionConfig) -> ConversationRecognitionEngine = ::createRecognition,
-    ): ListeningRuntimeOwner? = owners.createIfUnowned(
-        isFresh = { !closed && isFresh() && settings.current() == expected && listeningProblem(expected) == null },
-        build = {
+        observeTranslation: ((ListeningTranslationLease) -> ListeningTranslationLease)? = null,
+        observeRecognition: ((ConversationRecognitionEngine) -> ConversationRecognitionEngine)? = null,
+    ): ListeningRuntimeOwner? {
+        val selected = RecognitionSelection.forBackend(expected.speechRecognitionBackend)
+        return owners.createIfUnowned(isFresh = {
+            !closed && isFresh() && settings.current() == expected && validator.listeningProblems(expected, selected).isEmpty()
+        }) {
             val pair = requireNotNull(expected.listeningLanguagePair)
             val config = expected.copy(languagePair = pair).conversationConfig()
             val scope = CoroutineScope(SupervisorJob(job) + Dispatchers.Main.immediate)
             var models: ConversationModelRepository? = null
-            var translation: TranslationEngine? = null
+            var translation: ListeningTranslationLease? = null
             var capture: SpeechCaptureEngine? = null
             var recognition: ConversationRecognitionEngine? = null
             try {
-                models = SelectedSpeechResources.forConversation(speechModels, config, recognitionModelIds(config))
-                translation = translationLifetime.listeningLease(config.engineId, pair)
                 capture = captureFactory(speechModels, config)
-                recognition = recognizeWith(config)
-                ListeningRuntimeOwner(pair, capture, recognition, models, translation, scope)
+                val rollingModelId = (capture as? SherpaSpeechCaptureEngine)?.rollingWhisperModelId
+                val streaming = rollingModelId != null
+                if (rollingModelId != null) {
+                    require(rollingModelId == selected.modelId) { "Rolling capture must use the selected recognition model" }
+                    validator.listeningProblems(expected, selected, rolling = true).firstOrNull()?.let {
+                        throw InvalidConfigurationException(it)
+                    }
+                }
+                val overlap = !streaming && selected.segmentedListeningOverlap && registry.supportsOverlappedListening(config.engineId)
+                val lease = translationLifetime.listeningLease(config.engineId, pair, overlap)
+                translation = lease
+                val observedLease = observeTranslation?.invoke(lease) ?: lease
+                translation = observedLease
+                models = SelectedSpeechResources.forListening(speechModels, config, selected.modelId, rolling = streaming)
+                if (!streaming) {
+                    val engine = selected.createEngine(context, speechModels, config, listening = true, overlapListeningStages = overlap)
+                    recognition = engine
+                    recognition = observeRecognition?.invoke(engine) ?: engine
+                }
+                ListeningRuntimeOwner(pair, capture, recognition, models, observedLease, scope,
+                    streaming = streaming, streamObserver = (capture as? SherpaSpeechCaptureEngine)?.streamObserver,
+                    initialPreview = !streaming && selected.segmentedListeningPreview, overlapListeningStages = overlap)
             } catch (failure: Throwable) {
                 withContext(NonCancellable) {
                     suspend fun release(action: suspend () -> Unit) {
@@ -221,12 +242,7 @@ class AppRuntime private constructor(context: Context) {
                 }
                 throw failure
             }
-        },
-    )
-
-    internal fun createRecognition(config: ConversationSessionConfig): ConversationRecognitionEngine = when (config.speechRecognitionBackend) {
-        SpeechRecognitionBackend.SYSTEM_OFFLINE -> AndroidConversationRecognitionEngine(context, config)
-        SpeechRecognitionBackend.WHISPER -> WhisperConversationRecognitionEngine(speechModels, config)
+        }
     }
 
     suspend fun createConversationOwner(
@@ -235,29 +251,31 @@ class AppRuntime private constructor(context: Context) {
     ): ConversationRuntimeOwner = owners.replace {
         check(!closed)
         val current = settings.current()
-        requireConversationValid(current)
+        val selected = RecognitionSelection.forBackend(current.speechRecognitionBackend)
+        requireConversationValid(current, selected)
         if (!matches(current, config)) throw CancellationException("Stale conversation configuration")
-        buildConversationOwner(config, captureFactory)
+        buildConversationOwner(config, captureFactory, selected)
     }
 
     suspend fun createConversationOwnerIfUnowned(
         config: ConversationSessionConfig,
         captureFactory: (SpeechModelStore, ConversationSessionConfig) -> SpeechCaptureEngine = conversationCaptureFactory,
-    ): ConversationRuntimeOwner? = owners.createIfUnowned(
-        isFresh = {
+    ): ConversationRuntimeOwner? {
+        val selected = RecognitionSelection.forBackend(config.speechRecognitionBackend)
+        return owners.createIfUnowned(isFresh = {
             check(!closed)
             val current = settings.current()
             if (!matches(current, config)) false else {
-                requireConversationValid(current)
+                requireConversationValid(current, selected)
                 true
             }
-        },
-        build = { buildConversationOwner(config, captureFactory) },
-    )
+        }) { buildConversationOwner(config, captureFactory, selected) }
+    }
 
     private suspend fun buildConversationOwner(
         config: ConversationSessionConfig,
         captureFactory: (SpeechModelStore, ConversationSessionConfig) -> SpeechCaptureEngine,
+        selected: RecognitionSelection,
     ): ConversationRuntimeOwner {
         val ownerScope = CoroutineScope(SupervisorJob(job) + Dispatchers.Main.immediate)
         var models: ConversationModelRepository? = null
@@ -266,11 +284,10 @@ class AppRuntime private constructor(context: Context) {
         var recognition: ConversationRecognitionEngine? = null
         var output: ConversationSpeechOutput? = null
         try {
-            val recognitionModelIds = recognitionModelIds(config)
-            models = SelectedSpeechResources.forConversation(speechModels, config, recognitionModelIds)
+            models = SelectedSpeechResources.forConversation(speechModels, config, selected.modelId?.let { setOf(it) }.orEmpty())
             translation = translationLifetime.lease(config.engineId, config.pairs)
             capture = captureFactory(speechModels, config)
-            recognition = createRecognition(config)
+            recognition = selected.createEngine(context, speechModels, config)
             output = when (config.speechOutputBackend) {
                 SpeechOutputBackend.SYSTEM_OFFLINE -> SystemConversationSpeechOutput(context, config)
                 SpeechOutputBackend.PIPER -> SherpaConversationSpeechOutput(context, speechModels, config)
@@ -299,11 +316,6 @@ class AppRuntime private constructor(context: Context) {
             throw failure
         }
     }
-    private fun recognitionModelIds(config: ConversationSessionConfig): Set<String> = when (config.speechRecognitionBackend) {
-        SpeechRecognitionBackend.SYSTEM_OFFLINE -> emptySet()
-        SpeechRecognitionBackend.WHISPER -> setOf(WhisperConversationRecognitionEngine.MODEL_ID)
-    }
-
 
     suspend fun conversationReady(owner: ConversationRuntimeOwner): Boolean = owners.use(owner) {
         owner.pipeline.throwIfReleaseFailed()
@@ -372,8 +384,8 @@ class AppRuntime private constructor(context: Context) {
         textProblems(current).firstOrNull()?.let { throw InvalidConfigurationException(it) }
     }
 
-    private fun requireConversationValid(current: AppSettings) {
-        conversationProblems(current).firstOrNull()?.let { throw InvalidConfigurationException(it) }
+    private fun requireConversationValid(current: AppSettings, selected: RecognitionSelection) {
+        validator.conversationProblems(current, selected).firstOrNull()?.let { throw InvalidConfigurationException(it) }
     }
 
     internal fun matches(settings: AppSettings, config: ConversationSessionConfig): Boolean =
@@ -397,7 +409,7 @@ internal class SpeechOutputUnavailableException(val readiness: SpeechOutputReadi
     IllegalStateException("Speech output is unavailable")
 
 /** Pure metadata validation: no provider factories, installed-data probes, digests, downloads or JNI. */
-class SettingsValidator(
+internal class SettingsValidator(
     private val catalog: SpeechModelCatalog,
     private val engineIds: Set<String>,
     private val capability: (String, LanguagePair) -> TranslationCapability,
@@ -406,39 +418,40 @@ class SettingsValidator(
         pairProblems(settings.translationEngineId, settings.languagePair)
 
     /** Saved settings and Text do not require voice-language coverage. */
-    fun problems(settings: AppSettings): List<ConfigurationProblem> {
-        val result = LinkedHashSet(textProblems(settings))
+    fun problems(settings: AppSettings): List<ConfigurationProblem> =
+        speechProblems(settings, settings.languagePair, RecognitionSelection.forBackend(settings.speechRecognitionBackend), emptySet()).toList()
+
+    private fun speechProblems(
+        settings: AppSettings, pair: LanguagePair, recognition: RecognitionSelection, recognitionLanguages: Set<LanguageId>,
+    ): LinkedHashSet<ConfigurationProblem> {
+        val result = LinkedHashSet(pairProblems(settings.translationEngineId, pair))
         modelProblem(settings.vadModelId, SpeechModelRole.VAD, emptySet())?.let(result::add)
-        if (settings.speechRecognitionBackend == SpeechRecognitionBackend.WHISPER) {
-            modelProblem(WhisperConversationRecognitionEngine.MODEL_ID, SpeechModelRole.ASR, emptySet())?.let(result::add)
+        recognition.modelId?.let { id ->
+            modelProblem(id, SpeechModelRole.ASR, recognitionLanguages)?.let(result::add)
         }
         if (settings.vadMinSilenceMs !in 300..1500) result += ConfigurationProblem.INVALID_SILENCE
         if (settings.ttsSpeedPercent !in 75..125) result += ConfigurationProblem.INVALID_SPEED
-        return result.toList()
-    }
-
-    fun listeningProblems(settings: AppSettings): List<ConfigurationProblem> {
-        val pair = settings.listeningLanguagePair ?: settings.languagePair
-        val result = problems(settings.copy(languagePair = pair)).toMutableList()
-        if (settings.speechRecognitionBackend == SpeechRecognitionBackend.WHISPER) {
-            modelProblem(WhisperConversationRecognitionEngine.MODEL_ID, SpeechModelRole.ASR, setOf(pair.source, pair.target))?.let(result::add)
-        }
         return result
     }
 
-    fun conversationProblems(settings: AppSettings): List<ConfigurationProblem> {
-        val result = LinkedHashSet(problems(settings))
-        result += pairProblems(settings.translationEngineId, settings.languagePair)
-        result += pairProblems(settings.translationEngineId, settings.languagePair.reverse())
+    fun listeningProblems(
+        settings: AppSettings,
+        recognition: RecognitionSelection = RecognitionSelection.forBackend(settings.speechRecognitionBackend),
+        rolling: Boolean = false,
+    ): List<ConfigurationProblem> {
+        val pair = settings.listeningLanguagePair ?: settings.languagePair
+        val languages = if (rolling) setOf(pair.source, pair.target) else setOf(pair.source)
+        return speechProblems(settings, pair, recognition, languages).toList()
+    }
+
+    fun conversationProblems(
+        settings: AppSettings,
+        recognition: RecognitionSelection = RecognitionSelection.forBackend(settings.speechRecognitionBackend),
+    ): List<ConfigurationProblem> {
         val languages = setOf(settings.languagePair.source, settings.languagePair.target)
-        if (settings.speechRecognitionBackend == SpeechRecognitionBackend.WHISPER) {
-            modelProblem(WhisperConversationRecognitionEngine.MODEL_ID, SpeechModelRole.ASR, languages)?.let(result::add)
-        }
+        val result = speechProblems(settings, settings.languagePair, recognition, languages)
+        result += pairProblems(settings.translationEngineId, settings.languagePair.reverse())
         languages.forEach { language ->
-            if (settings.speechRecognitionBackend == SpeechRecognitionBackend.SYSTEM_OFFLINE &&
-                LanguageCatalog.find(language) == null) {
-                result += ConfigurationProblem.UNKNOWN_LANGUAGE
-            }
             if (settings.speechOutputEnabled && settings.speechOutputBackend == SpeechOutputBackend.PIPER) {
                 modelProblem(RecommendedConversationVoices.modelId(language), SpeechModelRole.TTS, setOf(language))?.let(result::add)
             } else if (settings.speechOutputEnabled && LanguageCatalog.find(language) == null) {
@@ -449,17 +462,15 @@ class SettingsValidator(
     }
 
     /** Coverage labels are metadata, not an assertion that models/voice data have been installed. */
-    fun conversationLanguageCoverage(settings: AppSettings): Set<LanguageId> =
-        LanguageCatalog.entries.asSequence().map { it.id }.filter { language ->
-            val recognitionSupported = when (settings.speechRecognitionBackend) {
-                SpeechRecognitionBackend.SYSTEM_OFFLINE -> true
-                SpeechRecognitionBackend.WHISPER ->
-                    modelProblem(WhisperConversationRecognitionEngine.MODEL_ID, SpeechModelRole.ASR, setOf(language)) == null
-            }
+    fun conversationLanguageCoverage(settings: AppSettings): Set<LanguageId> {
+        val modelId = RecognitionSelection.forBackend(settings.speechRecognitionBackend).modelId
+        return LanguageCatalog.entries.asSequence().map { it.id }.filter { language ->
+            val recognitionSupported = modelId == null || modelProblem(modelId, SpeechModelRole.ASR, setOf(language)) == null
             recognitionSupported && if (settings.speechOutputEnabled && settings.speechOutputBackend == SpeechOutputBackend.PIPER) {
                 modelProblem(RecommendedConversationVoices.modelId(language), SpeechModelRole.TTS, setOf(language)) == null
             } else true
         }.toSet()
+    }
 
     private fun pairProblems(engine: String, pair: LanguagePair): List<ConfigurationProblem> {
         val result = ArrayList<ConfigurationProblem>(2)

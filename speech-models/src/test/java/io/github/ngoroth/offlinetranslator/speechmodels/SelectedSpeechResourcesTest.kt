@@ -30,6 +30,66 @@ import java.util.concurrent.CopyOnWriteArrayList
 class SelectedSpeechResourcesTest {
     @get:Rule val temporary = TemporaryFolder()
 
+    @Test fun rollingListeningInstallsVadAndCompositeAsrButNeverResolvesVoices() = runBlocking {
+        val fixture = fixture(composite = true)
+        val requested = CopyOnWriteArrayList<String>()
+        TestHttpsServer { exchange ->
+            val id = exchange.requestURI.path.removePrefix("/")
+            requested += id
+            val bytes = fixture.bytes.getValue(id)
+            exchange.sendResponseHeaders(200, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+        }.use { https ->
+            val store = store(fixture.catalog, SpeechModelDownloader(https::openConnection))
+            val config = AppSettings(languagePair = LanguagePair(LanguageCatalog.ENGLISH, LanguageCatalog.DUTCH),
+                speechOutputBackend = SpeechOutputBackend.PIPER).conversationConfig()
+            val listening = SelectedSpeechResources.forListening(store, config, "multilingual", rolling = true)
+            val conversation = SelectedSpeechResources.forConversation(store, config, setOf("multilingual"))
+            try {
+                store.install(setOf(VAD))
+                requested.clear()
+                assertFalse(listening.isConversationReady(false))
+                assertTrue(conversation.isConversationReady(false))
+                assertTrue(requested.isEmpty())
+                listening.install(speechOutputRequired = true)
+                assertEquals(setOf("asr-en", "multilingual"), requested.toSet())
+                assertTrue(listening.isConversationReady(speechOutputRequired = true))
+            } finally {
+                listening.close(); conversation.close(); store.close()
+            }
+        }
+    }
+
+    @Test fun segmentedListeningUsesOnlySourceAsrAndLeavesItsInstallationToTheRecognizer() = runBlocking {
+        val fixture = fixture()
+        val requested = CopyOnWriteArrayList<String>()
+        TestHttpsServer { exchange ->
+            val id = exchange.requestURI.path.removePrefix("/")
+            requested += id
+            val bytes = fixture.bytes.getValue(id)
+            exchange.sendResponseHeaders(200, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+        }.use { https ->
+            val store = store(fixture.catalog, SpeechModelDownloader(https::openConnection))
+            val config = AppSettings(languagePair = LanguagePair(LanguageCatalog.ENGLISH, LanguageCatalog.DUTCH),
+                speechOutputBackend = SpeechOutputBackend.PIPER).conversationConfig()
+            val resources = SelectedSpeechResources.forListening(store, config, "asr-en", rolling = false)
+            try {
+                assertThrows(IllegalArgumentException::class.java) {
+                    SelectedSpeechResources.forListening(store, config, "asr-en", rolling = true)
+                }
+                assertThrows(IllegalArgumentException::class.java) {
+                    SelectedSpeechResources.forListening(store, config, "asr-ru", rolling = false)
+                }
+                resources.install(speechOutputRequired = true)
+                assertEquals(listOf(VAD), requested.toList())
+                assertTrue(resources.isConversationReady(speechOutputRequired = true))
+                assertEquals(setOf(VAD, "asr-en"), resources.downloadPackages.value.map { it.id }.toSet())
+                assertFalse(store.availability(setOf("asr-en")))
+            } finally { resources.close(); store.close() }
+        }
+    }
+
     @Test fun selectedPackageTransferCountsStayTruthfulUntilVerificationPublishesReady() = runBlocking<Unit> {
         val fixture = fixture(largePackageBytes = 131_072)
         val release = CompletableDeferred<Unit>()
@@ -118,11 +178,14 @@ class SelectedSpeechResourcesTest {
         val config = AppSettings(speechRecognitionBackend = SpeechRecognitionBackend.SYSTEM_OFFLINE,
             speechOutputBackend = SpeechOutputBackend.SYSTEM_OFFLINE).conversationConfig()
         val resources = SelectedSpeechResources.forConversation(store, config, emptySet())
+        val listening = SelectedSpeechResources.forListening(store, config, null, rolling = false)
         try {
             assertFalse(resources.isConversationReady(speechOutputRequired = true))
             assertEquals(listOf(VAD), resources.downloadPackages.value.map { it.id })
             assertEquals(SpeechModelInstallState.MISSING, resources.downloadPackages.value.single().state)
-        } finally { resources.close(); store.close() }
+            assertEquals(listOf(VAD), listening.downloadPackages.value.map { it.id })
+            assertFalse(listening.isConversationReady(speechOutputRequired = true))
+        } finally { listening.close(); resources.close(); store.close() }
     }
 
     @Test fun silentUnsupportedPiperPairPreparesOnlyBaseResourcesWithoutResolvingVoices() = runBlocking<Unit> {

@@ -207,6 +207,8 @@
     <string name="listening_source">話される言語</string>
     <string name="listening_target">翻訳先の言語</string>
     <string name="listening_stop">停止</string>
+    <string name="listening_draft">下書き</string>
+    <string name="listening_clarifying">確認中…</string>
     <string name="listening_microphone">マイクはオンです</string>
     <string name="listening_latest">最新へ</string>
     <string name="listening_gap">一部の発話をスキップしました。</string>

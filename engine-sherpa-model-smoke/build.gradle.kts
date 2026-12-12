@@ -17,6 +17,7 @@ val generateEvaluationUi = tasks.register<EvaluationSourceSync>("generateEvaluat
             "io/github/ngoroth/offlinetranslator/conversation/ConversationScreen.kt", "io/github/ngoroth/offlinetranslator/conversation/ConversationUiState.kt",
             "io/github/ngoroth/offlinetranslator/ui/LanguageUiCatalog.kt", "io/github/ngoroth/offlinetranslator/ui/ProviderAttribution.kt",
             "io/github/ngoroth/offlinetranslator/ui/LanguagePairControls.kt", "io/github/ngoroth/offlinetranslator/ui/TranslatorHelp.kt",
+            "io/github/ngoroth/offlinetranslator/ui/CaptureStatus.kt",
             "io/github/ngoroth/offlinetranslator/ui/TranslationPreparation.kt",
             "io/github/ngoroth/offlinetranslator/TranslatorHomeLayout.kt",
             "io/github/ngoroth/offlinetranslator/conversation/SystemVoiceDataInstaller.kt")

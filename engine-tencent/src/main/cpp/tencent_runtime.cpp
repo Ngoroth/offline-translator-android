@@ -1,5 +1,6 @@
 #include "tencent_runtime.h"
 #include <algorithm>
+#include <chrono>
 #include <cstring>
 #include <fstream>
 #include <mutex>
@@ -70,7 +71,7 @@ std::string normalize_newlines(const std::string &text) {
     return normalized;
 }
 
-Runtime::Runtime() {
+Runtime::Runtime(bool overlap_listening_stages) : threads_(overlap_listening_stages ? 2 : 4) {
     static std::once_flag initialized;
     std::call_once(initialized, [] { llama_log_set(discard_log, nullptr); llama_backend_init(); });
 }
@@ -172,12 +173,12 @@ void Runtime::ensure_context(size_t required) {
         parameters.n_ctx = rounded;
         parameters.n_batch = 256;
         parameters.n_ubatch = 128;
-        parameters.n_threads = 4;
+        parameters.n_threads = threads_;
         // Sequence 0 runs inference; 1 and 2 retain only instruction cells.
         // In the same buffer seq_cp shares cells without copying K/V tensors.
         parameters.n_seq_max = 1 + instruction_prefixes_.size();
         parameters.kv_unified = true;
-        parameters.n_threads_batch = 4;
+        parameters.n_threads_batch = threads_;
         parameters.flash_attn_type = LLAMA_FLASH_ATTN_TYPE_DISABLED;
         parameters.abort_callback = abort_callback;
         parameters.abort_callback_data = this;
@@ -199,7 +200,7 @@ void Runtime::decode(llama_token *tokens, int count) {
     if (code != 0) throw Failure("model_load");
 }
 
-std::string Runtime::translate(const std::string &target, const std::string &text) {
+std::string Runtime::translate(const std::string &target, const std::string &text, const PrefixCallback &on_prefix) {
     check_cancelled();
     if (utf16_units(text) > max_units) throw Failure("input_limit");
     if (!model_) throw Failure("model_missing");
@@ -274,6 +275,8 @@ std::string Runtime::translate(const std::string &target, const std::string &tex
     std::string output;
     output.reserve(max_units * 3);
     detail::Utf8Prefix prefix;
+    size_t published_units = 0;
+    std::chrono::steady_clock::time_point next_update{};
     const auto read_piece = [&](llama_token token) {
         const int count = llama_token_to_piece(vocab_, token, piece_buffer_.data(),
                                                static_cast<int>(piece_buffer_.size()), 0, false);
@@ -312,6 +315,18 @@ std::string Runtime::translate(const std::string &target, const std::string &tex
         if (buffered_token != token && read_piece(token) != selected_bytes) throw Failure("invalid_encoding");
         output.append(piece_buffer_.data(), selected_bytes);
         prefix = next_prefix;
+        // First complete scalar immediately, then at most five snapshots per second
+        // and only after four more UTF-16 units. Never include a trailing split scalar.
+        if (on_prefix && prefix.units() > 0 && (published_units == 0 || prefix.units() >= published_units + 4)) {
+            const auto now = std::chrono::steady_clock::now();
+            if (now >= next_update) {
+                check_cancelled();
+                on_prefix(std::string_view(output.data(), prefix.complete_bytes()));
+                check_cancelled();
+                published_units = prefix.units();
+                next_update = now + std::chrono::milliseconds(200);
+            }
+        }
         if (sampled + 1 < max_tokens) decode(&token, 1);
     }
     throw Failure("token_limit");

@@ -33,6 +33,16 @@ class SherpaModelFactoriesTest {
         assertTrue(baseline.modelConfig.tokens.contains("tiny.en-tokens"))
     }
 
+    @Test fun sharedCpuBudgetOnlyChangesParallelMultilingualWhisper() {
+        val selected = catalog().model(WhisperConversationRecognitionEngine.MODEL_ID)
+        val ordinary = SherpaModelFactories.offlineConfig(selected, ::path)
+        val overlapped = SherpaModelFactories.offlineConfig(selected, ::path, overlapListeningStages = true)
+        assertEquals(4, ordinary.modelConfig.numThreads)
+        assertEquals(2, overlapped.modelConfig.numThreads)
+        assertEquals(ordinary.modelConfig.whisper.encoder, overlapped.modelConfig.whisper.encoder)
+        assertEquals(ordinary.modelConfig.whisper.decoder, overlapped.modelConfig.whisper.decoder)
+    }
+
     @Test fun nemoAndBothRealOnlineFamiliesKeepTheirActualNativeDecodingFields() {
         val nemo = SherpaModelFactories.offlineConfig(catalog().model("asr-ru-gigaam-v1"), ::path)
         assertEquals("nemo_ctc", nemo.modelConfig.modelType)
