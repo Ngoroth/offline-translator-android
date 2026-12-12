@@ -176,15 +176,16 @@ class SherpaSpeechCaptureEngine internal constructor(
         microphone.throwIfReleaseFailed()
     }
 
-    private fun cleanup(primary: Throwable?, release: () -> Unit, closeSegmenter: () -> Unit) {
+    private inline fun cleanup(primary: Throwable?, release: () -> Unit, closeSegmenter: () -> Unit): Boolean {
         val microphoneFailure = runCatching(release).exceptionOrNull()
         val segmenterFailure = runCatching(closeSegmenter).exceptionOrNull()
-        if (microphoneFailure == null && segmenterFailure == null) return
+        if (microphoneFailure == null && segmenterFailure == null) return true
         val failure = primary ?: microphoneFailure ?: requireNotNull(segmenterFailure)
         for (secondary in listOfNotNull(microphoneFailure, segmenterFailure)) {
             if (secondary !== failure && failure.suppressed.none { it === secondary }) failure.addSuppressed(secondary)
         }
         retainReleaseFailure(failure)
+        return false
     }
 
     private suspend fun readLoop(session: Running) {
@@ -205,9 +206,9 @@ class SherpaSpeechCaptureEngine internal constructor(
         } catch (error: Exception) {
             if (!session.stopRequested && !closed.get()) failure = error
         } finally {
-            cleanup(failure, session.mic::release) {}
+            val released = cleanup(failure, session.mic::release) {}
             try {
-                withContext(NonCancellable) { session.stream?.finish(session.flush && !closed.get()) }
+                withContext(NonCancellable) { session.stream?.finish(released && session.flush && !closed.get()) }
             } finally {
                 cleanup(failure, { session.stream?.close() }, { session.callbacks?.close() })
             }
