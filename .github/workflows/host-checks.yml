@@ -29,6 +29,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
 
       # CLI 23 reads repository schema 3, which publishes Android platform 37.0.
       # The action accepts the Android SDK licenses for the installed packages.
