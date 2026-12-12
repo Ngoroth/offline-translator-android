@@ -104,6 +104,8 @@ bash ./gradlew :app:assembleDebug
 
 Install `app/build/outputs/apk/debug/app-debug.apk` on an Android 14+ device or emulator (`arm64-v8a` or `x86_64`). This build uses `io.github.ngoroth.offlinetranslator` and installs separately from older `com.example.offlinetranslator` builds; their settings and models are not migrated.
 
+To test alongside the Google Play installation, add `-PqaInstall=true` to `:app:assembleDebug`. This build uses `io.github.ngoroth.offlinetranslator.qa` with separate settings and models. Release builds are unaffected.
+
 ## Project documentation
 
 - [Product vision](docs/APP_VISION.md) · [Architecture and extension guide](docs/EXTENSIBILITY.md)

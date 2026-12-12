@@ -96,6 +96,9 @@ android {
 
     buildTypes.getByName("debug") {
         versionNameSuffix = "-debug"
+        if (providers.gradleProperty("qaInstall").orNull?.toBooleanStrict() == true) {
+            applicationIdSuffix = ".qa"
+        }
     }
 
     buildTypes.getByName("release") {
