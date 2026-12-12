@@ -83,8 +83,9 @@ class SherpaSpeechCaptureEngine(
             ).also { whisper = it }
         }
         var detector = direction?.let { SherpaSpeechSegmenter.createListeningEndpointDetector(models, vadModelId, vadMinSilenceMs) }
-        val callbacks = if (direction != null) null else if (listening) PcmCaptureCallbacks.listening(listener) { onListeningDraft ->
-            SherpaSpeechSegmenter.createListening(models, vadModelId, vadMinSilenceMs, onListeningDraft, earlyBoundaries = true)
+        val callbacks = if (direction != null) null else if (listening) PcmCaptureCallbacks.listening(listener) { onDraft, canSplit ->
+            SherpaSpeechSegmenter.createListening(models, vadModelId, vadMinSilenceMs, onDraft,
+                earlyBoundaries = true, canSplit = canSplit)
         } else PcmCaptureCallbacks(
             SherpaSpeechSegmenter.create(models, vadModelId, vadMinSilenceMs, speechEndTime = { mic?.speechEndTime(it) }),
             listener,
@@ -230,10 +231,11 @@ internal class PcmCaptureCallbacks(
     companion object {
         suspend fun listening(
             listener: SpeechCaptureListener,
-            createSegmenter: suspend (((ListeningDraftSnapshot) -> Unit)?) -> ListeningSegmenter,
-        ) = PcmCaptureCallbacks(
-            createSegmenter((listener as? ListeningDraftCaptureListener)?.let { it::onListeningDraft }),
-            listener,
-        )
+            createSegmenter: suspend (((ListeningDraftSnapshot) -> Unit)?, (() -> Boolean)?) -> ListeningSegmenter,
+        ): PcmCaptureCallbacks {
+            val drafts = listener as? ListeningDraftCaptureListener
+            val segmenter = createSegmenter(drafts?.let { it::onListeningDraft }, drafts?.let { it::canSplitListeningSegment })
+            return PcmCaptureCallbacks(segmenter, listener)
+        }
     }
 }

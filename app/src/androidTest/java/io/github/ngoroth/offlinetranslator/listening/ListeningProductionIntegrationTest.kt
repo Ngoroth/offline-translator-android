@@ -63,6 +63,83 @@ class ListeningProductionIntegrationTest {
     private val evidence by lazy { File(context.filesDir, "listening-proof/" + UUID.randomUUID() + ".jsonl").also { it.parentFile!!.mkdirs() } }
     @Synchronized private fun record(vararg fields: Pair<String, Any>) { evidence.appendText(JSONObject(mapOf(*fields)).toString() + "\n") }
 
+    /** Staged offline fast speech or the five-minute, 30-detail reference lecture. */
+    @Test fun quietBoundaryReplay() {
+        val argument = InstrumentationRegistry.getArguments().getString("early")
+        org.junit.Assume.assumeNotNull(argument)
+        val early = requireNotNull(argument).toBooleanStrict()
+        val lecture = InstrumentationRegistry.getArguments().getString("lecture")?.toBooleanStrict() ?: false
+        val trace = DraftPerformanceEvidence(File(context.filesDir, "quiet-$early.jsonl"), intArrayOf())
+        val render = DraftRenderEvidence(trace)
+        val samples = if (lecture) 4_800_000 else 798_566
+        val bytes = File(context.filesDir, "fast-input.pcm").inputStream().use { it.readNBytes(samples * 2 + 1) }
+        val hash = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+        val expected = if (lecture) "1b4d78d88d0450252ee5733861c8774ee1414372e36b148ce721c419ad7aa2bc"
+            else "2ed074e326f5e4528695c5d3410e04afdf0cbbf6f9d2864e4b22b3fbaa475fb6"
+        assertEquals(expected, hash)
+        val input = ShortArray(bytes.size / 2)
+        ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(input)
+        val settings = runBlocking { runtime.settings.current() }
+        assertEquals(if (lecture) pair else pair.reverse(), settings.listeningLanguagePair)
+        assertEquals("tencent", settings.translationEngineId)
+        assertEquals(SpeechRecognitionBackend.WHISPER, settings.speechRecognitionBackend)
+        val network = context.getSystemService(ConnectivityManager::class.java)
+        assertNull(network.activeNetwork)
+        var capture: PacedCapture? = null
+        var owner: ListeningRuntimeOwner? = null
+        var mounted by mutableStateOf(true)
+        compose.setContent {
+            if (mounted) CompositionLocalProvider(LocalListeningRenderObserver provides render) {
+                MaterialTheme {
+                    ListeningRoute(runtime, { store, config ->
+                        PacedCapture(store, config, trace, earlyBoundaries = true, adaptive = early).also { capture = it }
+                    }, null, true, { mounted }, {}, {}) { selected, factory, fresh ->
+                        runtime.createListeningOwner(selected, factory, fresh, trace::observe, trace::observe)
+                            .also { owner = it }
+                    }
+                }
+            }
+        }
+        var producer: Thread? = null
+        try {
+            awaitDrained()
+            val active = requireNotNull(owner)
+            val version = requireNotNull(active.translation.artifactUpdate?.state?.value?.activeProvider).sdkVersion
+            assertTrue(version.contains("Hy-MT3-1.8B Q4_K_M 4c4370b3"))
+            trace.record("prepared", "version" to version, "early" to early, "sha256" to hash)
+            action.performClick()
+            compose.waitUntil(60_000) { capture?.open == true && active.pipeline.state.value.captureActive }
+            val c = requireNotNull(capture)
+            val feed = FutureTask {
+                trace.record("feedBegin")
+                replay(c, input)
+                trace.record("feedEnd")
+            }
+            producer = Thread(feed).also { it.start() }
+            compose.waitUntil(samples / 16L + 50_000) { feed.isDone }
+            feed.get()
+            action.performClick()
+            awaitDrained()
+            compose.waitForIdle()
+            val result = active.pipeline.state.value
+            trace.record("settled", "state" to trace.state(result), "maxLateMs" to c.maxLateMs)
+            assertEquals(input.size.toLong(), c.accepted)
+            assertFalse(result.sessionActive)
+            assertTrue(result.transcripts.isNotEmpty())
+            assertSilent()
+            assertNull(network.activeNetwork)
+        } finally {
+            try {
+                capture?.interruptCurrent()
+                producer?.join(2_000)
+                compose.runOnIdle { mounted = false }
+                runBlocking { runtime.closeAndJoin() }
+            } finally {
+                trace.write()
+            }
+        }
+    }
+
     @Test fun preparedRussianListeningShowsTimerTranslation() {
         assertEquals(LanguagePair(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH),
             runBlocking { runtime.settings.current() }.listeningLanguagePair)
@@ -939,6 +1016,7 @@ class ListeningProductionIntegrationTest {
         val config: ConversationSessionConfig,
         private val draftTrace: DraftPerformanceEvidence? = null,
         private val earlyBoundaries: Boolean = false,
+        private val adaptive: Boolean = true,
     ) : SpeechCaptureEngine {
         private lateinit var segmenter: ListeningSegmenter
         private lateinit var listener: SpeechCaptureListener
@@ -961,7 +1039,9 @@ class ListeningProductionIntegrationTest {
                 callback
             }
             segmenter = SherpaSpeechSegmenter.createListening(store, config.vadModelId, config.vadMinSilenceMs,
-                onDraft, earlyBoundaries)
+                onDraft, earlyBoundaries, if (adaptive && listener is ListeningDraftCaptureListener) {
+                    listener::canSplitListeningSegment
+                } else null)
             released = false; clockStart = 0L; accepted = 0
             this.listener = listener; open = true
             draftTrace?.record("captureStarted")

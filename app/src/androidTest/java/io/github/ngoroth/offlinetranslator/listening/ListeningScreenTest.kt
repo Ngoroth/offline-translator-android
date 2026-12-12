@@ -15,6 +15,7 @@ import io.github.ngoroth.offlinetranslator.core.*
 import io.github.ngoroth.offlinetranslator.runtime.ListeningRuntimeOwner
 import io.github.ngoroth.offlinetranslator.runtime.TranslationEngineLifetime
 import io.github.ngoroth.offlinetranslator.runtime.TranslationEngineRegistry
+import io.github.ngoroth.offlinetranslator.tencent.TencentTranslationEngine
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.*
@@ -26,12 +27,19 @@ import org.junit.Rule
 import org.junit.Test
 
 class ListeningScreenTest {
-    @Test fun segmentedOwnerShowsCurrentPrefixThroughStopAndNeverPromotesFailedOrRetiredText() {
+    @Test fun segmentedOwnerShowsCurrentPrefixThroughStopAndNeverPromotesFailedOrRetiredText() =
+        prefixThroughStop(overlap = false)
+
+    @Test fun overlappingOwnerKeepsFittingPrefixThroughStopOnCompactScreen() =
+        prefixThroughStop(overlap = true)
+
+    private fun prefixThroughStop(overlap: Boolean) {
         val pair = LanguagePair(LanguageCatalog.ENGLISH, LanguageCatalog.RUSSIAN)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         data class Request(val text: String, val prefix: (String) -> Unit, val result: CompletableDeferred<String>)
         val requests = Channel<Request>(1)
-        val registry = TranslationEngineRegistry { _: Set<LanguagePair> ->
+        val longPreview = "Ждите у входа. ".repeat(60).trim()
+        val factory = { _: Set<LanguagePair> ->
             object : TranslationEngine, ListeningPrefixTranslation {
                 override val preparation = MutableStateFlow(TranslationPreparationState(TranslationPreparationPhase.READY))
                 override suspend fun modelAvailability() = ModelAvailability.READY
@@ -41,6 +49,7 @@ class ListeningScreenTest {
                     return "У входа"
                 }
                 override suspend fun translateListeningWithPrefix(pair: LanguagePair, text: String, onPrefix: (String) -> Unit): String {
+                    if (text == "source-1" && overlap) return longPreview
                     val result = CompletableDeferred<String>()
                     requests.send(Request(text, onPrefix, result))
                     return result.await()
@@ -48,8 +57,12 @@ class ListeningScreenTest {
                 override fun close() = Unit
             }
         }
+        val registry = TranslationEngineRegistry(listOf(TranslationEngineRegistry.Registration(
+            TencentTranslationEngine.descriptor, TencentTranslationEngine::capability,
+            createForOverlappedListening = factory, create = factory,
+        )))
         val lifetime = TranslationEngineLifetime(scope, registry)
-        val lease = lifetime.listeningLease("tencent", pair)
+        val lease = lifetime.listeningLease("tencent", pair, overlap)
         lateinit var captureListener: SpeechCaptureListener
         val capture = object : SpeechCaptureEngine {
             override suspend fun start(listener: SpeechCaptureListener) { captureListener = listener }
@@ -73,7 +86,7 @@ class ListeningScreenTest {
             override fun close() = Unit
         }
         val owner = ListeningRuntimeOwner(pair, capture, recognition, models, lease, scope,
-            streaming = false, streamObserver = null, initialPreview = true)
+            streaming = false, streamObserver = null, initialPreview = true, overlapListeningStages = overlap)
         val pipeline = owner.pipeline
         fun start() = runBlocking {
             assertEquals(ModelAvailability.READY, lease.prepareLocal())
@@ -87,13 +100,20 @@ class ListeningScreenTest {
         try {
             compose.setContent {
                 val state by pipeline.state.collectAsState()
-                MaterialTheme { ListeningScreen(pair, state, true, false, state.captureActive, {}, {},
-                    listeningDraftEpoch = lease.listeningDraftEpoch) {} }
+                MaterialTheme {
+                    Box(if (overlap) Modifier.width(320.dp).height(360.dp) else Modifier) {
+                        ListeningScreen(pair, state, true, false, state.captureActive, {}, {},
+                            listeningDraftEpoch = lease.listeningDraftEpoch) {}
+                    }
+                }
             }
             start()
             val segmented = captureListener as ListeningDraftCaptureListener
             segmented.onListeningDraft(ListeningDraftSnapshot.fromPcm(0, 1, shortArrayOf(1), 0, 1))
-            draft.assertIsDisplayed().assertTextContains("У входа")
+            if (overlap) {
+                compose.waitUntil(5_000) { pipeline.state.value.listeningDraft?.translation == longPreview }
+                draft.assertDoesNotExist()
+            } else draft.assertIsDisplayed().assertTextContains("У входа")
             emit(2)
             val first = request("source-2")
             first.prefix("Ждите")
@@ -103,6 +123,8 @@ class ListeningScreenTest {
             emit(3)
             segmented.onListeningDraft(ListeningDraftSnapshot.fromPcm(1, 3, shortArrayOf(3), 0, 1))
             runBlocking { pipeline.stop() }
+            draft.assertIsDisplayed().assertTextContains("Ждите")
+            compose.onNodeWithTag("listening_row_$firstId").assertDoesNotExist()
             first.prefix("Ждите у входа")
             draft.assertIsDisplayed().assertTextContains("Ждите у входа")
             first.result.complete("Ждите у главного входа.")
@@ -382,6 +404,32 @@ class ListeningScreenTest {
         compose.onNodeWithText("Translation #26").assertIsDisplayed()
         compose.onNodeWithTag("listening_action").assertIsDisplayed().assertIsEnabled().performClick()
         compose.runOnIdle { assertEquals(1, stops) }
+    }
+
+    @Test fun matchingPrefixIsShownOnlyWhenTheInitialPreviewDoesNotFit() {
+        val pair = LanguagePair(LanguageCatalog.ENGLISH, LanguageCatalog.RUSSIAN)
+        val epoch = MutableStateFlow(0L)
+        val short = "Turn right"
+        val full = "$short at the station."
+        val long = full.repeat(30)
+        var preview by mutableStateOf(ListeningDraft(full, 0, 40960, 0))
+        compose.setContent {
+            MaterialTheme { Box(Modifier.width(320.dp).height(360.dp)) {
+                ListeningScreen(pair, SpeechPipelineState(sessionActive = true, captureActive = true, listeningDraft = preview),
+                    false, false, true, {}, {}, listeningDraftEpoch = epoch) {}
+            } }
+        }
+        val draft = compose.onNodeWithTag("listening_draft")
+        draft.assertIsDisplayed().assertTextContains(full)
+        compose.runOnIdle { preview = preview.copy(repeatedPrefix = short) }
+        draft.assertIsDisplayed().assertTextContains(full)
+        compose.runOnIdle { preview = preview.copy(translation = long, repeatedPrefix = null) }
+        draft.assertDoesNotExist()
+        compose.runOnIdle { preview = preview.copy(repeatedPrefix = short) }
+        draft.assertIsDisplayed().assertTextContains(short)
+        compose.onNodeWithText(long).assertDoesNotExist()
+        compose.runOnIdle { epoch.value++ }
+        draft.assertDoesNotExist()
     }
 
     @Test fun compactLargeDraftReplacesTextWithoutStealingReadingPositionAndStopClearsIt() {

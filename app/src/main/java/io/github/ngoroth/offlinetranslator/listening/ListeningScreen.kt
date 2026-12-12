@@ -107,11 +107,17 @@ internal fun ListeningScreen(pair: LanguagePair, state: SpeechPipelineState, rea
         val bodyStyle = LocalTextStyle.current
         val labelStyle = MaterialTheme.typography.labelMedium
         val promoted = rows.lastOrNull()?.takeIf { it.id == liveItem && draft == null }
-        val liveText = draft?.translation
-        val (bodyHeight, labelHeight) = remember(liveText, label, measureWidth, labelWidth, bodyStyle, labelStyle, measurer) {
+        val labelHeight = remember(label, labelWidth, labelStyle, measurer) {
+            measurer.measure(label, labelStyle, constraints = Constraints(maxWidth = labelWidth)).size.height
+        }
+        val translation = draft?.translation
+        val repeated = draft?.repeatedPrefix
+        val (liveText, bodyHeight) = remember(translation, repeated, measureWidth, measureHeight, labelHeight, bodyStyle, measurer) {
             val constraints = Constraints(maxWidth = measureWidth)
-            (liveText?.let { measurer.measure(it, bodyStyle, constraints = constraints).size.height } ?: 0) to
-                measurer.measure(label, labelStyle, constraints = Constraints(maxWidth = labelWidth)).size.height
+            val height = translation?.let { measurer.measure(it, bodyStyle, constraints = constraints).size.height } ?: 0
+            if (height + labelHeight > measureHeight && repeated != null) {
+                repeated to measurer.measure(repeated, bodyStyle, constraints = constraints).size.height
+            } else translation to height
         }
         val legacyDraft = draft != null && draft.itemId == null
         val fits = liveText != null && bodyHeight + labelHeight <= measureHeight

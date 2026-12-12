@@ -16,6 +16,7 @@ class ListeningSegmenter internal constructor(
     private val score: (FloatArray) -> Float,
     private val onListeningDraft: ((ListeningDraftSnapshot) -> Unit)? = null,
     private val earlyBoundaries: Boolean = false,
+    private val canSplit: (() -> Boolean)? = null,
     private val release: () -> Unit,
 ) : PcmSegmenter {
     private val window = FloatArray(CONTEXT + FRAME)
@@ -31,6 +32,7 @@ class ListeningSegmenter internal constructor(
     private var flushed = false
     private var closed = false
     private var generation = 0L
+    private var previewOffered = false
     var acceptedSampleCount = 0L
         private set
     /** Absolute scheduled boundary of the current active interval (diagnostic, not an emission). */
@@ -77,7 +79,7 @@ class ListeningSegmenter internal constructor(
             silence += n
         }
         if (active && (silence >= endpointSamples ||
-                earlyBoundaries && voicedEnd >= 140 * FRAME && silence >= 8 * FRAME)) {
+                earlyBoundaries && voicedEnd >= EARLY_MIN && silence >= 8 * FRAME)) {
             if (size > CHECKPOINT) emit(CHECKPOINT, true, onSegment, silenceAtCap)
             else emit(voicedEnd, false, onSegment)
             active = false
@@ -91,9 +93,36 @@ class ListeningSegmenter internal constructor(
             // intervening sub-endpoint pause. Each emitted interval still fits the cap.
             val end = if (earlyBoundaries && silenceAtCap == 0) quietBoundary(CHECKPOINT) else CHECKPOINT
             split(end, onSegment)
-        } else if (onListeningDraft != null && !flushed && active && generation == 0L && size == INITIAL_PREVIEW) {
+        } else if (earlyBoundaries && canSplit != null && active && positive && !flushed &&
+            size >= EARLY_MIN + 2 * PAUSE && hasQuietPause() && canSplit()) {
+            split(size - PAUSE - PAUSE / 2, onSegment)
+        } else if (onListeningDraft != null && !previewOffered && !flushed && active && generation == 0L &&
+            (size == INITIAL_PREVIEW || size == EARLY_PREVIEW && earlyBoundaries && canSplit?.invoke() == true)) {
+            previewOffered = true
             onListeningDraft(ListeningDraftSnapshot.fromPcm(generation, acceptedSampleCount, pcm, 0, size))
         }
+    }
+
+    // Silero can stay active through a short pause. Require both sustained quiet relative
+    // to the previous second and a return of speech before cutting inside the pause.
+    private fun hasQuietPause(): Boolean {
+        val resumed = size - PAUSE
+        val start = resumed - PAUSE
+        val quiet = energy(start, resumed)
+        val after = energy(resumed, size)
+        if (after <= quiet * 16) return false
+        val before = energy(start - 8 * PAUSE, start)
+        // Digital silence followed by low-level noise is not a new phrase.
+        return before > quiet * 8 * 256 && after * 8 * 64 >= before
+    }
+
+    private fun energy(start: Int, end: Int): Long {
+        var total = 0L
+        for (i in start until end) {
+            val sample = pcm[i].toInt()
+            total += sample * sample
+        }
+        return total
     }
 
     private fun quietBoundary(limit: Int): Int {
@@ -104,11 +133,7 @@ class ListeningSegmenter internal constructor(
         var boundary = limit
         for (j in 1..frames) {
             val center = limit - j * FRAME
-            var energy = 0L
-            for (i in center - FRAME / 2 until center + FRAME / 2) {
-                val sample = pcm[i].toInt()
-                energy += sample * sample
-            }
+            val energy = energy(center - FRAME / 2, center + FRAME / 2)
             total += energy
             if (energy < best) { best = energy; boundary = center }
         }
@@ -172,5 +197,8 @@ class ListeningSegmenter internal constructor(
         const val CHECKPOINT = 375 * FRAME
         private const val CONTEXT = 64
         private const val INITIAL_PREVIEW = 80 * FRAME
+        private const val EARLY_PREVIEW = 62 * FRAME
+        private const val EARLY_MIN = 140 * FRAME
+        private const val PAUSE = 4 * FRAME
     }
 }

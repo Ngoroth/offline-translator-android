@@ -408,6 +408,53 @@ class ListeningSegmenterTest {
         assertArrayEquals(input.copyOfRange(0, 80 * frame), preview.segment.copyPcm())
     }
 
+    @Test fun silenceAndBackgroundNoiseCannotCreateAnOptionalTail() {
+        val input = ShortArray(160 * frame) {
+            when (it / frame) {
+                in 0..149 -> 6000
+                in 150..153 -> 0
+                else -> 2
+            }
+        }
+        ListeningSegmenter(.5f, 4 * frame, 22 * frame, { 1f }, earlyBoundaries = true,
+            canSplit = { true }) {}.use { s ->
+            s.accept(input) { fail("Noise triggered an optional split") }
+            val rows = mutableListOf<ShortArray>()
+            s.flush { rows += it.copyPcm() }
+            assertArrayEquals(input, rows.single())
+        }
+    }
+
+    @Test fun optionalPauseWaitsForCapacityAndKeepsBothSidesThroughStop() {
+        val input = ShortArray(360 * frame + 71) {
+            when (it / frame) {
+                in 40..43, in 150..152, in 190..193, in 320..323 -> 3
+                else -> 6000
+            }
+        }
+        var ready = true
+        var consumed = 0
+        ListeningSegmenter(.5f, 4 * frame, 22 * frame, { 1f }, earlyBoundaries = true,
+            canSplit = { ready }) {}.use { s ->
+            val emit: (SpeechSegment) -> Unit = { segment ->
+                assertEquals(consumed.toLong(), s.segmentStart)
+                assertArrayEquals(input.copyOfRange(consumed, consumed + segment.sampleCount), segment.copyPcm())
+                consumed += segment.sampleCount
+            }
+            s.accept(input, count = 180 * frame, onSegment = emit)
+            assertEquals(0, consumed)
+            ready = false
+            s.accept(input, 180 * frame, 80 * frame, emit)
+            assertEquals(0, consumed)
+            ready = true
+            s.accept(input, 260 * frame, onSegment = emit)
+            assertEquals(322 * frame, consumed)
+            s.flush(emit)
+            assertEquals(input.size, consumed)
+            s.flush { fail("Repeated Stop emitted a second tail") }
+        }
+    }
+
     @Test fun listeningSplitsInQuietTroughAndRetainsTheFollowingSyllableAtStop() {
         val input = ShortArray(cap + frame + 67) { if (it / frame in 360..361) 2 else 5000 }
         val lengths = mutableListOf<Int>()

@@ -14,6 +14,9 @@ interface SpeechCaptureListener {
 /** Opt-in for the active Listening session. Snapshots and final callbacks are ordered on the reader. */
 interface ListeningDraftCaptureListener : SpeechCaptureListener {
     fun onListeningDraft(snapshot: ListeningDraftSnapshot)
+
+    /** Optional cuts must not add work when earlier speech is still queued. */
+    fun canSplitListeningSegment(): Boolean
 }
 
 /** Recognized source already decoded by the sequential Whisper Listening reader. */

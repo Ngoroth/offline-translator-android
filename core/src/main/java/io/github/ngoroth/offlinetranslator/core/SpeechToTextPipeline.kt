@@ -72,7 +72,7 @@ data class SpeechTranscript(
 
 /** The unresolved Listening feed slot; only a non-null translation can earn visibility credit. */
 data class ListeningDraft(val translation: String?, val startSample: Long?, val endSampleExclusive: Long?, val leaseEpoch: Long,
-    val itemId: Long? = null, val translationPending: Boolean = false)
+    val itemId: Long? = null, val translationPending: Boolean = false, val repeatedPrefix: String? = null)
 
 interface ListeningDraftTranslation {
     /** Read without the lease lock. Every invalidation permanently retires the old epoch. */
@@ -254,6 +254,11 @@ class SpeechToTextPipeline(
                 listeningStream -> streamListener(session, listener)
                 initialListeningPreview && listeningDraftEpoch != null -> object : ListeningDraftCaptureListener, SpeechCaptureListener by listener {
                     override fun onListeningDraft(snapshot: ListeningDraftSnapshot) = acceptListeningDraft(session, snapshot)
+
+                    override fun canSplitListeningSegment(): Boolean = overlapListeningStages && synchronized(session) {
+                        !revoked && activeSession === session && session.accepting && session.queue.isEmpty() &&
+                            session.pendingListeningDraft == null && session.runningListeningDraft == null
+                    }
                 }
                 else -> listener
             })
@@ -461,8 +466,14 @@ class SpeechToTextPipeline(
     private fun clearListeningDraftLocked(session: Session, speculativeOnly: Boolean = false): Job? {
         session.pendingListeningDraft = null
         updateActiveState(session) {
-            if (it.listeningDraft == null || speculativeOnly && it.listeningDraft.itemId != null) it
-            else it.copy(listeningDraft = null)
+            val draft = it.listeningDraft ?: return@updateActiveState it
+            when {
+                !speculativeOnly || draft.itemId == null -> it.copy(listeningDraft = null)
+                // Keep the accepted item's prefix but retire the speculative suffix at Stop.
+                draft.repeatedPrefix != null -> it.copy(listeningDraft =
+                    ListeningDraft(draft.repeatedPrefix, null, null, draft.leaseEpoch, draft.itemId))
+                else -> it
+            }
         }
         return session.runningListeningDraft
     }
@@ -478,7 +489,7 @@ class SpeechToTextPipeline(
                 phase = SpeechPipelinePhase.STOPPING,
                 queuedSegments = session.queue.size,
             ) }
-            if (listeningStream) null else clearListeningDraftLocked(session, speculativeOnly = !overlapListeningStages)
+            if (listeningStream) null else clearListeningDraftLocked(session, speculativeOnly = true)
         }
         draftToCancel?.cancel()
 
@@ -863,9 +874,16 @@ class SpeechToTextPipeline(
             translation.translateListeningWithPrefix(session.direction, text) { prefix ->
                 if (prefix.length <= MAX_TRANSLATION_CHARACTERS && prefix.isNotBlank()) synchronized(session) {
                     updateActiveState(session) { state ->
-                        if (request.isActive && !revoked && (!overlapListeningStages || session.accepting) &&
+                        if (request.isActive && !revoked &&
                             session.captureFailure == null && lease.listeningDraftEpoch.value == epoch) {
-                            state.copy(listeningDraft = ListeningDraft(prefix, null, null, epoch, id))
+                            // The first full translation starts from the beginning of the preview.
+                            // Keep it readable only while the translator repeats the exact same start.
+                            val draft = state.listeningDraft
+                            val preview = draft?.translation
+                            if (draft != null && (draft.itemId == null || draft.repeatedPrefix != null) && preview != null &&
+                                prefix.length < preview.length && preview.startsWith(prefix)) {
+                                state.copy(listeningDraft = draft.copy(itemId = id, repeatedPrefix = prefix))
+                            } else state.copy(listeningDraft = ListeningDraft(prefix, null, null, epoch, id))
                         } else state
                     }
                 }

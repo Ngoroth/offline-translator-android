@@ -414,9 +414,13 @@ class SpeechToTextPipelineTest {
         f.capture.finalSegment = segment(4)
         pipeline.stop()
         assertEquals(3, pipeline.state.value.queuedSegments)
-        prefix("Already stopped")
-        assertNull(pipeline.state.value.listeningDraft)
+        assertEquals("At the station", pipeline.state.value.listeningDraft?.translation)
+        prefix("At the station exit")
+        assertEquals("At the station exit", pipeline.state.value.listeningDraft?.translation)
         f.draftTranslation.listeningDraftEpoch.value++
+        pipeline.invalidateListeningDraft()
+        prefix("Retired request")
+        assertNull(pipeline.state.value.listeningDraft)
         held.completeExceptionally(TranslationFailure.RuntimeLoad())
         runCurrent()
         prefix("Stale instruction")
@@ -888,6 +892,72 @@ class SpeechToTextPipelineTest {
             "heard-6 translated", "heard-7 translated"), state.transcripts.map { it.translation })
         assertEquals(1, state.droppedSegments)
         assertFalse(state.sessionActive)
+    }
+
+    @Test fun optionalCutsPauseWhileSpeechIsQueuedAndResumeAfterDrain() = runTest {
+        val f = Fixture(this, listening = true, drafts = true, overlap = true)
+        val held = CompletableDeferred<String>()
+        f.translation.gate = held
+        assertTrue(f.pipeline.start(pair))
+        val listener = f.capture.listener as ListeningDraftCaptureListener
+        assertTrue(listener.canSplitListeningSegment())
+        f.capture.emit(segment(1))
+        runCurrent()
+        f.capture.emit(segment(2))
+        runCurrent()
+        assertFalse(listener.canSplitListeningSegment())
+        f.translation.gate = null
+        held.complete("One")
+        runCurrent()
+        assertTrue(listener.canSplitListeningSegment())
+        f.pipeline.stop()
+        runCurrent()
+        assertFalse(listener.canSplitListeningSegment())
+        assertEquals(listOf("One", "heard-2 translated"), f.pipeline.state.value.transcripts.map { it.translation })
+    }
+
+    @Test fun repeatingPrefixKeepsPreviewButCorrectionsAndShortFinalWin() = runTest {
+        val f = Fixture(this)
+        val held = CompletableDeferred<String>()
+        lateinit var prefix: (String) -> Unit
+        val engine = object : TranslationEngine by f.translation, ListeningPrefixTranslation {
+            override suspend fun translateListeningWithPrefix(pair: LanguagePair, text: String, onPrefix: (String) -> Unit): String {
+                prefix = onPrefix
+                return held.await()
+            }
+        }
+        val pipeline = SpeechToTextPipeline(f.capture, f.recognition, f.models, engine, this,
+            continueOnSegmentFailure = true, listeningDraftTranslation = f.draftTranslation,
+            initialListeningPreview = true, overlapListeningStages = true)
+        f.draftTranslation.translate = { "Turn left at the station" }
+        assertTrue(pipeline.start(pair))
+        f.capture.draft(0, 1)
+        runCurrent()
+        f.capture.emit(segment(2))
+        runCurrent()
+        prefix("Turn")
+        assertEquals("Turn left at the station", pipeline.state.value.listeningDraft?.translation)
+        assertEquals("Turn", pipeline.state.value.listeningDraft?.repeatedPrefix)
+        prefix("Turn left")
+        assertEquals("Turn left at the station", pipeline.state.value.listeningDraft?.translation)
+        pipeline.stop()
+        pipeline.stop()
+        assertEquals(1, f.capture.stopCalls)
+        val stopping = pipeline.state.value
+        assertFalse(stopping.captureActive)
+        assertNull(stopping.transcripts.single().translation)
+        assertEquals(stopping.transcripts.single().id, stopping.listeningDraft?.itemId)
+        assertEquals("Turn left", stopping.listeningDraft?.translation)
+        assertNull(stopping.listeningDraft?.repeatedPrefix)
+        prefix("Turn right")
+        assertEquals("Turn right", pipeline.state.value.listeningDraft?.translation)
+        assertNull(pipeline.state.value.listeningDraft?.repeatedPrefix)
+        held.complete("Stop")
+        runCurrent()
+        prefix("Obsolete")
+        assertNull(pipeline.state.value.listeningDraft)
+        assertEquals("Stop", pipeline.state.value.transcripts.single().translation)
+        assertFalse(pipeline.state.value.sessionActive)
     }
 
     @Test fun firstPreviewStreamsAcrossItsCutAndNeverConsumesOrOvertakesAFinal() = runTest {

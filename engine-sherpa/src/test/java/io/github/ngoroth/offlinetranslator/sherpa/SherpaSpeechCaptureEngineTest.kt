@@ -369,6 +369,34 @@ class SherpaSpeechCaptureEngineTest {
         assertNull(listener.missing)
     }
 
+    @Test fun readerUsesLiveAdmissionForOptionalPauseAndReturnsOnlyTheUncommittedTail() = runTest {
+        val frame = ListeningSegmenter.FRAME
+        val input = ShortArray(180 * frame + 71) { if (it / frame in 150..153) 5 else 6000 }
+        for (eligible in listOf(true, false)) {
+            val previews = mutableListOf<ShortArray>()
+            val live = mutableListOf<ShortArray>()
+            val listener = object : ListeningDraftCaptureListener {
+                override fun onSegment(segment: SpeechSegment) { live += segment.copyPcm() }
+                override fun onFailure(reason: SpeechCaptureFailure) { fail(reason.name) }
+                override fun canSplitListeningSegment() = eligible
+                override fun onListeningDraft(snapshot: ListeningDraftSnapshot) {
+                    previews += snapshot.segment.copyPcm()
+                }
+            }
+            PcmCaptureCallbacks.listening(listener) { onDraft, canSplit ->
+                ListeningSegmenter(.5f, 4 * frame, 22 * frame, { 1f }, onDraft, true, canSplit) {}
+            }.use { reader ->
+                reader.accept(input, input.size)
+                assertArrayEquals(input.copyOf((if (eligible) 62 else 80) * frame), previews.single())
+                val end = if (eligible) 152 * frame else 0
+                if (eligible) assertArrayEquals(input.copyOf(end), live.single()) else assertTrue(live.isEmpty())
+                var tail: SpeechSegment? = null
+                reader.flush { tail = it }
+                assertArrayEquals(input.copyOfRange(end, input.size), requireNotNull(tail).copyPcm())
+            }
+        }
+    }
+
     @Test fun listeningReaderDispatchesDraftAndLiveFinalThenReturnsStopTail() = runTest {
         val frame = ListeningSegmenter.FRAME
         val events = mutableListOf<Pair<String, ShortArray>>()
@@ -378,9 +406,10 @@ class SherpaSpeechCaptureEngineTest {
             override fun onFailure(reason: SpeechCaptureFailure) { fail(reason.name) }
         }
         val listener = object : ListeningDraftCaptureListener, SpeechCaptureListener by regular {
+            override fun canSplitListeningSegment() = true
             override fun onListeningDraft(snapshot: ListeningDraftSnapshot) {
                 assertEquals(0L, snapshot.generation)
-                assertEquals(80L * frame, snapshot.endSampleExclusive)
+                assertEquals(62L * frame, snapshot.endSampleExclusive)
                 events += "draft" to snapshot.segment.copyPcm()
             }
         }
@@ -388,8 +417,9 @@ class SherpaSpeechCaptureEngineTest {
         val stopPcm = ShortArray(94 * frame + 71) { (1 + it % 730).toShort() }
         for (optedIn in listOf(true, false)) {
             events.clear()
-            PcmCaptureCallbacks.listening(if (optedIn) listener else regular) { onDraft ->
-                ListeningSegmenter(.5f, 4 * frame, 5 * frame, { if (it.last() > 0f) 1f else 0f }, onDraft, earlyBoundaries = true) {}
+            PcmCaptureCallbacks.listening(if (optedIn) listener else regular) { onDraft, canSplit ->
+                ListeningSegmenter(.5f, 4 * frame, 5 * frame, { if (it.last() > 0f) 1f else 0f }, onDraft,
+                    earlyBoundaries = true, canSplit = canSplit) {}
             }.use { reader ->
                 reader.accept(speech, speech.size)
                 reader.accept(ShortArray(5 * frame), 5 * frame)
@@ -400,7 +430,7 @@ class SherpaSpeechCaptureEngineTest {
                 reader.flush { fail("Stop tail was emitted twice") }
             }
             assertEquals(if (optedIn) listOf("draft", "final") else listOf("final"), events.map { it.first })
-            if (optedIn) assertArrayEquals(speech.copyOf(80 * frame), events.first().second)
+            if (optedIn) assertArrayEquals(speech.copyOf(62 * frame), events.first().second)
             assertArrayEquals(speech, events.last().second)
         }
     }
