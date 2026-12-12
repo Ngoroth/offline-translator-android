@@ -121,7 +121,6 @@ class ConversationProductionIntegrationTest {
         val retention = ConversationProofFixtures.RetentionObservation()
         val retentionMonitor = scope.launch {
             pipeline.state.collect { state ->
-                retention.peakQueue = maxOf(retention.peakQueue, state.queuedSegments)
                 retention.peakTranscripts = maxOf(retention.peakTranscripts, state.transcripts.size)
             }
         }
@@ -142,8 +141,8 @@ class ConversationProductionIntegrationTest {
             assertEquals("Airplane mode must be enabled for offline proof", 1, android.provider.Settings.Global.getInt(context.contentResolver, "airplane_mode_on"))
             val preparationStarted = System.nanoTime()
             assertTrue(pipeline.start())
-            withTimeout(120_000) { pipeline.state.first { it.phase == ConversationPhase.LISTENING || it.phase == ConversationPhase.ERROR } }
-            assertEquals(ConversationPhase.LISTENING, pipeline.state.value.phase)
+            withTimeout(120_000) { pipeline.state.first { it.captureActive || !it.sessionActive } }
+            assertTrue(pipeline.state.value.captureActive && capture.running)
             report.put("nativePreparationMillis", (System.nanoTime() - preparationStarted) / 1_000_000)
             val started = System.nanoTime()
             var index = 0
@@ -156,12 +155,14 @@ class ConversationProductionIntegrationTest {
                 val previous = pipeline.state.value.transcripts.lastOrNull()?.id ?: 0L
                 timing.reset()
                 capture.replay(pcm)
-                withTimeout(30_000) {
+                val settled = withTimeout(30_000) {
                     pipeline.state.first { state ->
-                        state.transcripts.any { it.id > previous && it.status in TERMINAL }
+                        !state.sessionActive || (state.captureActive &&
+                            state.transcripts.any { it.id > previous && it.status in TERMINAL })
                     }
                 }
-                val transcript = pipeline.state.value.transcripts.last()
+                assertTrue("The next microphone opening did not follow the turn", settled.captureActive && capture.running)
+                val transcript = settled.transcripts.single { it.id > previous }
                 assertEquals(ConversationTranscriptStatus.COMPLETE, transcript.status)
                 val expectedDirection = if (case.getString("language") == "ru") {
                     LanguagePair(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH)
@@ -189,7 +190,6 @@ class ConversationProductionIntegrationTest {
             pipeline.stop().getOrThrow()
             withTimeout(30_000) { pipeline.state.first { it.phase == ConversationPhase.READY && !it.sessionActive } }
             retentionMonitor.cancelAndJoin()
-            assertEquals("Queue overflowed single-utterance limit", 1, retention.peakQueue)
             assertTrue("Transcripts retained more than thirty utterances", retention.peakTranscripts <= 30)
             report.put("memoryAfterTeardown", ConversationProofFixtures.memorySnapshot())
             if (!stress) assertMemoryPlateau(requireNotNull(warmMemory), ConversationProofFixtures.memorySnapshot())

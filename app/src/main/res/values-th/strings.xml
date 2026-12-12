@@ -50,7 +50,6 @@
     <string name="conversation_preparation_missing">ภาษาที่เลือกยังไม่พร้อม</string>
     <string name="conversation_resource_ready">พร้อม</string>
     <string name="conversation_permission_denied">ต้องอนุญาตให้ใช้ไมโครโฟน แตะเริ่มสนทนาเพื่อลองอีกครั้ง หรือเปิดสิทธิ์ในการตั้งค่าแอป</string>
-    <string name="conversation_dropped">คำพูดที่ข้าม: %1$d รอให้ช่วงพูดปัจจุบันจบ แล้วพูดซ้ำ</string>
     <string name="conversation_phase_preparing">กำลังเริ่มทรัพยากรเสียงพูด…</string>
     <string name="conversation_capture_stopped">หยุดแล้ว</string>
     <string name="conversation_capture_active">พูดได้เลย</string>

@@ -50,7 +50,6 @@
     <string name="conversation_preparation_missing">Le lingue selezionate non sono pronte.</string>
     <string name="conversation_resource_ready">Pronto</string>
     <string name="conversation_permission_denied">È necessaria l’autorizzazione per il microfono. Tocca Avvia conversazione per riprovare oppure concedi l’autorizzazione nelle impostazioni dell’app.</string>
-    <string name="conversation_dropped">Interventi ignorati: %1$d. Attendi la fine del turno attuale, poi ripeti.</string>
     <string name="conversation_phase_preparing">Avvio delle risorse vocali…</string>
     <string name="conversation_capture_stopped">Fermato</string>
     <string name="conversation_capture_active">Puoi parlare</string>

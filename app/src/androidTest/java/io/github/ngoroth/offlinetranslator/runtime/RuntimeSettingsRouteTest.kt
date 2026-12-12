@@ -39,6 +39,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 
 /** Real composition and prepared providers; synthetic input only, no model downloads. */
@@ -754,15 +755,18 @@ class RuntimeSettingsRouteTest {
     private fun startAndCompleteOfficialRussian() {
         compose.onNodeWithContentDescription(context.getString(R.string.conversation_start)).assertExists()
         compose.onNodeWithTag(ConversationTestTags.SESSION_ACTION).assertIsEnabled().performClick()
+        val capture = checkNotNull(pacedCapture)
         compose.waitUntil(30_000) {
-            checkNotNull(pacedCapture).running ||
-                compose.onAllNodesWithTag(ConversationTestTags.PERMISSION_ERROR).fetchSemanticsNodes().isNotEmpty()
+            capture.running || compose.onAllNodesWithTag(ConversationTestTags.PERMISSION_ERROR).fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithTag(ConversationTestTags.PERMISSION_ERROR).assertDoesNotExist()
-        runBlocking { checkNotNull(pacedCapture).replay(loadOfficialRussianPcm()) }
+        val opening = capture.openings
+        runBlocking { capture.replay(loadOfficialRussianPcm()) }
         val completed = hasTestTag(ConversationTestTags.CURRENT_TURN) and
             hasAnyDescendant(hasText(context.getString(R.string.conversation_complete)))
-        compose.waitUntil(45_000) { compose.onAllNodes(completed).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(45_000) {
+            capture.running && capture.openings > opening && compose.onAllNodes(completed).fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNode(completed).assertIsDisplayed()
         val texts = currentTurnTexts()
         assertTrue(texts.contains("${languageLabel(LanguageCatalog.RUSSIAN)} → ${languageLabel(LanguageCatalog.ENGLISH)}"))
@@ -773,7 +777,7 @@ class RuntimeSettingsRouteTest {
         assertTrue("Official RU input must produce Russian recognition: $source", Regex("[А-Яа-яЁё]").containsMatchIn(source))
         assertTrue("Completed RU→EN translation must contain English text: $translation", Regex("[A-Za-z]").containsMatchIn(translation))
         compose.onNodeWithTag(ConversationTestTags.SESSION_ERROR).assertDoesNotExist()
-        assertTrue("Native completion must retain active capture", checkNotNull(pacedCapture).running)
+        assertSame("The next opening must use the same owner", capture, pacedCapture)
     }
 
     private fun currentTurnTexts(): List<String> = compose.onAllNodes(

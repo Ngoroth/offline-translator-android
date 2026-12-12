@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -42,6 +43,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -89,7 +91,6 @@ object ConversationTestTags {
     const val PREPARATION = "conversation_preparation"
     const val PREPARATION_PROGRESS = "conversation_preparation_progress"
     const val SESSION_ERROR = "conversation_session_error"
-    const val DROPPED = "conversation_dropped"
     const val PERMISSION_ERROR = "conversation_permission_error"
     const val LANGUAGE_FIRST = "conversation_language_0"
     const val LANGUAGE_SECOND = "conversation_language_1"
@@ -163,6 +164,7 @@ fun ConversationScreen(
     artifactUpdating: Boolean = false,
     artifactUpdateEnabled: Boolean = true,
     onUpdateArtifact: () -> Unit = {},
+    homeControls: (@Composable () -> Unit)? = null,
 ) {
     val activeProvider = if (artifactUpdate == null) provider else artifactUpdate.activeProvider
     val preparing = preparation == ConversationPreparation.CHECKING ||
@@ -201,12 +203,13 @@ fun ConversationScreen(
         !languageChanging && !languageBlocked
     val captureStatus = when {
         captureActive -> R.string.conversation_capture_active
-        state.failure != null || state.phase == ConversationPhase.ERROR || permissionDenied || languageBlocked ->
+        state.phase == ConversationPhase.ERROR || permissionDenied || languageBlocked ->
             R.string.conversation_capture_stopped
         state.sessionActive || preparationWorkVisible || languageChanging -> R.string.conversation_capture_wait
+        state.failure != null -> R.string.conversation_capture_stopped
         else -> R.string.conversation_capture_off
     }
-    val captureReason = if (!captureActive && captureStatus == R.string.conversation_capture_wait) when {
+    val captureReason = if (captureStatus == R.string.conversation_capture_wait) when {
         languageChanging -> R.string.conversation_languages_changing
         state.sessionActive && state.phase == ConversationPhase.SPEAKING -> R.string.conversation_speaking
         state.sessionActive && state.phase == ConversationPhase.PREPARING -> R.string.conversation_phase_preparing
@@ -220,6 +223,11 @@ fun ConversationScreen(
             }
         else -> R.string.conversation_capture_paused
     } else null
+    val (backdrop, footer) = when (captureStatus) {
+        R.string.conversation_capture_active -> Color(0xFFF1F6EE) to Color(0xFFDCE9D6)
+        R.string.conversation_capture_wait -> Color(0xFFFAF5EA) to Color(0xFFF1E3C6)
+        else -> MaterialTheme.colorScheme.surface.let { it to it }
+    }
 
     val outputState = stringResource(if (speechOutputEnabled) R.string.conversation_output_on else R.string.conversation_output_off)
     val outputAction = stringResource(if (speechOutputEnabled) R.string.conversation_output_disable else R.string.conversation_output_enable)
@@ -229,9 +237,18 @@ fun ConversationScreen(
     val scroll = rememberScrollState()
     LaunchedEffect(current?.id) { scroll.scrollTo(0) }
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
-        // Compact height keeps status readable by scrolling, without starving language touch targets.
-        val compactHeight = maxHeight < 480.dp
+    val compactHeightThreshold = 480.dp
+    val insetPadding = if (homeControls != null) Modifier.statusBarsPadding() else Modifier
+    BoxWithConstraints(Modifier.fillMaxSize().background(backdrop).then(insetPadding)) {
+        // Share the scroll viewport with Home controls rather than squeezing the body to zero.
+        val scrollHomeControls = maxHeight < compactHeightThreshold
+        Column(Modifier.fillMaxSize()) {
+            if (!scrollHomeControls && homeControls != null) {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { homeControls() }
+            }
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                // On short screens only the short status is pinned; the reason can scroll with the content.
+                val compactHeight = maxHeight < compactHeightThreshold
     Column(Modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val emptyHeight = (maxHeight - 180.dp).coerceIn(0.dp, 320.dp)
@@ -239,11 +256,12 @@ fun ConversationScreen(
                 modifier = Modifier.fillMaxWidth().verticalScroll(scroll).testTag(ConversationTestTags.CONTENT),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+            if (scrollHomeControls) homeControls?.invoke()
             Column(
                 modifier = Modifier.widthIn(max = 680.dp).fillMaxWidth().padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                if (compactHeight) ConversationCaptureStatus(captureActive, captureStatus, captureReason)
+                if (compactHeight && captureReason != null) ConversationCaptureReason(captureReason)
                 LanguagePairControls(
                     pair = pair, enabled = canEditLanguages,
                     firstLabel = stringResource(R.string.language_participant_first),
@@ -381,10 +399,6 @@ fun ConversationScreen(
                     } ?: failureLabel(failure)), color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.testTag(ConversationTestTags.SESSION_ERROR))
                 }
-                if (state.droppedSegments > 0) {
-                    Text(stringResource(R.string.conversation_dropped, state.droppedSegments),
-                        color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag(ConversationTestTags.DROPPED))
-                }
                 if (configurationProblem == null && preparationRecoveryVisible) {
                     Card(Modifier.fillMaxWidth().testTag(ConversationTestTags.PREPARATION)) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -477,14 +491,15 @@ fun ConversationScreen(
             }
         }
         }
-        Surface(tonalElevation = 3.dp) {
-            Column(Modifier.fillMaxWidth().navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+        // Inset padding is outside the Surface fill, so the backdrop paints behind the navigation bar.
+        Surface(modifier = Modifier.navigationBarsPadding(), color = footer, tonalElevation = if (footer == backdrop) 3.dp else 0.dp) {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Column(
                     Modifier.widthIn(max = 680.dp).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    if (!compactHeight) ConversationCaptureStatus(captureActive, captureStatus, captureReason)
+                    ConversationCaptureStatus(captureStatus, captureReason.takeUnless { compactHeight })
                     Row(Modifier.widthIn(max = 372.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         TooltipBox(
@@ -538,11 +553,14 @@ fun ConversationScreen(
             }
         }
     }
+            }
+        }
     }
 }
 
 @Composable
-private fun ConversationCaptureStatus(captureActive: Boolean, captureStatus: Int, captureReason: Int?) {
+private fun ConversationCaptureStatus(captureStatus: Int, captureReason: Int?) {
+    val captureActive = captureStatus == R.string.conversation_capture_active
     Column(
         Modifier.fillMaxWidth().testTag(ConversationTestTags.CAPTURE_STATUS)
             .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
@@ -558,6 +576,17 @@ private fun ConversationCaptureStatus(captureActive: Boolean, captureStatus: Int
             minLines = 1,
         )
     }
+}
+
+@Composable
+private fun ConversationCaptureReason(reason: Int) {
+    Text(
+        stringResource(reason),
+        modifier = Modifier.fillMaxWidth().testTag(ConversationTestTags.CAPTURE_REASON),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+    )
 }
 
 

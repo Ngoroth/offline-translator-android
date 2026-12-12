@@ -3,22 +3,28 @@ package io.github.ngoroth.offlinetranslator.runtime
 import android.net.ConnectivityManager
 import android.provider.Settings
 import android.util.Log
+import android.view.WindowInsets
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.ngoroth.offlinetranslator.MainActivity
 import io.github.ngoroth.offlinetranslator.R
 import io.github.ngoroth.offlinetranslator.TranslatorHome
 import io.github.ngoroth.offlinetranslator.conversation.ConversationProofFixtures
 import io.github.ngoroth.offlinetranslator.conversation.ConversationTestTags
 import io.github.ngoroth.offlinetranslator.speechmodels.SpeechModelStore
+import io.github.ngoroth.offlinetranslator.sherpa.WhisperConversationRecognitionEngine
 import io.github.ngoroth.offlinetranslator.core.*
 import io.github.ngoroth.offlinetranslator.settings.SettingsTestTags
 import io.github.ngoroth.offlinetranslator.translation.TranslationTestTags
@@ -50,7 +56,7 @@ internal suspend fun commitNativeSettings(runtime: AppRuntime, selected: AppSett
 
 /** Explicit final-app offline smoke. Missing resources fail rather than becoming an Assume/pass. */
 class SharedLanguagePairNativeTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createEmptyComposeRule()
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
     private lateinit var runtime: AppRuntime
@@ -62,7 +68,7 @@ class SharedLanguagePairNativeTest {
         ConversationProofFixtures.PacedCapture(captureScope, models, selected.vadModelId, selected.vadMinSilenceMs)
             .also { capture = it }
     }
-    private var contentSet = false
+    private var scenario: ActivityScenario<out ComponentActivity>? = null
     private val ruEn = LanguagePair(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH)
 
     @Before fun retainOriginalAndRequireOffline() = runBlocking {
@@ -76,13 +82,20 @@ class SharedLanguagePairNativeTest {
     }
 
     @After fun restoreOriginalAndRelease() {
-        if (contentSet) compose.runOnIdle { shown.value = false }
-        runBlocking {
+        try {
             try {
-                if (::original.isInitialized) commitNativeSettings(runtime, original)
+                if (scenario != null) compose.runOnIdle { shown.value = false }
             } finally {
-                if (::runtime.isInitialized) runtime.closeAndJoin()
-                captureScope.cancel()
+                scenario?.close()
+            }
+        } finally {
+            runBlocking {
+                try {
+                    if (::original.isInitialized) commitNativeSettings(runtime, original)
+                } finally {
+                    if (::runtime.isInitialized) runtime.closeAndJoin()
+                    captureScope.cancel()
+                }
             }
         }
     }
@@ -157,17 +170,23 @@ class SharedLanguagePairNativeTest {
             translationEngineId = "tencent", translationSetupComplete = true,
             speechRecognitionBackend = SpeechRecognitionBackend.WHISPER,
             speechOutputBackend = SpeechOutputBackend.SYSTEM_OFFLINE, speechOutputEnabled = true)) }
-        showHome()
-        prepareConversationFromMainControls()
+        val observation = TurnObservation()
+        showHome(observation.decorators, productionWindow = true)
+        awaitPreparedConversationIdle(speechOutputEnabled = true)
+        recordRecognitionSurface(SpeechRecognitionBackend.WHISPER, "conversation-output-idle",
+            captureStatus = R.string.conversation_capture_off)
         compose.onNodeWithTag(ConversationTestTags.SPEECH_OUTPUT).assertIsOn().performClick()
         awaitSpeechOutputChoice(false)
         compose.onNodeWithTag(ConversationTestTags.SPEECH_OUTPUT).assertIsOff()
         startCapture()
+        recordRecognitionSurface(SpeechRecognitionBackend.WHISPER, "conversation-output-active",
+            captureStatus = R.string.conversation_capture_active)
         replayAndAwaitComplete("speech-en-fixture.wav", ruEn.reverse())
         val liveCapture = requireNotNull(capture)
         compose.onNodeWithTag(ConversationTestTags.CAPTURE_STATUS)
             .assertTextContains(context.getString(R.string.conversation_capture_active))
-        recordRecognitionSurface(SpeechRecognitionBackend.WHISPER, "conversation-output-silent")
+        recordRecognitionSurface(SpeechRecognitionBackend.WHISPER, "conversation-output-silent",
+            captureStatus = R.string.conversation_capture_active)
 
         compose.onNodeWithTag(ConversationTestTags.SPEECH_OUTPUT).performClick()
         awaitSpeechOutputChoice(true)
@@ -175,54 +194,80 @@ class SharedLanguagePairNativeTest {
         assertSame("A live output preference must not replace the capture owner", liveCapture, capture)
         assertTrue(liveCapture.running)
         compose.onNodeWithTag(ConversationTestTags.CURRENT_TURN).assertExists()
-        runBlocking {
-            liveCapture.awaitReplay()
-            liveCapture.replay(loadPcm("speech-en-fixture.wav"))
+        val opening = liveCapture.openings
+        val turn = observation.begin()
+        val translated = try {
+            val translated = runBlocking {
+                liveCapture.awaitReplay()
+                liveCapture.replay(loadPcm("speech-en-fixture.wav"))
+                withTimeout(120_000) { turn.translated.await() }
+            }
+            awaitCaptureWait(liveCapture, R.string.conversation_translating)
+            val reasonTag = hasTestTag(ConversationTestTags.CAPTURE_REASON)
+            val reason = compose.onNode(reasonTag, useUnmergedTree = true)
+            val reasonScrolls = compose.onAllNodes(reasonTag and hasAnyAncestor(hasTestTag(ConversationTestTags.CONTENT)),
+                useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            if (reasonScrolls) {
+                recordRecognitionSurface(SpeechRecognitionBackend.WHISPER, "conversation-output-processing-header",
+                    captureStatus = R.string.conversation_capture_wait, captureReason = R.string.conversation_translating)
+                reason.performScrollTo()
+            }
+            reason.assertIsDisplayed()
+            recordRecognitionSurface(SpeechRecognitionBackend.WHISPER, "conversation-output-processing",
+                captureStatus = R.string.conversation_capture_wait, captureReason = R.string.conversation_translating,
+                observation = "Real Tencent translation returned; the test holds its result before the pipeline consumes it.")
+            turn.releaseTranslation.complete(Unit)
+
+            val playback = runBlocking { withTimeout(120_000) { turn.playbackStarted.await() } }
+            assertNull("The System start callback is not physical playback timing", playback.presentationTimeNanos)
+            assertFalse(playback.measured)
+            awaitCaptureWait(liveCapture, R.string.conversation_speaking)
+            showCurrentTranslation()
+            recordRecognitionSurface(SpeechRecognitionBackend.WHISPER, "conversation-output-speaking",
+                captureStatus = R.string.conversation_capture_wait, captureReason = R.string.conversation_speaking,
+                observation = "Real System utterance start callback observed; the test holds pipeline settlement, not audible playback.")
+            compose.onNodeWithTag(ConversationTestTags.SPEECH_OUTPUT).performClick()
+            runBlocking { withTimeout(30_000) { turn.outputCancelled.await() } }
+            translated
+        } finally {
+            observation.end(turn)
         }
-        awaitFixtureState(120_000, "Translation must retain the live capture indication") {
-            compose.onAllNodes(hasTestTag(ConversationTestTags.CURRENT_TURN) and
-                hasAnyDescendant(hasText(context.getString(R.string.conversation_translating))))
-                .fetchSemanticsNodes().isNotEmpty()
-        }
-        assertTrue("Recognition/translation must not revoke capture", liveCapture.running)
-        compose.onNodeWithTag(ConversationTestTags.CAPTURE_STATUS)
-            .assertTextContains(context.getString(R.string.conversation_capture_active))
-        showCurrentTranslation()
-        recordRecognitionSurface(SpeechRecognitionBackend.WHISPER, "conversation-output-processing")
-        awaitFixtureState(120_000, "New enabled output must reach speech with capture paused") {
-            !liveCapture.running && compose.onAllNodes(hasTestTag(ConversationTestTags.CURRENT_TURN) and
-                hasAnyDescendant(hasText(context.getString(R.string.conversation_speaking))))
-                .fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onNodeWithTag(ConversationTestTags.CAPTURE_STATUS)
-            .assertTextContains(context.getString(R.string.conversation_capture_wait))
-        compose.onNodeWithTag(ConversationTestTags.CAPTURE_STATUS)
-            .assertTextContains(context.getString(R.string.conversation_speaking))
-        showCurrentTranslation()
-        recordRecognitionSurface(SpeechRecognitionBackend.WHISPER, "conversation-output-speaking")
-        compose.onNodeWithTag(ConversationTestTags.SPEECH_OUTPUT).performClick()
         awaitSpeechOutputChoice(false)
         awaitFixtureState(30_000, "Live UI mute must resume the same capture without stopping the session") {
-            liveCapture.running && compose.onAllNodes(hasTestTag(ConversationTestTags.SESSION_ACTION) and
+            liveCapture.running && liveCapture.openings > opening && compose.onAllNodes(hasTestTag(ConversationTestTags.SESSION_ACTION) and
                     hasContentDescription(context.getString(R.string.conversation_stop)) and isEnabled()).fetchSemanticsNodes().isNotEmpty()
         }
         assertSame("Mute must retain the same capture owner", liveCapture, capture)
         compose.onNodeWithTag(ConversationTestTags.CAPTURE_STATUS)
             .assertTextContains(context.getString(R.string.conversation_capture_active))
         showCurrentTranslation()
-        recordRecognitionSurface(SpeechRecognitionBackend.WHISPER, "conversation-output-muted-live")
+        compose.onNode(hasTestTag(ConversationTestTags.CURRENT_TURN) and
+            hasAnyDescendant(hasText(translated))).assertExists()
+        recordRecognitionSurface(SpeechRecognitionBackend.WHISPER, "conversation-output-muted-live",
+            captureStatus = R.string.conversation_capture_active)
         runBlocking { liveCapture.awaitReplay() }
         replayAndAwaitComplete("speech-ru-fixture.wav", ruEn)
         compose.onNodeWithTag(ConversationTestTags.SPEECH_OUTPUT).assertIsOff()
         compose.onNodeWithTag(ConversationTestTags.SESSION_ACTION).performClick()
         compose.waitUntil(30_000) { capture?.running == false }
         reopenHomeAndRuntime()
-        prepareConversationFromMainControls()
+        awaitPreparedConversationIdle(speechOutputEnabled = false)
         compose.onNodeWithTag(ConversationTestTags.SPEECH_OUTPUT).assertIsOff()
         assertFalse(runBlocking { runtime.settings.current().speechOutputEnabled })
         assertFalse(requireNotNull(capture).running)
         compose.onNodeWithTag(ConversationTestTags.CURRENT_TURN).assertDoesNotExist()
-        recordRecognitionSurface(SpeechRecognitionBackend.WHISPER, "conversation-output-reopened-off")
+        recordRecognitionSurface(SpeechRecognitionBackend.WHISPER, "conversation-output-reopened-off",
+            captureStatus = R.string.conversation_capture_off)
+        val listening = compose.onNodeWithText(context.getString(R.string.mode_listening))
+        clickHomeControl(listening)
+        listening.assertIsSelected()
+        compose.onNodeWithTag("listening_source").assertExists()
+        recordRecognitionSurface(SpeechRecognitionBackend.WHISPER, "listening-idle")
+        val text = compose.onNodeWithText(context.getString(R.string.mode_text))
+        clickHomeControl(text)
+        text.assertIsSelected()
+        compose.onNodeWithTag(TranslationTestTags.INPUT).assertExists()
+        recordRecognitionSurface(SpeechRecognitionBackend.WHISPER, "text-idle")
     }
 
     @Test fun unavailablePiperEnableKeepsTheSelectedPairAndCapturesAnotherSilentTurn() {
@@ -360,12 +405,36 @@ class SharedLanguagePairNativeTest {
         translation.assertIsDisplayed()
     }
 
-    private fun recordRecognitionSurface(backend: SpeechRecognitionBackend, name: String): String {
+    private fun recordRecognitionSurface(
+        backend: SpeechRecognitionBackend,
+        name: String,
+        captureStatus: Int? = null,
+        captureReason: Int? = null,
+        observation: String? = null,
+    ): String {
+        fun assertCaptureCue() {
+            captureStatus?.let {
+                compose.onNodeWithTag(ConversationTestTags.CAPTURE_STATUS).assertIsDisplayed()
+                    .assertHasNoClickAction().assertTextContains(context.getString(it))
+                if (it == R.string.conversation_capture_wait) {
+                    compose.onNodeWithText(context.getString(R.string.conversation_capture_active)).assertDoesNotExist()
+                }
+            }
+            captureReason?.let {
+                compose.onNodeWithTag(ConversationTestTags.CAPTURE_REASON, useUnmergedTree = true)
+                    .assertTextContains(context.getString(it))
+            }
+        }
+        assertCaptureCue()
         val evidence = File(context.filesDir, "${backend.persistedId}-recognition-proof").apply { mkdirs() }
         val tree = compose.onRoot(useUnmergedTree = true).printToString()
-        File(evidence, "$name-ui.txt").writeText(tree)
+        val window = windowEvidence()
         val screenshot = requireNotNull(instrumentation.uiAutomation.takeScreenshot())
         try {
+            assertCaptureCue()
+            File(evidence, "$name-ui.txt").writeText(listOfNotNull(window?.let {
+                "screenshotPx=${screenshot.width}x${screenshot.height}\n$it"
+            }, observation, tree).joinToString("\n\n"))
             File(evidence, "$name-ui.png").outputStream().use { output ->
                 assertTrue(screenshot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, output))
             }
@@ -373,20 +442,47 @@ class SharedLanguagePairNativeTest {
         return tree
     }
 
-    private fun showHome() {
-        if (!contentSet) {
-            compose.setContent {
+    private fun windowEvidence(): String? {
+        var evidence: String? = null
+        scenario?.onActivity { activity ->
+            if (activity !is MainActivity) return@onActivity
+            val decor = activity.window.decorView
+            val insets = requireNotNull(decor.rootWindowInsets)
+            val origin = IntArray(2).also(decor::getLocationOnScreen)
+            val status = insets.getInsets(WindowInsets.Type.statusBars())
+            val navigation = insets.getInsets(WindowInsets.Type.navigationBars())
+            val config = activity.resources.configuration
+            evidence = """
+                host=MainActivity windowDp=${config.screenWidthDp}x${config.screenHeightDp} fontScale=${config.fontScale} densityDpi=${config.densityDpi}
+                orientation=${config.orientation} rotation=${activity.display?.rotation}
+                displayBoundsPx=${activity.windowManager.maximumWindowMetrics.bounds}
+                windowBoundsPx=${activity.windowManager.currentWindowMetrics.bounds}
+                decorOriginPx=${origin[0]},${origin[1]} decorSizePx=${decor.width}x${decor.height}
+                statusBarsVisible=${insets.isVisible(WindowInsets.Type.statusBars())} statusBarsInsetsPx=$status
+                navigationBarsVisible=${insets.isVisible(WindowInsets.Type.navigationBars())} navigationBarsInsetsPx=$navigation
+            """.trimIndent()
+        }
+        return evidence
+    }
+
+    private fun showHome(delegateDecorators: ConversationDelegateDecorators? = null, productionWindow: Boolean = false) {
+        check(scenario == null)
+        val host = if (productionWindow) ActivityScenario.launch(MainActivity::class.java)
+            else ActivityScenario.launch(ComponentActivity::class.java)
+        scenario = host
+        host.onActivity { activity ->
+            activity.setContent {
                 MaterialTheme {
                     if (shown.value) {
                         val store = remember { object : ViewModelStoreOwner { override val viewModelStore = ViewModelStore() } }
                         DisposableEffect(store) { onDispose { store.viewModelStore.clear() } }
                         CompositionLocalProvider(LocalViewModelStoreOwner provides store) {
-                            TranslatorHome(captureFactory = captureFactory)
+                            TranslatorHome(captureFactory = captureFactory, delegateDecorators = delegateDecorators,
+                                screenAwake = (activity as? MainActivity)?.screenAwake)
                         }
                     }
                 }
             }
-            contentSet = true
         }
         compose.runOnIdle { shown.value = true }
         compose.waitUntil(30_000) {
@@ -403,6 +499,89 @@ class SharedLanguagePairNativeTest {
         compose.waitUntil(30_000) {
             compose.onAllNodesWithTag(ConversationTestTags.LANGUAGE_FIRST).fetchSemanticsNodes().isNotEmpty()
         }
+    }
+
+    private fun awaitCaptureWait(capture: ConversationProofFixtures.PacedCapture, reason: Int) {
+        val reasonText = context.getString(reason)
+        awaitFixtureState(30_000, "Expected capture closed while showing $reasonText") {
+            !capture.running && compose.onAllNodesWithTag(ConversationTestTags.CAPTURE_REASON, useUnmergedTree = true)
+                .fetchSemanticsNodes().any { node ->
+                    node.config[SemanticsProperties.Text].any { it.text == reasonText }
+                }
+        }
+        assertFalse("Capture must already be closed while showing $reasonText", capture.running)
+    }
+
+    private class TurnObservation {
+        class Turn {
+            val translated = CompletableDeferred<String>()
+            val releaseTranslation = CompletableDeferred<Unit>()
+            val playbackStarted = CompletableDeferred<SpeechPlaybackStart>()
+            val releaseOutput = CompletableDeferred<Unit>()
+            val outputCancelled = CompletableDeferred<Unit>()
+        }
+
+        @Volatile private var current: Turn? = null
+
+        fun begin(): Turn {
+            check(current == null)
+            return Turn().also { current = it }
+        }
+
+        fun end(turn: Turn) {
+            current = null
+            turn.releaseTranslation.complete(Unit)
+            turn.releaseOutput.complete(Unit)
+        }
+
+        val decorators = ConversationDelegateDecorators(
+            translation = { actual ->
+                object : TranslationEngine by actual {
+                    override suspend fun translate(pair: LanguagePair, text: String): String {
+                        val turn = current
+                        val translated = try {
+                            actual.translate(pair, text)
+                        } catch (failure: Throwable) {
+                            turn?.translated?.completeExceptionally(failure)
+                            throw failure
+                        }
+                        turn?.let {
+                            it.translated.complete(translated.trim())
+                            it.releaseTranslation.await()
+                        }
+                        return translated
+                    }
+                }
+            },
+            output = { actual ->
+                object : ConversationSpeechOutput by actual {
+                    override suspend fun speak(
+                        language: LanguageId, text: String, onPlaybackStarted: (SpeechPlaybackStart) -> Unit,
+                    ) {
+                        val turn = current
+                        try {
+                            actual.speak(language, text) { start ->
+                                onPlaybackStarted(start)
+                                turn?.playbackStarted?.complete(start)
+                            }
+                            if (turn != null) {
+                                if (!turn.playbackStarted.isCompleted) {
+                                    turn.playbackStarted.completeExceptionally(
+                                        AssertionError("Native System speech returned without a user-utterance start callback"),
+                                    )
+                                }
+                                // The delegate may already have drained. Only the pipeline's settlement is held.
+                                turn.releaseOutput.await()
+                            }
+                        } catch (failure: Throwable) {
+                            turn?.playbackStarted?.completeExceptionally(failure)
+                            if (failure is CancellationException) turn?.outputCancelled?.complete(Unit)
+                            throw failure
+                        }
+                    }
+                }
+            },
+        )
     }
 
     private fun choose(button: String, language: LanguageId) {
@@ -500,10 +679,32 @@ class SharedLanguagePairNativeTest {
     }
 
     private fun clickHomeControl(node: SemanticsNodeInteraction) {
-        // Only Text hosts Home controls in a scroll. Conversation's header stays fixed.
+        val inConversationScroll = compose.onAllNodes(
+            hasTestTag("home_controls") and hasAnyAncestor(hasTestTag(ConversationTestTags.CONTENT)),
+            useUnmergedTree = true,
+        ).fetchSemanticsNodes().isNotEmpty()
         val inText = compose.onAllNodesWithTag(TranslationTestTags.INPUT).fetchSemanticsNodes().isNotEmpty()
-        if (inText) node.performScrollTo()
+        if (inText || inConversationScroll) node.performScrollTo()
         node.assertIsEnabled().assertIsDisplayed().performTouchInput { click() }
+    }
+
+    private fun awaitPreparedConversationIdle(speechOutputEnabled: Boolean) {
+        val start = hasTestTag(ConversationTestTags.SESSION_ACTION) and isEnabled() and
+            hasContentDescription(context.getString(R.string.conversation_start))
+        val output = if (speechOutputEnabled) " and genuine offline RU/EN System voices" else ""
+        awaitFixtureState(120_000, "Prepared offline Start requires Tencent RU/EN, Whisper and VAD$output",
+            diagnostics = ::preparedSpeechInventory) {
+            capture?.running == false && compose.onAllNodes(start).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNode(start).assertIsDisplayed()
+    }
+
+    private fun preparedSpeechInventory(): String {
+        val config = runtime.settings.state.value.settings?.conversationConfig()
+            ?: return "Saved Conversation settings are not loaded"
+        val required = runtime.catalog.requiredPackages(setOf(config.vadModelId, WhisperConversationRecognitionEngine.MODEL_ID))
+        val installed = runtime.speechModels.packages.value.associate { it.id to it.state }
+        return "Required speech packages: ${required.joinToString { id -> "$id=${installed[id] ?: "not in local inventory"}" }}"
     }
 
     private fun awaitConversationReady() {
@@ -522,8 +723,10 @@ class SharedLanguagePairNativeTest {
     }
 
     private fun replayAndAwaitComplete(asset: String, direction: LanguagePair) {
+        val selected = requireNotNull(capture)
+        val opening = selected.openings
         val pcm = loadPcm(asset)
-        runBlocking { requireNotNull(capture).replay(pcm) }
+        runBlocking { selected.replay(pcm) }
         val directionLabel = "${languageLabel(direction.source)} → ${languageLabel(direction.target)}"
         awaitFixtureState(120_000, "Actual complete turn for $asset and $directionLabel", diagnostics = {
             val pacing = capture?.pacing
@@ -539,13 +742,12 @@ class SharedLanguagePairNativeTest {
                 "completeTurns=${compose.onAllNodes(completeTurn).fetchSemanticsNodes().size} " +
                 "directedCompleteTurns=${compose.onAllNodes(directedTurn and completeTurn).fetchSemanticsNodes().size}"
         }) {
-            capture?.running == true &&
+            selected.running && selected.openings > opening &&
                 compose.onAllNodes(hasTestTag(ConversationTestTags.CURRENT_TURN) and
                     hasAnyDescendant(hasText(directionLabel)) and
                     hasAnyDescendant(hasText(context.getString(R.string.conversation_complete)))).fetchSemanticsNodes().isNotEmpty()
         }
-        // Playback can cancel the unused replay tail. Scheduler wait<=0 is not a
-        // measured inter-frame gap or burst proof; pacing remains diagnostic only.
+        // Turn acceptance can cancel the unused replay tail; pacing remains diagnostic only.
         compose.onNode(hasTestTag(ConversationTestTags.CURRENT_TURN) and
             hasAnyDescendant(hasText(context.getString(R.string.conversation_translation)))).assertExists()
     }

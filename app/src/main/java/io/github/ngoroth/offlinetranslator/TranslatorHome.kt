@@ -20,6 +20,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.ngoroth.offlinetranslator.conversation.ConversationRoute
 import io.github.ngoroth.offlinetranslator.runtime.AppRuntime
+import io.github.ngoroth.offlinetranslator.runtime.ConversationDelegateDecorators
 import io.github.ngoroth.offlinetranslator.core.ConversationSessionConfig
 import io.github.ngoroth.offlinetranslator.core.SpeechCaptureEngine
 import io.github.ngoroth.offlinetranslator.speechmodels.SpeechModelStore
@@ -31,12 +32,13 @@ import io.github.ngoroth.offlinetranslator.speech.AndroidRecognitionServices
 import io.github.ngoroth.offlinetranslator.ui.ScreenAwake
 
 @Composable
-fun TranslatorHome(
+internal fun TranslatorHome(
     captureFactory: (SpeechModelStore, ConversationSessionConfig) -> SpeechCaptureEngine =
         AppRuntime.get(LocalContext.current).conversationCaptureFactory,
     screenAwake: ScreenAwake? = null,
     listeningCaptureFactory: (SpeechModelStore, ConversationSessionConfig) -> SpeechCaptureEngine =
         AppRuntime.get(LocalContext.current).listeningCaptureFactory,
+    delegateDecorators: ConversationDelegateDecorators? = null,
 ) {
     val context = LocalContext.current
     val runtime = remember(context) { AppRuntime.get(context) }
@@ -89,9 +91,10 @@ fun TranslatorHome(
             settingsVm.beginEditing()
             settingsOpen = true
         },
-        conversationContent = {
+        conversationContent = { homeControls ->
             ConversationRoute(
                 captureFactory, onLanguageTransitionChanged = { languageChanging = it },
+                homeControls = homeControls,
                 onOpenText = {
                     if (canChangeSurface() && !settingsOpen) {
                         conversationSurfaceVersion++
@@ -109,6 +112,7 @@ fun TranslatorHome(
                     settingsVm.beginEditing()
                     settingsOpen = true
                 },
+                delegateDecorators = delegateDecorators,
             )
         },
         listeningContent = {

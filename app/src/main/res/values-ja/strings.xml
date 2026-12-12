@@ -50,7 +50,6 @@
     <string name="conversation_preparation_missing">選択した言語の準備ができていません。</string>
     <string name="conversation_resource_ready">準備完了</string>
     <string name="conversation_permission_denied">マイクの権限が必要です。「会話を開始」をタップして再試行するか、アプリの設定で権限を有効にしてください。</string>
-    <string name="conversation_dropped">スキップされた音声：%1$d。現在の発言の処理が終わるまで待ってから、もう一度話してください。</string>
     <string name="conversation_phase_preparing">音声リソースを起動中…</string>
     <string name="conversation_capture_stopped">停止しました</string>
     <string name="conversation_capture_active">話してください</string>

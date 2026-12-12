@@ -50,7 +50,6 @@
     <string name="conversation_preparation_missing">Выбранные языки не готовы.</string>
     <string name="conversation_resource_ready">Готов</string>
     <string name="conversation_permission_denied">Нужен доступ к микрофону. Нажмите «Начать разговор» ещё раз или разрешите доступ в настройках приложения.</string>
-    <string name="conversation_dropped">Пропущено фраз: %1$d. Дождитесь завершения текущей фразы и повторите.</string>
     <string name="conversation_phase_preparing">Запускаем речевые ресурсы…</string>
     <string name="conversation_capture_stopped">Остановлено</string>
     <string name="conversation_capture_active">Можно говорить</string>

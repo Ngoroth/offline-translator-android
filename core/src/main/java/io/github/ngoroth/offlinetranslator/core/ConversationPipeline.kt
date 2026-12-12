@@ -1,6 +1,7 @@
 package io.github.ngoroth.offlinetranslator.core
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -8,7 +9,6 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.supervisorScope
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -49,12 +49,10 @@ data class ConversationState(
     val captureActive: Boolean = false,
     val transcripts: List<ConversationTranscript> = emptyList(),
     val failure: ConversationFailure? = null,
-    val queuedSegments: Int = 0,
-    val droppedSegments: Int = 0,
     val translationFailure: TranslationFailure? = null,
 )
 
-/** One foreground, automatically directed conversation with bounded work and half-duplex output. */
+/** One foreground, automatically directed conversation with one turn per microphone opening. */
 class ConversationPipeline(
     private val capture: SpeechCaptureEngine,
     private val recognition: ConversationRecognitionEngine,
@@ -159,10 +157,8 @@ class ConversationPipeline(
     }
 
     private class Session {
-        val queue = Channel<SpeechSegment>(MAX_QUEUED_SEGMENTS)
         @Volatile var accepting = true
-        @Volatile var capturing = false
-        var queued = 0
+        var captureHandoff: CompletableDeferred<SpeechSegment>? = null // Guarded by this session.
         lateinit var job: Job
     }
 
@@ -187,16 +183,13 @@ class ConversationPipeline(
         if (session != null) {
             synchronized(session) {
                 session.accepting = false
-                session.capturing = false
-                session.queue.cancel()
-                session.queued = 0
+                session.captureHandoff = null
             }
         }
         mutableState.update { current -> current.copy(
             phase = if (current.failure == null) ConversationPhase.READY else ConversationPhase.ERROR,
             sessionActive = false,
             captureActive = false,
-            queuedSegments = 0,
             transcripts = current.transcripts.map { row ->
                 if (row.status in ACTIVE_TRANSCRIPT_STATUSES) row.copy(status = ConversationTranscriptStatus.INTERRUPTED)
                 else row
@@ -234,6 +227,7 @@ class ConversationPipeline(
     }
 
     private suspend fun runSession(session: Session) {
+        var captureNeedsRelease = false
         try {
             if (!models.isConversationReady(speechOutputRequired = false) || translation.modelAvailability() != ModelAvailability.READY) {
                 failSession(session, ConversationFailure.MODELS_MISSING)
@@ -254,15 +248,18 @@ class ConversationPipeline(
                     return
                 }
             }
-            coroutineContext.ensureActive()
-            if (!isCurrent(session)) return
-            startCapture(session)
-            for (segment in session.queue) {
-                synchronized(session) {
-                    session.queued--
-                    update(session) { it.copy(queuedSegments = session.queued) }
+            while (isCurrent(session)) {
+                coroutineContext.ensureActive()
+                captureNeedsRelease = true
+                val segment = nextSegment(session)
+                withContext(NonCancellable) {
+                    if (!interruptCapture()) failSession(session, ConversationFailure.CAPTURE_FAILED)
+                    stopCapture()
+                    captureNeedsRelease = false
                 }
-                if (!isCurrent(session)) break
+                if (releaseFailed) failSession(session, ConversationFailure.CAPTURE_FAILED)
+                coroutineContext.ensureActive()
+                if (!isCurrent(session)) return
                 process(session, segment)
             }
         } catch (cancelled: CancellationException) {
@@ -277,48 +274,65 @@ class ConversationPipeline(
         } finally {
             synchronized(session) {
                 session.accepting = false
-                session.capturing = false
-                session.queued = 0
-                session.queue.cancel()
+                session.captureHandoff = null
             }
             withContext(NonCancellable) {
                 interruptLeases()
-                try {
-                    capture.stop(flush = false)
-                } catch (failure: Throwable) {
-                    recordReleaseFailure(failure, ConversationFailure.CAPTURE_FAILED)
-                }
+                if (captureNeedsRelease) stopCapture()
             }
             // Keep the completed owner until start() joins/replaces it; clearing it first lets
             // an old finalizer overwrite the state of a newly started session.
             mutableState.update {
-                if (active === session) it.copy(sessionActive = false, captureActive = false, queuedSegments = 0) else it
+                if (active === session) it.copy(sessionActive = false, captureActive = false) else it
             }
         }
     }
 
-    private suspend fun startCapture(session: Session) {
-        coroutineContext.ensureActive()
-        if (!isCurrent(session)) return
-        session.capturing = true
-        capture.start(object : SpeechCaptureListener {
-            override fun onSegment(segment: SpeechSegment) {
-                synchronized(session) {
-                    if (!isCurrent(session) || !session.capturing) return
-                    if (session.queue.trySend(segment).isSuccess) {
-                        session.queued++
-                        update(session) { it.copy(queuedSegments = session.queued) }
-                    } else {
-                        update(session) { it.copy(
-                            droppedSegments = if (it.droppedSegments == Int.MAX_VALUE) Int.MAX_VALUE else it.droppedSegments + 1,
-                        ) }
-                    }
-                }
+    private suspend fun nextSegment(session: Session): SpeechSegment {
+        val handoff = CompletableDeferred<SpeechSegment>()
+        synchronized(session) {
+            if (!isCurrent(session)) throw CancellationException("Conversation capture revoked")
+            session.captureHandoff = handoff
+        }
+        val listener = object : SpeechCaptureListener {
+            private fun claim(phase: ConversationPhase): Boolean = synchronized(session) {
+                if (!isCurrent(session) || session.captureHandoff !== handoff) return@synchronized false
+                session.captureHandoff = null
+                update(session) { it.copy(phase = phase, captureActive = false) }
+                true
             }
-            override fun onFailure(reason: SpeechCaptureFailure) = failSession(session, reason.toConversationFailure())
-        })
-        if (!isCurrent(session)) interruptCapture()
-        else update(session) { it.copy(phase = ConversationPhase.LISTENING, captureActive = true) }
+
+            override fun onSegment(segment: SpeechSegment) {
+                if (claim(ConversationPhase.UNDERSTANDING)) handoff.complete(segment)
+            }
+
+            override fun onFailure(reason: SpeechCaptureFailure) {
+                if (claim(ConversationPhase.ERROR)) handoff.completeExceptionally(SpeechCaptureException(reason))
+            }
+        }
+        try {
+            capture.start(listener)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: SpeechCaptureException) {
+            throw failure
+        } catch (failure: Exception) {
+            throw SpeechCaptureException(SpeechCaptureFailure.READ_FAILED, failure)
+        }
+        synchronized(session) {
+            if (session.captureHandoff === handoff) {
+                update(session) { it.copy(phase = ConversationPhase.LISTENING, captureActive = true) }
+            }
+        }
+        return handoff.await()
+    }
+
+    private suspend fun stopCapture() {
+        try {
+            capture.stop(flush = false)
+        } catch (failure: Throwable) {
+            recordReleaseFailure(failure, ConversationFailure.CAPTURE_FAILED)
+        }
     }
 
     private suspend fun process(session: Session, segment: SpeechSegment) {
@@ -330,7 +344,6 @@ class ConversationPipeline(
             transcripts = it.transcripts.takeLast(MAX_TRANSCRIPTS - 1) + ConversationTranscript(id),
         ) }
         var failureStage = ConversationFailure.RECOGNITION_FAILED
-        var paused = false
         try {
             val utterance = recognition.recognize(segment)
             coroutineContext.ensureActive()
@@ -365,28 +378,6 @@ class ConversationPipeline(
             }
             runOutput(generation) {
                 if (!isCurrent(session) || !isSpeechOutputRequestCurrent(generation)) return@runOutput
-                failureStage = ConversationFailure.CAPTURE_FAILED
-                // Reject reader callbacks before stopping it, so the phone cannot translate its own voice.
-                session.capturing = false
-                paused = true
-                update(session) { it.copy(captureActive = false) }
-                if (!interruptCapture()) failSession(session, ConversationFailure.CAPTURE_FAILED)
-                // The independent reader must release its microphone even if Stop cancels this pause.
-                withContext(NonCancellable) {
-                    try {
-                        capture.stop(flush = false)
-                    } catch (failure: Throwable) {
-                        if (!isCurrent(session) || failure !is Exception) {
-                            recordReleaseFailure(failure, ConversationFailure.CAPTURE_FAILED)
-                            failSession(session, ConversationFailure.CAPTURE_FAILED)
-                        } else {
-                            // A failed ordinary pause can release the reader and recover by listening again.
-                            throw failure
-                        }
-                    }
-                }
-                coroutineContext.ensureActive()
-                if (!isCurrent(session)) return@runOutput
                 update(session) { it.copy(phase = ConversationPhase.SPEAKING, captureActive = false) }
                 updateRow(session, id) { it.copy(status = ConversationTranscriptStatus.SPEAKING) }
                 failureStage = ConversationFailure.PLAYBACK_FAILED
@@ -430,11 +421,6 @@ class ConversationPipeline(
                 }
                 if (!playbackReady) failSession(session, ConversationFailure.PLAYBACK_FAILED)
             }
-        } finally {
-            if (isCurrent(session)) {
-                if (paused) startCapture(session)
-                else update(session) { it.copy(phase = ConversationPhase.LISTENING) }
-            }
         }
     }
 
@@ -446,16 +432,13 @@ class ConversationPipeline(
         synchronized(session) {
             if (!isCurrent(session)) return
             session.accepting = false
-            session.capturing = false
-            session.queued = 0
-            session.queue.cancel()
+            session.captureHandoff = null
             mutableState.update { current ->
                 if (active !== session) current else current.copy(
                     phase = ConversationPhase.ERROR,
                     failure = failure,
                     sessionActive = false,
                     captureActive = false,
-                    queuedSegments = 0,
                     transcripts = current.transcripts.map { row ->
                         if (row.status in ACTIVE_TRANSCRIPT_STATUSES) row.copy(
                             status = ConversationTranscriptStatus.ERROR,
@@ -526,7 +509,6 @@ class ConversationPipeline(
     }
 
     companion object {
-        const val MAX_QUEUED_SEGMENTS = 1
         const val MAX_TRANSCRIPTS = 30
         const val MAX_TEXT_CHARACTERS = 4_096
         const val MAX_LATENCY_MILLIS = 2_000L

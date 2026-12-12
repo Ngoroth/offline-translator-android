@@ -31,31 +31,41 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.coroutineContext
 
 /** Emits bounded 16 kHz speech segments while the foreground owner keeps it active. */
-class SherpaSpeechCaptureEngine(
-    context: Context,
-    private val models: SpeechModelStore,
-    private val vadModelId: String,
-    private val vadMinSilenceMs: Int,
+class SherpaSpeechCaptureEngine internal constructor(
+    private val microphone: AndroidMicrophoneSource,
+    private val createSegmenter: suspend ((Long) -> Pair<Long, Boolean>?) -> PcmSegmenter,
+    private val models: SpeechModelStore? = null,
+    private val vadModelId: String = "",
+    private val vadMinSilenceMs: Int = 700,
     private val listening: Boolean = false,
     private val whisperDirection: LanguagePair? = null,
     val streamObserver: ListeningStreamObserver? = null,
     private val openPcm: (() -> ListeningPcmSource)? = null,
     private val whisperModelId: String = WhisperConversationRecognitionEngine.MODEL_ID,
 ) : SpeechCaptureEngine {
-    private val microphone = AndroidMicrophoneSource(context)
+    constructor(
+        context: Context,
+        models: SpeechModelStore,
+        vadModelId: String,
+        vadMinSilenceMs: Int,
+        listening: Boolean = false,
+        whisperDirection: LanguagePair? = null,
+        streamObserver: ListeningStreamObserver? = null,
+        openPcm: (() -> ListeningPcmSource)? = null,
+        whisperModelId: String = WhisperConversationRecognitionEngine.MODEL_ID,
+    ) : this(AndroidMicrophoneSource(context), { speechEndTime ->
+        SherpaSpeechSegmenter.create(models, vadModelId, vadMinSilenceMs, speechEndTime = speechEndTime)
+    }, models, vadModelId, vadMinSilenceMs, listening, whisperDirection, streamObserver, openPcm, whisperModelId)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val control = Mutex()
     private val closed = AtomicBoolean(false)
     private val microphoneOwnership = Any()
+    private val releaseLock = Any()
+    private var releaseFailure: Throwable? = null
     private var interruptionGeneration = 0L
     @Volatile private var running: Running? = null
     private var whisper: WhisperWindowRecognizer? = null
     val rollingWhisperModelId: String? get() = if (whisperDirection != null) whisperModelId else null
-
-    init {
-        require(vadMinSilenceMs in 300..1500)
-        require(models.catalog.model(vadModelId).role == SpeechModelRole.VAD) { "Selected model is not a VAD" }
-    }
 
     private class Running(
         val mic: ListeningPcmSource,
@@ -64,14 +74,16 @@ class SherpaSpeechCaptureEngine(
     ) {
         lateinit var job: Job
         var stream: ListeningStreamIngress? = null
+        @Volatile var stopRequested = false
         @Volatile var flush = false
         @Volatile var tail: SpeechSegment? = null
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     override suspend fun start(listener: SpeechCaptureListener) = control.withLock {
+        throwIfReleaseFailed()
         check(!closed.get()) { "Capture engine is closed" }
-        check(running == null) { "Microphone already active" }
+        check(running?.job?.isCompleted != false) { "Microphone already active" }
         val generation = synchronized(microphoneOwnership) { interruptionGeneration }
         var mic: AndroidMicrophoneSource.Session? = null
         // Load native VAD before acquiring the microphone; Stop can revoke a pending start.
@@ -79,15 +91,15 @@ class SherpaSpeechCaptureEngine(
         val streamListener = direction?.let { listener as ListeningStreamCaptureListener }
         val recognizer = direction?.let { pair ->
             whisper ?: SherpaModelFactories.createWhisperWindowRecognizer(
-                models, models.catalog.model(whisperModelId), pair,
+                requireNotNull(models), models.catalog.model(whisperModelId), pair,
             ).also { whisper = it }
         }
-        var detector = direction?.let { SherpaSpeechSegmenter.createListeningEndpointDetector(models, vadModelId, vadMinSilenceMs) }
+        var detector = direction?.let { SherpaSpeechSegmenter.createListeningEndpointDetector(requireNotNull(models), vadModelId, vadMinSilenceMs) }
         val callbacks = if (direction != null) null else if (listening) PcmCaptureCallbacks.listening(listener) { onDraft, canSplit ->
-            SherpaSpeechSegmenter.createListening(models, vadModelId, vadMinSilenceMs, onDraft,
+            SherpaSpeechSegmenter.createListening(requireNotNull(models), vadModelId, vadMinSilenceMs, onDraft,
                 earlyBoundaries = true, canSplit = canSplit)
         } else PcmCaptureCallbacks(
-            SherpaSpeechSegmenter.create(models, vadModelId, vadMinSilenceMs, speechEndTime = { mic?.speechEndTime(it) }),
+            createSegmenter { mic?.speechEndTime(it) },
             listener,
         )
         val context = coroutineContext
@@ -110,39 +122,76 @@ class SherpaSpeechCaptureEngine(
                 session.job = scope.launch(start = CoroutineStart.ATOMIC) { readLoop(session) }
             }
         } catch (failure: Throwable) {
-            try { mic?.release() } finally {
-                detector?.close()
-                callbacks?.close()
+            cleanup(failure, { mic?.release() }) {
+                try { detector?.close() } finally { callbacks?.close() }
             }
             throw failure
         }
     }
 
-    override suspend fun stop(flush: Boolean): SpeechSegment? = control.withLock {
-        val session = running ?: return@withLock null
-        synchronized(microphoneOwnership) {
-            interruptionGeneration += 1
-            session.flush = flush
-            running = null
-            session.mic.stop()
+    override suspend fun stop(flush: Boolean): SpeechSegment? = withContext(NonCancellable) {
+        control.withLock {
+            val session = synchronized(microphoneOwnership) {
+                interruptionGeneration += 1
+                running?.also {
+                    it.flush = flush
+                    it.stopRequested = true
+                    stopMicrophone(it)
+                }
+            }
+            session?.job?.join()
+            synchronized(microphoneOwnership) { running = null }
+            // Carry the attestation out as data so a suspension cannot rewrap the native fault.
+            runCatching {
+                throwIfReleaseFailed()
+                session?.tail
+            }
         }
-        session.job.join()
-        session.tail
-    }
+    }.getOrThrow()
 
     /** Called synchronously by lifecycle ON_STOP before the suspending cleanup begins. */
     override fun interruptCurrent() {
         synchronized(microphoneOwnership) {
             interruptionGeneration += 1
-            running?.mic?.stop()
+            running?.let(::stopMicrophone)
         }
+    }
+
+    private fun stopMicrophone(session: Running) {
+        try {
+            session.mic.stop()
+        } catch (failure: Throwable) {
+            retainReleaseFailure(failure)
+        }
+    }
+
+    private fun retainReleaseFailure(failure: Throwable) = synchronized(releaseLock) {
+        val previous = releaseFailure
+        if (previous == null) releaseFailure = failure
+        else if (previous !== failure && previous.suppressed.none { it === failure }) previous.addSuppressed(failure)
+    }
+
+    private fun throwIfReleaseFailed() {
+        synchronized(releaseLock) { releaseFailure }?.let { throw it }
+        microphone.throwIfReleaseFailed()
+    }
+
+    private fun cleanup(primary: Throwable?, release: () -> Unit, closeSegmenter: () -> Unit) {
+        val microphoneFailure = runCatching(release).exceptionOrNull()
+        val segmenterFailure = runCatching(closeSegmenter).exceptionOrNull()
+        if (microphoneFailure == null && segmenterFailure == null) return
+        val failure = primary ?: microphoneFailure ?: requireNotNull(segmenterFailure)
+        for (secondary in listOfNotNull(microphoneFailure, segmenterFailure)) {
+            if (secondary !== failure && failure.suppressed.none { it === secondary }) failure.addSuppressed(secondary)
+        }
+        retainReleaseFailure(failure)
     }
 
     private suspend fun readLoop(session: Running) {
         val readBuffer = ShortArray(2_048)
-        var failure: SpeechCaptureFailure? = null
+        var failure: Exception? = null
         try {
-            while (running === session && !closed.get()) {
+            while (!session.stopRequested && !closed.get()) {
                 val count = session.mic.read(readBuffer)
                 if (count == 0) {
                     if (session.mic.isStopped) break
@@ -153,24 +202,27 @@ class SherpaSpeechCaptureEngine(
             if (session.flush && !closed.get()) session.callbacks?.flush { session.tail = it }
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (error: SpeechCaptureException) {
-            if (running === session) failure = error.reason
-        } catch (_: Exception) {
-            if (running === session) failure = SpeechCaptureFailure.READ_FAILED
+        } catch (error: Exception) {
+            if (!session.stopRequested && !closed.get()) failure = error
         } finally {
+            cleanup(failure, session.mic::release) {}
             try {
-                session.mic.release()
                 withContext(NonCancellable) { session.stream?.finish(session.flush && !closed.get()) }
             } finally {
-                session.stream?.close()
-                session.callbacks?.close()
+                cleanup(failure, { session.stream?.close() }, { session.callbacks?.close() })
             }
-            if (running === session) running = null
-            failure?.let(session.listener::onFailure)
+            failure?.let {
+                session.listener.onFailure((it as? SpeechCaptureException)?.reason ?: SpeechCaptureFailure.READ_FAILED)
+            }
         }
     }
 
     override fun close() {
+        requestClose()
+        throwIfReleaseFailed()
+    }
+
+    private fun requestClose() {
         if (closed.compareAndSet(false, true)) {
             interruptCurrent()
             scope.cancel()
@@ -178,16 +230,24 @@ class SherpaSpeechCaptureEngine(
     }
 
     override suspend fun closeAndJoin() {
-        close()
+        requestClose()
         withContext(NonCancellable) {
             control.withLock {
                 scope.coroutineContext[Job]?.join()
+                synchronized(microphoneOwnership) { running = null }
                 whisper?.close()
                 whisper = null
             }
         }
+        throwIfReleaseFailed()
     }
 
+    init {
+        if (models != null) {
+            require(vadMinSilenceMs in 300..1500)
+            require(models.catalog.model(vadModelId).role == SpeechModelRole.VAD) { "Selected model is not a VAD" }
+        }
+    }
 }
 
 /** Physical input or a paced test reader, with the same stop/release lifecycle. */

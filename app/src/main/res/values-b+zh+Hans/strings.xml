@@ -50,7 +50,6 @@
     <string name="conversation_preparation_missing">所选语言尚未准备就绪。</string>
     <string name="conversation_resource_ready">已就绪</string>
     <string name="conversation_permission_denied">需要麦克风权限。请点击“开始对话”重试，或在应用设置中开启权限。</string>
-    <string name="conversation_dropped">已跳过的语音：%1$d。请等待当前发言处理完成后再重复。</string>
     <string name="conversation_phase_preparing">正在启动语音资源…</string>
     <string name="conversation_capture_stopped">已停止</string>
     <string name="conversation_capture_active">可以说话</string>

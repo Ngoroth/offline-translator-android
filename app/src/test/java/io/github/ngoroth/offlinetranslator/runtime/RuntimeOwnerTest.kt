@@ -27,6 +27,116 @@ import java.util.concurrent.atomic.AtomicInteger
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class RuntimeOwnerTest {
+    @Test fun pipelineObservationKeepsRawDelegatesAndSingleTeardownWithoutChangingOrdinaryTurns() = runTest {
+        for (observe in listOf(false, true)) {
+            val translationReturned = CompletableDeferred<Unit>()
+            val releaseTranslation = CompletableDeferred<Unit>()
+            val playbackObserved = CompletableDeferred<SpeechPlaybackStart>()
+            val releaseOutput = CompletableDeferred<Unit>()
+            val config = AppSettings().conversationConfig()
+            val pair = config.pairs.first()
+            val capture = SelectedCapture()
+            val recognition = SelectedRecognition().apply {
+                readinessState.value = SpeechRecognitionReadiness.READY
+                utterance = RecognizedUtterance(pair, "Source phrase")
+            }
+            val translationRequests = mutableListOf<Pair<LanguagePair, String>>()
+            val outputRequests = mutableListOf<Pair<LanguageId, String>>()
+            var translationCloses = 0
+            var outputCloses = 0
+            val start = SpeechPlaybackStart(null, measured = false)
+            val rawTranslation = object : TranslationEngine {
+                override val preparation = MutableStateFlow(TranslationPreparationState(TranslationPreparationPhase.READY))
+                override suspend fun modelAvailability() = ModelAvailability.READY
+                override suspend fun prepare() = ModelAvailability.READY
+                override suspend fun translate(pair: LanguagePair, text: String): String {
+                    translationRequests += pair to text
+                    return "Translated phrase"
+                }
+                override fun close() { translationCloses++ }
+            }
+            val rawOutput = object : ConversationSpeechOutput {
+                override suspend fun readiness() = SpeechOutputReadiness.READY
+                override suspend fun prepare() = Unit
+                override suspend fun speak(language: LanguageId, text: String, onPlaybackStarted: (SpeechPlaybackStart) -> Unit) {
+                    outputRequests += language to text
+                    onPlaybackStarted(start)
+                }
+                override fun interruptCurrent() = Unit
+                override fun throwIfReleaseFailed() = Unit
+                override fun close() { outputCloses++ }
+            }
+            val decorators = if (!observe) null else ConversationDelegateDecorators(
+                translation = { actual ->
+                    object : TranslationEngine by actual {
+                        override suspend fun translate(pair: LanguagePair, text: String): String {
+                            val translated = actual.translate(pair, text)
+                            translationReturned.complete(Unit)
+                            releaseTranslation.await()
+                            return translated
+                        }
+                        override suspend fun closeAndJoin() = error("Owner must close the raw translation delegate")
+                    }
+                },
+                output = { actual ->
+                    object : ConversationSpeechOutput by actual {
+                        override suspend fun speak(
+                            language: LanguageId, text: String, onPlaybackStarted: (SpeechPlaybackStart) -> Unit,
+                        ) {
+                            actual.speak(language, text) {
+                                onPlaybackStarted(it)
+                                playbackObserved.complete(it)
+                            }
+                            releaseOutput.await()
+                        }
+                        override suspend fun closeAndJoin() = error("Owner must close the raw speech output delegate")
+                    }
+                },
+            )
+            val owner = ConversationRuntimeOwner(config, NativeResources().apply { ready = true }, capture, recognition,
+                rawTranslation, rawOutput, CoroutineScope(coroutineContext + SupervisorJob()), delegateDecorators = decorators)
+            try {
+                assertSame(rawTranslation, owner.translation)
+                assertSame(rawOutput, owner.output)
+                assertTrue(owner.pipeline.start())
+                runCurrent()
+                capture.emit()
+                runCurrent()
+                assertEquals(listOf(pair to "Source phrase"), translationRequests)
+                if (observe) {
+                    assertTrue(translationReturned.isCompleted)
+                    assertEquals(ConversationPhase.TRANSLATING, owner.pipeline.state.value.phase)
+                    assertFalse(owner.pipeline.state.value.captureActive)
+                    assertTrue(outputRequests.isEmpty())
+                    releaseTranslation.complete(Unit)
+                    runCurrent()
+                    assertTrue(playbackObserved.isCompleted)
+                    assertSame(start, playbackObserved.await())
+                    assertEquals(ConversationPhase.SPEAKING, owner.pipeline.state.value.phase)
+                    assertFalse(owner.pipeline.state.value.captureActive)
+                    assertEquals(1, capture.starts)
+                    releaseOutput.complete(Unit)
+                    runCurrent()
+                }
+                assertEquals(listOf(pair.target to "Translated phrase"), outputRequests)
+                val settled = owner.pipeline.state.value
+                assertTrue(settled.captureActive)
+                assertEquals(2, capture.starts)
+                assertEquals(ConversationTranscriptStatus.COMPLETE, settled.transcripts.single().status)
+                assertEquals("Translated phrase", settled.transcripts.single().translation)
+                assertEquals(0, translationCloses)
+                assertEquals(0, outputCloses)
+            } finally {
+                releaseTranslation.complete(Unit)
+                releaseOutput.complete(Unit)
+                owner.closeAndJoin().getOrThrow()
+            }
+            owner.closeAndJoin().getOrThrow()
+            assertEquals(1, translationCloses)
+            assertEquals(1, outputCloses)
+        }
+    }
+
     @Test fun liveOutputPatchRetainsActiveOwnerAndDoesNotOpenGeneralSettingsGate() = runTest {
         val observation = SupervisorJob()
         val controller = RuntimeOwnerController(CoroutineScope(coroutineContext + observation))
@@ -1093,6 +1203,7 @@ class RuntimeOwnerTest {
         var checkGate: CompletableDeferred<Unit>? = null
         var releaseGate: CompletableDeferred<Unit>? = null
         var installFailure: Throwable? = null
+        var utterance: RecognizedUtterance? = null
         val releaseStarted = CompletableDeferred<Unit>()
         override suspend fun readiness(): SpeechRecognitionReadiness { checkGate?.await(); return readinessState.value }
         override suspend fun install() {
@@ -1101,14 +1212,17 @@ class RuntimeOwnerTest {
             readinessState.value = SpeechRecognitionReadiness.READY
         }
         override suspend fun prepare() { check(readiness() == SpeechRecognitionReadiness.READY) }
-        override suspend fun recognize(segment: SpeechSegment): RecognizedUtterance = error("No segment in readiness tests")
+        override suspend fun recognize(segment: SpeechSegment): RecognizedUtterance =
+            utterance ?: error("No segment in readiness tests")
         override fun close() = error("Owner must await release")
         override suspend fun closeAndJoin() { releaseStarted.complete(Unit); releaseGate?.await(); closes++ }
     }
 
     private class SelectedCapture : SpeechCaptureEngine {
         var starts = 0
-        override suspend fun start(listener: SpeechCaptureListener) { starts++ }
+        private lateinit var listener: SpeechCaptureListener
+        override suspend fun start(listener: SpeechCaptureListener) { starts++; this.listener = listener }
+        fun emit() = listener.onSegment(SpeechSegment.fromPcm(shortArrayOf(1)))
         override fun interruptCurrent() = Unit
         override suspend fun stop(flush: Boolean): SpeechSegment? = null
         override fun close() = Unit

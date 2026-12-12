@@ -50,7 +50,6 @@
     <string name="conversation_preparation_missing">De geselecteerde talen zijn niet gereed.</string>
     <string name="conversation_resource_ready">Gereed</string>
     <string name="conversation_permission_denied">Toestemming voor de microfoon is nodig. Tik op Gesprek starten om het opnieuw te proberen of geef toestemming in de app-instellingen.</string>
-    <string name="conversation_dropped">Overgeslagen spraakbeurten: %1$d. Wacht tot de huidige beurt is afgerond en herhaal dan wat je zei.</string>
     <string name="conversation_phase_preparing">Spraakbronnen starten…</string>
     <string name="conversation_capture_stopped">Gestopt</string>
     <string name="conversation_capture_active">Je kunt spreken</string>

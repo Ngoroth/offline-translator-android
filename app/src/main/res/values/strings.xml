@@ -50,7 +50,6 @@
     <string name="conversation_preparation_missing">Selected languages are not ready.</string>
     <string name="conversation_resource_ready">Ready</string>
     <string name="conversation_permission_denied">Microphone permission is needed. Tap Start conversation to retry, or enable the permission in app settings.</string>
-    <string name="conversation_dropped">Speech skipped: %1$d. Please wait for the current turn, then repeat.</string>
     <string name="conversation_phase_preparing">Starting speech resources…</string>
     <string name="conversation_capture_stopped">Stopped</string>
     <string name="conversation_capture_active">You can speak</string>

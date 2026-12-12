@@ -33,6 +33,7 @@ Research into larger ASR models or alternative NMT engines is not a prerequisite
 3. If required resources are missing, the application shows preparation progress and readiness, with download size when publicly known. Android-managed speech-pack sizes may be unknown and must be labelled honestly. Explain unavailable capabilities; an explicit speaker-off choice can bypass output-only blockers, not missing recognition or translation.
 4. Users prepare the languages online in advance and start the conversation once.
 5. The application listens to successive utterances, determines which selected language was spoken, translates into the other selected language, and, when enabled, speaks the result without a button press before each utterance.
+   Each accepted utterance closes the microphone before recognition. Speech during the wait is not recorded or saved for later. The next turn opens automatically after translation in silent mode, or after speech output has fully released.
 6. Users can stop the conversation using controls that remain accessible.
 
 Language choice is part of the conversation, not a technical setting hidden in a settings sheet. Text translation remains an auxiliary feature and must not determine or complicate the primary conversation experience.
@@ -41,7 +42,7 @@ Language choice is part of the conversation, not a technical setting hidden in a
 
 - Focus on the current utterance and the immediately preceding turn, not an accumulating chat feed.
 - Make the translation visually prominent while keeping the original text and language direction understandable.
-- Keep one pinned lower control panel available independently of long-text scrolling: prominent microphone status plus a speaker toggle beside Start/Stop. Show “You can speak” only for fresh active capture, including while recognition/translation is processing; otherwise show “Please wait” with the actual reason or “Microphone off” when idle. Use icons and text, not color alone.
+- Keep one pinned lower control panel available while scrolling: microphone status plus a speaker toggle beside Start/Stop. Sage and “You can speak” mean fresh capture; sand and “Please wait” mark processing, with the reason shown separately if space is tight. “Microphone off” and “Stopped” stay neutral. Icons and text carry the same meaning without color.
 - Show preparation and actionable errors when relevant. Keep detailed instructions and diagnostics available on demand rather than permanently filling the main screen.
 - Do not require model expertise to understand whether a selected pair is ready to use.
 - Remember speech output between launches, defaulting to on. Mute stops current speech without losing text or the conversation; enabling applies to subsequent results only. If selected output is unavailable, retain the silent conversation and explain recovery without implicit downloads or a provider fallback. Reset restores output on; ordinary settings changes preserve the choice.

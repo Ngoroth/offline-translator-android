@@ -50,7 +50,6 @@
     <string name="conversation_preparation_missing">चुनी हुई भाषाएँ तैयार नहीं हैं।</string>
     <string name="conversation_resource_ready">तैयार</string>
     <string name="conversation_permission_denied">माइक्रोफ़ोन की अनुमति चाहिए। फिर कोशिश करने के लिए बातचीत शुरू करें पर टैप करें, या ऐप की सेटिंग में अनुमति दें।</string>
-    <string name="conversation_dropped">छूटे हुए कथन: %1$d। मौजूदा बारी पूरी होने तक प्रतीक्षा करें, फिर दोहराएँ।</string>
     <string name="conversation_phase_preparing">वाक् संसाधन शुरू किए जा रहे हैं…</string>
     <string name="conversation_capture_stopped">रोक दिया गया</string>
     <string name="conversation_capture_active">आप बोल सकते हैं</string>
