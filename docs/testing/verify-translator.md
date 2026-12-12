@@ -108,6 +108,10 @@ receipt. If switching from an older Tencent recipe, move its three
 `engine-tencent/.native-cache/build-*` directories aside before preparation:
 the old recipe stripped the linker outputs in place. Ordinary Gradle assembly
 still uses the stripped AARs and does not need the sidecars.
+For `liblistening_whisper.so`, the release build embeds function symbols for
+both ABIs in the AAB metadata. The packager reads them from that same AAB,
+not from an intermediate directory or a later build. Missing or mismatched
+symbols fail packaging.
 
 After signing and validating a production AAB, retain it and package symbols
 against those exact signed bytes. For a local unsigned proof, use a retained
@@ -129,7 +133,8 @@ Retain `native-debug-symbols.zip`, `native-debug-symbols.json` and the exact
 AAB together, with that release's R8 mapping kept separately. The JSON records
 both SHA-256 hashes, matching ELF Build IDs, function resolutions and each
 packaged third-party ABI/library without matching symbols. The ZIP covers the
-seven app-built libraries by ABI at function level, not source lines.
+ten app-built library/ABI pairs (six Tencent, two Mozilla and two Listening)
+at function level, not source lines.
 
 With separate authorization, select the same release artifact in Play
 Console's **App bundle explorer → Downloads → Assets** and manually upload

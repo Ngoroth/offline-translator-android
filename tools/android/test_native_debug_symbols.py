@@ -19,6 +19,9 @@ TENCENT = (
     "x86_64/libtencent_cpu_features.so", "x86_64/libtencent_jni.so", "x86_64/libtencent_jni_simd.so",
 )
 MOZILLA = ("arm64-v8a/libmozilla_jni.so", "x86_64/libmozilla_jni.so")
+LISTENING = ("arm64-v8a/liblistening_whisper.so", "x86_64/liblistening_whisper.so")
+OWNED = TENCENT + MOZILLA + LISTENING
+SYMBOL_METADATA = "BUNDLE-METADATA/com.android.tools.build.debugsymbols/"
 THIRD_PARTY = ("base/lib/arm64-v8a/libthird.so", "feature/lib/x86_64/libother.so")
 
 
@@ -31,7 +34,7 @@ class NativeDebugSymbolsTest(unittest.TestCase):
         cls.root = Path(temporary.name)
         cls.runtime = {}
         cls.symbols = {}
-        for index, member in enumerate(TENCENT + MOZILLA):
+        for index, member in enumerate(OWNED):
             abi, library = member.split("/")
             directory = cls.root / abi / library
             directory.mkdir(parents=True)
@@ -70,6 +73,7 @@ class NativeDebugSymbolsTest(unittest.TestCase):
         self.mozilla = self.directory / "mozilla.symbols.zip"
         self.output = self.directory / "proof"
         self.bundle_members = {f"base/lib/{name}": data for name, data in self.runtime.items()}
+        self.bundle_members.update({f"{SYMBOL_METADATA}{name}.sym": self.symbols[name] for name in LISTENING})
         self.bundle_members.update({name: self.runtime[TENCENT[0 if "arm64" in name else 3]] for name in THIRD_PARTY})
         self.tencent_members = {name: self.symbols[name] for name in TENCENT}
         self.write_zip(self.bundle, self.bundle_members.items())
@@ -103,7 +107,7 @@ class NativeDebugSymbolsTest(unittest.TestCase):
         self.assertEqual(2, report["unmatched_third_party_count"])
         self.assertEqual(list(THIRD_PARTY), [item["bundle_entry"] for item in report["unmatched_third_party"]])
         with zipfile.ZipFile(archive_path) as archive:
-            self.assertEqual(sorted(TENCENT + MOZILLA), archive.namelist())
+            self.assertEqual(sorted(OWNED), archive.namelist())
             for info in report["owned"]:
                 member = info["symbol_entry"]
                 self.assertEqual(f"base/lib/{member}", info["bundle_entry"])
@@ -114,7 +118,23 @@ class NativeDebugSymbolsTest(unittest.TestCase):
                 private = library != "libtencent_cpu_features.so"
                 self.assertEqual(private, info["non_exported"])
                 self.assertEqual("fixture_local" if private else "fixture_export", info["function"])
-        self.assertEqual(sorted(TENCENT + MOZILLA), [info["symbol_entry"] for info in report["owned"]])
+        self.assertEqual(sorted(OWNED), [info["symbol_entry"] for info in report["owned"]])
+
+    def test_missing_listening_symbols(self) -> None:
+        self.bundle_members.pop(f"{SYMBOL_METADATA}{LISTENING[1]}.sym")
+        self.write_zip(self.bundle, self.bundle_members.items())
+        self.rejects("Missing Listening symbols: ['x86_64/liblistening_whisper.so']")
+
+    def test_mismatched_listening_symbols(self) -> None:
+        self.bundle_members[f"{SYMBOL_METADATA}{LISTENING[0]}.sym"] = self.symbols[MOZILLA[0]]
+        self.write_zip(self.bundle, self.bundle_members.items())
+        self.rejects("ELF Build ID mismatch")
+
+    def test_duplicate_listening_symbols(self) -> None:
+        key = f"{SYMBOL_METADATA}{LISTENING[0]}.sym"
+        with self.assertWarns(UserWarning):
+            self.write_zip(self.bundle, [*self.bundle_members.items(), (key, self.symbols[LISTENING[0]])])
+        self.rejects("Invalid or duplicate Listening symbols")
 
     def test_missing_sidecar(self) -> None:
         self.tencent.unlink()

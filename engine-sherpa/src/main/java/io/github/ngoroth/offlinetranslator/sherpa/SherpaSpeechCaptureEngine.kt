@@ -14,10 +14,11 @@ import io.github.ngoroth.offlinetranslator.core.ListeningStreamCaptureListener
 import io.github.ngoroth.offlinetranslator.core.ListeningStreamObserver
 import io.github.ngoroth.offlinetranslator.speechmodels.SpeechModelStore
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
@@ -42,6 +43,7 @@ class SherpaSpeechCaptureEngine internal constructor(
     val streamObserver: ListeningStreamObserver? = null,
     private val openPcm: (() -> ListeningPcmSource)? = null,
     private val whisperModelId: String = WhisperConversationRecognitionEngine.MODEL_ID,
+    readerDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : SpeechCaptureEngine {
     constructor(
         context: Context,
@@ -56,7 +58,7 @@ class SherpaSpeechCaptureEngine internal constructor(
     ) : this(AndroidMicrophoneSource(context), { speechEndTime ->
         SherpaSpeechSegmenter.create(models, vadModelId, vadMinSilenceMs, speechEndTime = speechEndTime)
     }, models, vadModelId, vadMinSilenceMs, listening, whisperDirection, streamObserver, openPcm, whisperModelId)
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + readerDispatcher)
     private val control = Mutex()
     private val closed = AtomicBoolean(false)
     private val microphoneOwnership = Any()
@@ -79,7 +81,7 @@ class SherpaSpeechCaptureEngine internal constructor(
         @Volatile var tail: SpeechSegment? = null
     }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
+    @OptIn(DelicateCoroutinesApi::class)
     override suspend fun start(listener: SpeechCaptureListener) = control.withLock {
         throwIfReleaseFailed()
         check(!closed.get()) { "Capture engine is closed" }

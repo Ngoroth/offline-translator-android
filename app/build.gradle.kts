@@ -83,6 +83,7 @@ tasks.matching { it.name == "preDebugAndroidTestBuild" || it.name == "mergeDebug
 android {
     namespace = "io.github.ngoroth.offlinetranslator"
     compileSdk = 37
+    ndkVersion = "28.2.13676358"
 
     defaultConfig {
         applicationId = "io.github.ngoroth.offlinetranslator"
@@ -102,6 +103,7 @@ android {
     }
 
     buildTypes.getByName("release") {
+        ndk.debugSymbolLevel = "SYMBOL_TABLE"
         optimization {
             enable = true
         }

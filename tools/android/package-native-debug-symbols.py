@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-from collections.abc import Mapping
 import hashlib
 import json
 import os
@@ -18,7 +17,9 @@ import zipfile
 from native_debug_symbols import MOZILLA_MEMBERS, TENCENT_MEMBERS, verify_elf_pair, write_zip_member, zip_inventory
 
 NATIVE_MEMBER = re.compile(r"[^/]+/lib/(?P<abi>[^/]+)/(?P<library>[^/]+\.so)", re.ASCII)
-OWNED_MEMBERS = TENCENT_MEMBERS | MOZILLA_MEMBERS
+LISTENING_MEMBERS = frozenset({"arm64-v8a/liblistening_whisper.so", "x86_64/liblistening_whisper.so"})
+SYMBOL_METADATA = "BUNDLE-METADATA/com.android.tools.build.debugsymbols/"
+OWNED_MEMBERS = TENCENT_MEMBERS | MOZILLA_MEMBERS | LISTENING_MEMBERS
 OWNED_LIBRARIES = {name.split("/")[1] for name in OWNED_MEMBERS}
 ZIP_NAME = "native-debug-symbols.zip"
 REPORT_NAME = "native-debug-symbols.json"
@@ -47,6 +48,21 @@ def bundle_inventory(bundle: zipfile.ZipFile) -> tuple[dict[str, zipfile.ZipInfo
         raise ValueError(f"Unexpected owned bundle inventory: missing {sorted(OWNED_MEMBERS - owned.keys())}; "
                          f"unexpected {sorted(owned.keys() - OWNED_MEMBERS)}")
     return owned, sorted(unmatched, key=lambda entry: entry["bundle_entry"])
+
+
+def listening_symbols(bundle: zipfile.ZipFile) -> dict[str, zipfile.ZipInfo]:
+    expected = {f"{SYMBOL_METADATA}{name}.sym": name for name in LISTENING_MEMBERS}
+    members = {}
+    for entry in bundle.infolist():
+        name = expected.get(entry.filename)
+        if name is None:
+            continue
+        if entry.orig_filename != entry.filename or not entry.file_size or name in members:
+            raise ValueError(f"Invalid or duplicate Listening symbols: {entry.orig_filename!r}")
+        members[name] = entry
+    if members.keys() != LISTENING_MEMBERS:
+        raise ValueError(f"Missing Listening symbols: {sorted(LISTENING_MEMBERS - members.keys())}")
+    return members
 
 
 def bundle_identity(stream: BinaryIO) -> tuple[str, tuple[int, int, int]]:
@@ -83,16 +99,17 @@ def package(args: argparse.Namespace) -> None:
         with (args.bundle.open("rb", buffering=0) as stream,
               zipfile.ZipFile(args.tencent_symbols) as tencent, zipfile.ZipFile(args.mozilla_symbols) as mozilla):
             identity = bundle_identity(stream)
-            sidecars: Mapping[str, tuple[zipfile.ZipFile, zipfile.ZipInfo]] = {
+            sources = {
                 name: (archive, member)
                 for archive, expected in ((tencent, TENCENT_MEMBERS), (mozilla, MOZILLA_MEMBERS))
                 for name, member in zip_inventory(archive, expected).items()
             }
             with zipfile.ZipFile(stream) as bundle, zipfile.ZipFile(scratch / ZIP_NAME, "w") as packed:
                 owned, unmatched = bundle_inventory(bundle)
+                sources.update((name, (bundle, entry)) for name, entry in listening_symbols(bundle).items())
                 for name, entry in sorted(owned.items()):
                     copy_member(bundle, entry, runtime)
-                    copy_member(*sidecars[name], symbols)
+                    copy_member(*sources[name], symbols)
                     abi, library = name.split("/")
                     try:
                         evidence = verify_elf_pair(llvm_bin, abi, runtime, symbols, debug_directory)

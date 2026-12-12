@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.*
@@ -444,6 +445,44 @@ class SherpaSpeechCaptureEngineTest {
             assertEquals(if (optedIn) listOf("draft", "final") else listOf("final"), events.map { it.first })
             if (optedIn) assertArrayEquals(speech.copyOf(62 * frame), events.first().second)
             assertArrayEquals(speech, events.last().second)
+        }
+    }
+
+    @Test fun cancellationBeforeFirstDispatchReleasesMicrophoneAndSegmenter() = runTest {
+        val record = Recorder()
+        val source = AndroidMicrophoneSource({ true }, AudioRecordBoundaryFactory { record })
+        val segmenter = Segmenter { assertEquals(1, record.releases.get()) }
+        val engine = SherpaSpeechCaptureEngine(
+            source, { segmenter }, readerDispatcher = StandardTestDispatcher(testScheduler),
+        )
+        val observer = Observer()
+        engine.start(observer)
+        assertTrue(record.isRecording)
+        engine.close()
+        assertFalse(record.isRecording)
+        assertEquals(0, record.releases.get())
+        assertEquals(0, segmenter.closes.get())
+        assertEquals(SpeechCaptureFailure.MICROPHONE_UNAVAILABLE,
+            assertThrows(SpeechCaptureException::class.java) { source.open() }.reason)
+
+        // The reader was cancelled while still queued. Its finally block must still run.
+        engine.closeAndJoin()
+        assertEquals(0, record.reads.get())
+        assertEquals(1, record.releases.get())
+        assertEquals(1, segmenter.closes.get())
+        assertFalse(observer.live.isCompleted)
+        assertTrue(observer.final.isEmpty())
+
+        val next = source.open()
+        try {
+            engine.closeAndJoin()
+            assertTrue(record.isRecording)
+            assertEquals(1, record.releases.get())
+            assertEquals(1, segmenter.closes.get())
+            assertEquals(SpeechCaptureFailure.MICROPHONE_UNAVAILABLE,
+                assertThrows(SpeechCaptureException::class.java) { source.open() }.reason)
+        } finally {
+            next.release()
         }
     }
 
