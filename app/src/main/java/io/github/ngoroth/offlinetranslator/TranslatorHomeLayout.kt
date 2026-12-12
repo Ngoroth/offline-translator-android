@@ -1,6 +1,8 @@
 package io.github.ngoroth.offlinetranslator
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -54,7 +56,7 @@ private fun TranslatorHomeControls(
             }
         } else {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                Modifier.fillMaxWidth().padding(horizontal = if (maxWidth < 400.dp) 12.dp else 20.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 HomeModeSegments(mode, onModeChanged, compact, Modifier.weight(1f))
@@ -78,24 +80,29 @@ private fun HomeModeSegments(
         top = defaultPadding.calculateTopPadding(),
         end = 8.dp,
         bottom = defaultPadding.calculateBottomPadding(),
-    ) else defaultPadding
-    SingleChoiceSegmentedButtonRow(modifier.height(IntrinsicSize.Min)) {
+    ) else PaddingValues(horizontal = 4.dp)
+    val row = if (compact) modifier else modifier.horizontalScroll(rememberScrollState())
+    SingleChoiceSegmentedButtonRow(row.height(IntrinsicSize.Min)) {
         HomeMode.entries.forEachIndexed { index, tab ->
-            SegmentedButton(
-                selected = mode == tab,
-                onClick = { onModeChanged(tab) },
-                shape = SegmentedButtonDefaults.itemShape(index, HomeMode.entries.size),
-                modifier = Modifier.fillMaxHeight(),
-                contentPadding = padding,
-                icon = {},
-            ) {
-                Text(
-                    stringResource(tab.label),
-                    modifier = if (compact) Modifier.fillMaxWidth() else Modifier,
-                    textAlign = TextAlign.Center,
-                    maxLines = if (compact) Int.MAX_VALUE else 2,
-                )
+            val segment: @Composable () -> Unit = {
+                SegmentedButton(
+                    selected = mode == tab,
+                    onClick = { onModeChanged(tab) },
+                    shape = SegmentedButtonDefaults.itemShape(index, HomeMode.entries.size),
+                    modifier = Modifier.fillMaxHeight(),
+                    contentPadding = padding,
+                    icon = {},
+                ) {
+                    Text(
+                        stringResource(tab.label),
+                        modifier = if (compact) Modifier.fillMaxWidth() else Modifier.width(IntrinsicSize.Max),
+                        textAlign = TextAlign.Center,
+                        maxLines = if (compact) Int.MAX_VALUE else 1,
+                    )
+                }
             }
+            // Only the compact layout needs the equal weights supplied by SegmentedButton.
+            if (compact) segment() else Box { segment() }
         }
     }
 }

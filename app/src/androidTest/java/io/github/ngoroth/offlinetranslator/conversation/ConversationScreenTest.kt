@@ -438,6 +438,40 @@ class ConversationScreenTest {
         assertPanel()
     }
 
+    @Test fun phoneHomeControlsKeepEnglishModeLabelsOnOneLine() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val configuration = Configuration(context.resources.configuration).apply {
+            setLocales(LocaleList(Locale.ENGLISH))
+            fontScale = 1f
+        }
+        val localized = context.createConfigurationContext(configuration)
+        compose.setContent {
+            CompositionLocalProvider(LocalConfiguration provides configuration, LocalContext provides localized,
+                LocalResources provides localized.resources, LocalDensity provides Density(LocalDensity.current.density, 1f)) {
+                MaterialTheme {
+                    Box(Modifier.width(360.dp)) {
+                        TranslatorHomeLayout(HomeMode.Conversation, {}, {}, { it() }, {}, { it() })
+                    }
+                }
+            }
+        }
+        val buttons = HomeMode.entries.map { tab ->
+            val label = localized.getString(tab.label)
+            val layouts = mutableListOf<TextLayoutResult>()
+            compose.onNodeWithText(label, useUnmergedTree = true)
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { assertTrue(it(layouts)) }
+            assertEquals(label, 1, layouts.single().lineCount)
+            val layout = layouts.single()
+            assertTrue("$label: ${layout.size}, paragraph ${layout.multiParagraph.width}x${layout.multiParagraph.height}",
+                !layout.hasVisualOverflow)
+            compose.onNode(hasText(label) and hasClickAction()).assertIsDisplayed()
+                .assertHeightIsAtLeast(48.dp).getUnclippedBoundsInRoot()
+        }
+        assertTrue(buttons.all { it.top == buttons.first().top && it.bottom == buttons.first().bottom })
+        val settings = compose.onNodeWithTag("settings_button").assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue(buttons.last().right <= settings.left)
+    }
+
     @Test fun compactLargeFontHomeControlsWrapAndAlignWhileStayingReachable() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val configuration = Configuration(context.resources.configuration).apply {
