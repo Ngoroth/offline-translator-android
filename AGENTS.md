@@ -61,6 +61,12 @@ regardless of the conversation language. Preserve intentional localized UI text
 and language-specific test inputs. Do not rewrite the thesaurus outside its
 dedicated maintenance skill.
 
+## Replies to the user
+
+Reply in Russian. Use [GOST R 58049-2017, section 8.2](https://meganorm.ru/mega_doc/norm/gost-r_gosudarstvennyj-standart/12/gost_r_58049-2017_natsionalnyy_standart_rossiyskoy.html#Par234) as the style guide for Simplified Technical Russian. This rule applies to chat, not to repository files.
+
+Give the answer or result first. Use short sentences and one term per concept. Give one action per instruction. Omit repeated summaries and background unless the user asks. Keep necessary warnings.
+
 ## UI Copy
 
 - Keep default screens, action hints, and settings concise: short labels or one brief sentence, not explanatory paragraphs.
