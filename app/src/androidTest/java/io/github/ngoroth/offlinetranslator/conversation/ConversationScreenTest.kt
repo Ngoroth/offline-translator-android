@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -60,6 +61,9 @@ import androidx.compose.ui.test.assertIsSelected
 import io.github.ngoroth.offlinetranslator.core.SpeechOutputReadiness
 import io.github.ngoroth.offlinetranslator.core.SpeechRecognitionReadiness
 import android.content.ContextWrapper
+import android.graphics.Insets
+import android.view.View
+import android.view.WindowInsets
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.LocaleList
@@ -440,6 +444,8 @@ class ConversationScreenTest {
 
     @Test fun phoneHomeControlsKeepEnglishModeLabelsOnOneLine() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val width = mutableStateOf(360.dp)
+        val mode = mutableStateOf(HomeMode.Conversation)
         val configuration = Configuration(context.resources.configuration).apply {
             setLocales(LocaleList(Locale.ENGLISH))
             fontScale = 1f
@@ -449,12 +455,24 @@ class ConversationScreenTest {
             CompositionLocalProvider(LocalConfiguration provides configuration, LocalContext provides localized,
                 LocalResources provides localized.resources, LocalDensity provides Density(LocalDensity.current.density, 1f)) {
                 MaterialTheme {
-                    Box(Modifier.width(360.dp)) {
-                        TranslatorHomeLayout(HomeMode.Conversation, {}, {}, { it() }, {}, { it() })
+                    Box(Modifier.width(width.value)) {
+                        TranslatorHomeLayout(mode.value, {}, {}, { it() }, {}, { it() })
                     }
                 }
             }
         }
+        for (screenWidth in listOf(360.dp, 412.dp, 680.dp)) {
+            for (selected in HomeMode.entries) {
+                compose.runOnIdle {
+                    width.value = screenWidth
+                    mode.value = selected
+                }
+                assertHomeRow(localized)
+            }
+        }
+    }
+
+    private fun assertHomeRow(localized: android.content.Context) {
         val buttons = HomeMode.entries.map { tab ->
             val label = localized.getString(tab.label)
             val layouts = mutableListOf<TextLayoutResult>()
@@ -469,7 +487,54 @@ class ConversationScreenTest {
         }
         assertTrue(buttons.all { it.top == buttons.first().top && it.bottom == buttons.first().bottom })
         val settings = compose.onNodeWithTag("settings_button").assertIsDisplayed().getUnclippedBoundsInRoot()
-        assertTrue(buttons.last().right <= settings.left)
+        val gap = settings.left - buttons.last().right
+        assertTrue("Unexpected space between modes and settings: $gap", gap in 7.dp..9.dp)
+    }
+
+    @Test fun conversationFooterPaintsBehindNavigationWithoutCoveringActions() {
+        val state = mutableStateOf(ConversationState())
+        lateinit var view: View
+        compose.setContent {
+            view = LocalView.current
+            Box(Modifier.testTag("conversation_window")) {
+                Screen(state.value, ConversationPreparation.IDLE, true)
+            }
+        }
+        val window = compose.onNodeWithTag("conversation_window")
+        val action = compose.onNodeWithTag(ConversationTestTags.SESSION_ACTION)
+        val navigation = WindowInsets.Type.navigationBars()
+        fun setBottomInset(px: Int) {
+            compose.runOnIdle {
+                view.dispatchApplyWindowInsets(WindowInsets.Builder(view.rootWindowInsets)
+                    .setInsets(navigation, Insets.of(0, 0, 0, px))
+                    .setVisible(navigation, px > 0).build())
+            }
+        }
+        val inset = with(compose.density) { 32.dp.roundToPx() }
+        for (screen in listOf(
+            ConversationState(),
+            ConversationState(sessionActive = true, captureActive = true, phase = ConversationPhase.LISTENING),
+            ConversationState(sessionActive = true, phase = ConversationPhase.TRANSLATING),
+        )) {
+            compose.runOnIdle { state.value = screen }
+            setBottomInset(0)
+            val initial = action.fetchSemanticsNode().boundsInRoot
+            setBottomInset(inset)
+            val button = action.assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            assertEquals("Controls must move above navigation", initial.bottom - inset, button.bottom, 1f)
+            val bitmap = window.captureToImage().asAndroidBitmap()
+            try {
+                val footer = bitmap.getPixel(1, button.center.y.toInt())
+                assertTrue("Expected a distinct footer in ${screen.phase}", footer != bitmap.getPixel(1, 1))
+                for (x in listOf(1, bitmap.width / 2, bitmap.width - 2)) {
+                    for (y in bitmap.height - inset until bitmap.height) {
+                        assertEquals("Footer gap in ${screen.phase} at ($x, $y)", footer, bitmap.getPixel(x, y))
+                    }
+                }
+            } finally {
+                bitmap.recycle()
+            }
+        }
     }
 
     @Test fun compactLargeFontHomeControlsWrapAndAlignWhileStayingReachable() {

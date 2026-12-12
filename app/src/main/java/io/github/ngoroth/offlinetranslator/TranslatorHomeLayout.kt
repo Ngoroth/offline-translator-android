@@ -7,6 +7,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -83,8 +84,8 @@ private fun HomeModeSegments(
     ) else PaddingValues(horizontal = 4.dp)
     val row = if (compact) modifier else modifier.horizontalScroll(rememberScrollState())
     SingleChoiceSegmentedButtonRow(row.height(IntrinsicSize.Min)) {
-        HomeMode.entries.forEachIndexed { index, tab ->
-            val segment: @Composable () -> Unit = {
+        val segments: @Composable () -> Unit = {
+            HomeMode.entries.forEachIndexed { index, tab ->
                 SegmentedButton(
                     selected = mode == tab,
                     onClick = { onModeChanged(tab) },
@@ -101,8 +102,31 @@ private fun HomeModeSegments(
                     )
                 }
             }
-            // Only the compact layout needs the equal weights supplied by SegmentedButton.
-            if (compact) segment() else Box { segment() }
+        }
+        if (compact) {
+            segments()
+        } else {
+            // Keep each localized label intact and share only the spare width.
+            Layout(content = segments) { buttons, constraints ->
+                val overlap = SegmentedButtonDefaults.BorderWidth.roundToPx()
+                val widths = IntArray(buttons.size) { buttons[it].maxIntrinsicWidth(constraints.maxHeight) }
+                val naturalWidth = widths.sum() - overlap * (buttons.size - 1)
+                val width = if (constraints.hasBoundedWidth) constraints.maxWidth else naturalWidth
+                var spare = width - naturalWidth
+                val places = buttons.mapIndexed { index, button ->
+                    val extra = spare / (buttons.size - index)
+                    spare -= extra
+                    val size = widths[index] + extra
+                    button.measure(constraints.copy(minWidth = size, maxWidth = size))
+                }
+                layout(width, places.maxOf { it.height }) {
+                    var x = 0
+                    places.forEach {
+                        it.placeRelative(x, 0)
+                        x += it.width - overlap
+                    }
+                }
+            }
         }
     }
 }

@@ -491,9 +491,8 @@ fun ConversationScreen(
             }
         }
         }
-        // Inset padding is outside the Surface fill, so the backdrop paints behind the navigation bar.
-        Surface(modifier = Modifier.navigationBarsPadding(), color = footer, tonalElevation = if (footer == backdrop) 3.dp else 0.dp) {
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Surface(color = footer, tonalElevation = if (footer == backdrop) 3.dp else 0.dp) {
+            Column(Modifier.fillMaxWidth().navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Column(
                     Modifier.widthIn(max = 680.dp).fillMaxWidth()
                         .padding(horizontal = 12.dp, vertical = if (compactHeight) 4.dp else 8.dp),

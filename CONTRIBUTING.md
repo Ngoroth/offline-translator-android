@@ -22,6 +22,8 @@ Host checks run for branch pushes, pull requests and manual dispatch. Tag-only p
 
 The app compiles against API 37, targets API 36, requires API 34 (Android 14), and packages `arm64-v8a` and `x86_64`. Explicit native preparation and build/dependency downloads require network access on a clean checkout; host checks need neither translation/speech model weights nor an emulator.
 
+After the host checks, CI runs three layout checks on a separate API 35 emulator. They check the spacing between mode buttons and Settings, large-font wrapping and the Conversation footer behind system navigation. To run these checks locally on a prepared emulator, install both debug APKs and run `ConversationScreenTest` with `androidx.test.runner.AndroidJUnitRunner`. No speech or translation models are required.
+
 ## Baseline host checks
 
 Before changing behavior, record the relevant baseline and distinguish existing failures from regressions. Use the same commands afterward and report the actual result, including any failure or blocked check. Do not suppress checks or replace a failed fixture to manufacture a pass.

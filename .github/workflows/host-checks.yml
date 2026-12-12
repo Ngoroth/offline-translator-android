@@ -131,6 +131,31 @@ jobs:
         shell: bash
         run: bash ./gradlew -p build-logic test --no-daemon --console=plain
 
+      - name: Check home layout on an Android emulator
+        timeout-minutes: 12
+        shell: bash
+        run: |
+          set -euo pipefail
+          image='system-images;android-35;default;x86_64'
+          sdkmanager 'emulator' "$image"
+          echo no | avdmanager create avd -n layout -k "$image" -d pixel_6
+          sudo chown "$USER" /dev/kvm
+          "$ANDROID_HOME/emulator/emulator" -avd layout -port 5554 -no-window -no-audio \
+            -no-boot-anim -no-snapshot -gpu swiftshader -accel on > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          trap 'adb -s emulator-5554 emu kill || true' EXIT
+          export ANDROID_SERIAL=emulator-5554
+          timeout 240 bash -c 'adb wait-for-device; until [[ $(adb shell getprop sys.boot_completed) == 1 ]]; do sleep 2; done' \
+            || { tail -100 "$RUNNER_TEMP/emulator.log"; exit 1; }
+          adb shell wm dismiss-keyguard
+          adb install -t app/build/outputs/apk/debug/app-debug.apk
+          adb install -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          package=io.github.ngoroth.offlinetranslator
+          suite="$package.conversation.ConversationScreenTest"
+          tests="$suite#phoneHomeControlsKeepEnglishModeLabelsOnOneLine,$suite#compactLargeFontHomeControlsWrapAndAlignWhileStayingReachable,$suite#conversationFooterPaintsBehindNavigationWithoutCoveringActions"
+          adb shell am instrument -w -e class "$tests" "$package.test/androidx.test.runner.AndroidJUnitRunner" \
+            | tee "$RUNNER_TEMP/layout-tests.log"
+          grep -Fq 'OK (3 tests)' "$RUNNER_TEMP/layout-tests.log"
+
       - name: Retain host reports
         if: ${{ always() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
