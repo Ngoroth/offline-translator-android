@@ -16,7 +16,7 @@ import zipfile
 TENCENT_MEMBERS = frozenset({
     "arm64-v8a/libtencent_cpu_features.so", "x86_64/libtencent_cpu_features.so",
     "arm64-v8a/libtencent_jni.so", "x86_64/libtencent_jni.so",
-    "arm64-v8a/libtencent_jni_simd.so",
+    "arm64-v8a/libtencent_jni_simd.so", "x86_64/libtencent_jni_simd.so",
 })
 MOZILLA_MEMBERS = frozenset({"arm64-v8a/libmozilla_jni.so", "x86_64/libmozilla_jni.so"})
 ELF_MACHINE = {"arm64-v8a": 183, "x86_64": 62}

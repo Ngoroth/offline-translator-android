@@ -16,7 +16,7 @@ import zipfile
 SCRIPT = Path(__file__).with_name("package-native-debug-symbols.py")
 TENCENT = (
     "arm64-v8a/libtencent_cpu_features.so", "arm64-v8a/libtencent_jni.so", "arm64-v8a/libtencent_jni_simd.so",
-    "x86_64/libtencent_cpu_features.so", "x86_64/libtencent_jni.so",
+    "x86_64/libtencent_cpu_features.so", "x86_64/libtencent_jni.so", "x86_64/libtencent_jni_simd.so",
 )
 MOZILLA = ("arm64-v8a/libmozilla_jni.so", "x86_64/libmozilla_jni.so")
 THIRD_PARTY = ("base/lib/arm64-v8a/libthird.so", "feature/lib/x86_64/libother.so")
