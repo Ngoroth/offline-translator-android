@@ -1,6 +1,7 @@
 package io.github.ngoroth.offlinetranslator.runtime
 
 import io.github.ngoroth.offlinetranslator.core.*
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -13,6 +14,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -53,22 +56,55 @@ class RuntimeOwnerController(private val scope: CoroutineScope) {
 
     suspend fun <T : RuntimeOwner> replace(build: suspend () -> T): T {
         cancelArtifactUpdate()
-        return control.withLock {
-            teardownFailure?.let { throw it }
-            exclusive = true
-            mutableBusy.value = true
-            try {
+        return checkNotNull(admit(replaceCurrent = true, isFresh = { true }, build = build))
+    }
+
+    /** An initial mount may replace only the predecessor it observed. Later opens never steal. */
+    internal suspend fun <T : RuntimeOwner> open(
+        initialVersion: Long?, isFresh: () -> Boolean, build: suspend () -> T,
+    ): T? = if (initialVersion == null) createIfUnowned({ isFresh() }, build)
+    else admit(replaceCurrent = true, initialVersion = initialVersion, isFresh = { isFresh() }, build = build)
+
+    private suspend fun <T : RuntimeOwner> admit(
+        replaceCurrent: Boolean, initialVersion: Long? = null, isFresh: suspend () -> Boolean, build: suspend () -> T,
+    ): T? = control.withLock {
+        coroutineContext.ensureActive()
+        if (replaceCurrent) teardownFailure?.let { throw it }
+        if (mutableTeardownFailed.value || (current != null &&
+                (!replaceCurrent || initialVersion != null && initialVersion != ownershipVersion.value))) return@withLock null
+        if (!isFresh()) return@withLock null
+        coroutineContext.ensureActive()
+        exclusive = true
+        mutableBusy.value = true
+        try {
+            if (current != null) {
                 closeCurrent().getOrThrow()
                 coroutineContext.ensureActive()
-                val owner = build()
-                current = owner
-                mutableOwnershipVersion.value++
-                observation = scope.launch { owner.activity.collect { mutableBusy.value = mutableTeardownFailed.value || exclusive || owner.isBusy } }
-                owner
-            } finally {
-                exclusive = false
-                mutableBusy.value = mutableTeardownFailed.value || (current?.isBusy ?: false)
+                if (!isFresh()) return@withLock null
+                coroutineContext.ensureActive()
             }
+            val owner = build()
+            try {
+                coroutineContext.ensureActive()
+                val fresh = isFresh()
+                coroutineContext.ensureActive()
+                if (fresh) {
+                    current = owner
+                    mutableOwnershipVersion.value++
+                    observation = scope.launch {
+                        owner.activity.collect { mutableBusy.value = mutableTeardownFailed.value || exclusive || owner.isBusy }
+                    }
+                    return@withLock owner
+                }
+            } catch (failure: Throwable) {
+                closeOwner(owner).exceptionOrNull()?.let { appendReleaseFailure(failure, it) }
+                throw failure
+            }
+            closeOwner(owner).getOrThrow()
+            null
+        } finally {
+            exclusive = false
+            mutableBusy.value = mutableTeardownFailed.value || (current?.isBusy ?: false)
         }
     }
 
@@ -170,22 +206,15 @@ class RuntimeOwnerController(private val scope: CoroutineScope) {
     suspend fun <T : RuntimeOwner> createIfUnowned(
         isFresh: suspend () -> Boolean,
         build: suspend () -> T,
-    ): T? = control.withLock {
+    ): T? = admit(replaceCurrent = false, isFresh = isFresh, build = build)
+
+    /** A rejected factory is not contention. Only a live competing owner warrants a wait. */
+    internal suspend fun awaitRelease(version: Long, isFresh: () -> Boolean): Boolean {
+        if (!isFresh() || teardownFailed.value) return false
+        if (version == ownershipVersion.value && current == null) return false
+        combine(ownershipVersion, teardownFailed) { next, failed -> next != version || failed }.first { it }
         coroutineContext.ensureActive()
-        if (current != null || mutableTeardownFailed.value || !isFresh()) return@withLock null
-        coroutineContext.ensureActive()
-        exclusive = true
-        mutableBusy.value = true
-        try {
-            val owner = build()
-            current = owner
-            mutableOwnershipVersion.value++
-            observation = scope.launch { owner.activity.collect { mutableBusy.value = mutableTeardownFailed.value || exclusive || owner.isBusy } }
-            owner
-        } finally {
-            exclusive = false
-            mutableBusy.value = mutableTeardownFailed.value || (current?.isBusy ?: false)
-        }
+        return !teardownFailed.value && isFresh()
     }
 
     suspend fun release(owner: RuntimeOwner) {
@@ -236,14 +265,26 @@ class RuntimeOwnerController(private val scope: CoroutineScope) {
 
     private suspend fun closeCurrent(interruptionFailure: Throwable? = null): Result<Unit> {
         teardownFailure?.let { return Result.failure(it) }
-        val old = current
+        val old = current ?: return Result.success(Unit)
+        val result = closeOwner(old, interruptionFailure)
+        if (result.isSuccess) {
+            observation?.cancel()
+            observation = null
+            current = null
+            mutableOwnershipVersion.value++
+        }
+        return result
+    }
+
+    /** Also used for a stale, unpublished build while the same gate is still held. */
+    private suspend fun closeOwner(old: RuntimeOwner, interruptionFailure: Throwable? = null): Result<Unit> {
         var failure = interruptionFailure
-        try { old?.interrupt() } catch (interrupted: Throwable) {
+        try { old.interrupt() } catch (interrupted: Throwable) {
             failure = appendReleaseFailure(failure, interrupted)
         }
         try {
-            withContext(NonCancellable) { old?.closeAndJoin() }
-                ?.exceptionOrNull()?.let { failure = appendReleaseFailure(failure, it) }
+            withContext(NonCancellable) { old.closeAndJoin() }
+                .exceptionOrNull()?.let { failure = appendReleaseFailure(failure, it) }
         } catch (closing: Throwable) {
             failure = appendReleaseFailure(failure, closing)
         }
@@ -253,11 +294,74 @@ class RuntimeOwnerController(private val scope: CoroutineScope) {
             mutableBusy.value = true
             return Result.failure(it)
         }
-        observation?.cancel()
-        observation = null
-        current = null
-        if (old != null) mutableOwnershipVersion.value++
         return Result.success(Unit)
+    }
+}
+
+/** One mount's admission right; mode state and presentation never leave the route. */
+internal class RuntimeOwnerTransition(private val owners: RuntimeOwnerController) {
+    private var initialVersion: Long? = owners.ownershipVersion.value
+
+    suspend fun <T : RuntimeOwner> open(
+        isFresh: () -> Boolean,
+        dispose: (suspend () -> Unit)? = null,
+        create: suspend (Long?) -> T?,
+        publish: (T) -> Unit,
+        unavailable: () -> Unit,
+    ) {
+        if (!isFresh()) return
+        val observed = initialVersion
+        initialVersion = null
+        try {
+            if (dispose != null) withContext(NonCancellable) { dispose() }
+            coroutineContext.ensureActive()
+            if (!isFresh()) return
+            val owner = create(observed)
+            if (owner != null) {
+                try {
+                    coroutineContext.ensureActive()
+                    if (isFresh() && owners.isCurrent(owner)) {
+                        publish(owner)
+                        return
+                    }
+                } catch (failure: Throwable) {
+                    try { owners.release(owner) } catch (closing: Throwable) { appendReleaseFailure(failure, closing) }
+                    throw failure
+                }
+                owners.release(owner)
+                return
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Only current failures are visible. A failed release is sticky on the controller.
+        }
+        coroutineContext.ensureActive()
+        if (isFresh()) unavailable()
+    }
+
+    /** Start undispatched so revocation precedes the next UI event. Never await release under the gate. */
+    suspend fun changeLanguagePair(
+        isFresh: () -> Boolean,
+        dispose: suspend () -> Unit,
+        save: suspend () -> Boolean,
+        saveFailed: () -> Unit,
+    ) {
+        initialVersion = null
+        coroutineContext.ensureActive()
+        if (!isFresh() || owners.artifactUpdateReserved.value) return
+        try {
+            withContext(NonCancellable) { dispose() }
+            coroutineContext.ensureActive()
+            if (!isFresh() || owners.teardownFailed.value) return
+            if (save()) return
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // A stale save cannot report an error on the next selection.
+        }
+        coroutineContext.ensureActive()
+        if (!owners.teardownFailed.value && isFresh()) saveFailed()
     }
 }
 
@@ -358,7 +462,7 @@ internal class ListeningRuntimeOwner(
         }
         override fun close() { recognition?.close() }
     }
-    val pipeline = SpeechToTextPipeline(capture, directed, models, translation, scope, continueOnSegmentFailure = true,
+    val pipeline = SpeechToTextPipeline(capture, directed, models, translation, scope, policy = SpeechSegmentPolicy.Listening,
         listeningDraftTranslation = translation, listeningStream = streaming, streamObserver = streamObserver,
         initialListeningPreview = initialPreview, overlapListeningStages = overlapListeningStages)
     init {
@@ -372,7 +476,17 @@ internal class ListeningRuntimeOwner(
     private val closeLock = Mutex()
     private var result: Result<Unit>? = null
 
-    override fun interrupt() { pipeline.revoke(); scope.cancel() }
+    // The mounted route must see the last visible rows before controller-driven teardown clears them.
+    @Volatile var onRevoked: ((SpeechPipelineState) -> Unit)? = null
+
+    override fun interrupt() {
+        onRevoked?.let { snapshot ->
+            onRevoked = null
+            snapshot(pipeline.state.value)
+        }
+        pipeline.revoke()
+        scope.cancel()
+    }
     override suspend fun closeAndJoin(): Result<Unit> = withContext(NonCancellable) {
         closeLock.withLock {
             result?.let { return@withLock it }

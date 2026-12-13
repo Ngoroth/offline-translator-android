@@ -72,7 +72,8 @@ internal class FullPathRunner(
             override fun close()=Unit
         }
         val resources = EvaluationSession.speechResources(store)
-        val pipeline = SpeechToTextPipeline(capture,measuringAsr,resources,translation,scope)
+        val pipeline = SpeechToTextPipeline(capture,measuringAsr,resources,translation,scope,
+            policy = SpeechSegmentPolicy.Evaluation)
         try {
             require(pipeline.start(direction)); pipeline.stop()
             val state = withTimeout(30000) { pipeline.state.first { !it.sessionActive || it.phase == SpeechPipelinePhase.ERROR } }

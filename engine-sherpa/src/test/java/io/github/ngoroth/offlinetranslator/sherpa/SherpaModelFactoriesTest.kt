@@ -75,7 +75,7 @@ class SherpaModelFactoriesTest {
 
     @Test fun selectedSilenceChangesActualVadDurationWithoutChangingOtherNativeParameters() {
         val definition = catalog().model("vad-silero-6.2.2")
-        for (silence in listOf(300, 700, 1500)) {
+        for (silence in listOf(300, 700, 731, 1500)) {
             val config = SherpaModelFactories.vadConfig(definition, ::path, silence)
             assertEquals(silence / 1000f, config.sileroVadModelConfig.minSilenceDuration, 0f)
             assertEquals(.5f, config.sileroVadModelConfig.threshold, 0f)
@@ -110,6 +110,7 @@ class SherpaModelFactoriesTest {
         }
         assertEquals(.75f, SherpaModelFactories.synthesisSpeed(75), 0f)
         assertEquals(1f, SherpaModelFactories.synthesisSpeed(100), 0f)
+        assertEquals(1.03f, SherpaModelFactories.synthesisSpeed(103), 0f)
         assertEquals(1.25f, SherpaModelFactories.synthesisSpeed(125), 0f)
         assertThrows(IllegalArgumentException::class.java) { SherpaModelFactories.synthesisSpeed(74) }
         assertThrows(IllegalArgumentException::class.java) { SherpaModelFactories.synthesisSpeed(126) }

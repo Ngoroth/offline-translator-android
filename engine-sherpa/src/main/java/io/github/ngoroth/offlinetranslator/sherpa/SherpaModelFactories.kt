@@ -4,6 +4,8 @@ import android.content.Context
 import io.github.ngoroth.offlinetranslator.core.SpeechModelRole
 import io.github.ngoroth.offlinetranslator.core.LanguagePair
 import io.github.ngoroth.offlinetranslator.core.SpeechSegment
+import io.github.ngoroth.offlinetranslator.core.TTS_SPEED_PERCENT_RANGE
+import io.github.ngoroth.offlinetranslator.core.VAD_MIN_SILENCE_MS_RANGE
 import io.github.ngoroth.offlinetranslator.speechmodels.SpeechModelDefinition
 import io.github.ngoroth.offlinetranslator.speechmodels.SpeechModelRef
 import io.github.ngoroth.offlinetranslator.speechmodels.SpeechModelStore
@@ -104,7 +106,7 @@ object SherpaModelFactories {
 
     fun vadConfig(definition: SpeechModelDefinition, paths: (SpeechModelRef) -> String, vadMinSilenceMs: Int): VadModelConfig {
         require(definition.role == SpeechModelRole.VAD && definition.sampleRateHz == SpeechSegment.SAMPLE_RATE_HZ)
-        require(vadMinSilenceMs in 300..1500)
+        require(vadMinSilenceMs in VAD_MIN_SILENCE_MS_RANGE)
         val adapter = definition.adapter as? SherpaSpeechModelAdapter.Silero ?: error("Model is not a VAD")
         require(adapter.windowSize == SherpaSpeechSegmenter.FRAME_SAMPLES)
         return VadModelConfig(
@@ -226,7 +228,7 @@ object SherpaModelFactories {
     }
 
     internal fun synthesisSpeed(speedPercent: Int): Float {
-        require(speedPercent in 75..125)
+        require(speedPercent in TTS_SPEED_PERCENT_RANGE)
         return speedPercent / 100f
     }
 

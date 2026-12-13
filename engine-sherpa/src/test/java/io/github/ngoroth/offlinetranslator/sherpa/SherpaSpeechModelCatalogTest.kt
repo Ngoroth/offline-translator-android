@@ -1,11 +1,9 @@
 package io.github.ngoroth.offlinetranslator.sherpa
 
-import io.github.ngoroth.offlinetranslator.core.ConversationSessionConfig
 import io.github.ngoroth.offlinetranslator.core.LanguageCatalog
 import io.github.ngoroth.offlinetranslator.core.LanguageId
+import io.github.ngoroth.offlinetranslator.core.LanguagePair
 import io.github.ngoroth.offlinetranslator.core.SpeechModelRole
-import io.github.ngoroth.offlinetranslator.core.SpeechOutputBackend
-import io.github.ngoroth.offlinetranslator.core.SpeechRecognitionBackend
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -22,9 +20,10 @@ class SherpaSpeechModelCatalogTest {
         val dependencies = catalog.requiredPackages(setOf(modelId))
         assertEquals(setOf("whisper-small-multilingual-int8-encoder", "whisper-small-multilingual-int8-decoder",
             "whisper-small-multilingual-int8-tokens"), dependencies)
-        for (languages in listOf(listOf("nl", "en"), listOf("en", "nl"), listOf("nl", "ru"),
-            listOf("ru", "nl"), listOf("ru", "en"), listOf("en", "ru"))) {
-            val selected = WhisperConversationRecognitionEngine.selectedDefinition(catalog, config(languages))
+        for ((source, target) in listOf("nl" to "en", "en" to "nl", "nl" to "ru",
+            "ru" to "nl", "ru" to "en", "en" to "ru")) {
+            val pair = LanguagePair(LanguageId(source), LanguageId(target))
+            val selected = WhisperConversationRecognitionEngine.selectedDefinition(catalog, pair)
             assertEquals(dependencies, catalog.requiredPackages(setOf(selected.id)))
         }
         assertEquals(LanguageCatalog.entries.mapTo(linkedSetOf()) { it.id }, catalog.model(modelId).languages)
@@ -72,7 +71,7 @@ class SherpaSpeechModelCatalogTest {
     }
 
     @Test fun selectedWhisperCannotUseMissingWrongFamilyOrUnsupportedSessionModel() {
-        val selectedConfig = config(listOf("en", "nl"))
+        val pair = LanguagePair(LanguageCatalog.ENGLISH, LanguageCatalog.DUTCH)
         val missing = document()
         val models = missing.getJSONArray("models")
         for (index in 0 until models.length()) {
@@ -82,21 +81,18 @@ class SherpaSpeechModelCatalogTest {
             }
         }
         assertThrows(IllegalArgumentException::class.java) {
-            WhisperConversationRecognitionEngine.selectedDefinition(parse(missing), selectedConfig)
+            WhisperConversationRecognitionEngine.selectedDefinition(parse(missing), pair)
         }
         val wrongFamily = document()
         val old = model(wrongFamily, "asr-en-whisper-tiny.en")
         whisper(wrongFamily).put("adapter", old.getJSONObject("adapter")).put("languages", old.getJSONArray("languages"))
         assertThrows(IllegalStateException::class.java) {
-            WhisperConversationRecognitionEngine.selectedDefinition(parse(wrongFamily), selectedConfig)
+            WhisperConversationRecognitionEngine.selectedDefinition(parse(wrongFamily), pair)
         }
         val unsupported = document()
         whisper(unsupported).put("languages", JSONArray().put("en").put("ru"))
         assertThrows(IllegalArgumentException::class.java) {
-            WhisperConversationRecognitionEngine.selectedDefinition(parse(unsupported), selectedConfig)
-        }
-        assertThrows(IllegalArgumentException::class.java) {
-            WhisperConversationRecognitionEngine.selectedDefinition(parse(document()), config(listOf("en", "nl"), SpeechRecognitionBackend.SYSTEM_OFFLINE))
+            WhisperConversationRecognitionEngine.selectedDefinition(parse(unsupported), pair)
         }
     }
 
@@ -105,14 +101,14 @@ class SherpaSpeechModelCatalogTest {
         val id = "selected-whisper"
         whisper(document).put("id", id).put("languages", JSONArray().put("en").put("ru"))
         val catalog = parse(document)
-        val forward = config(listOf("en", "nl"))
+        val forward = LanguagePair(LanguageCatalog.ENGLISH, LanguageCatalog.DUTCH)
         val selected = WhisperConversationRecognitionEngine.selectedDefinition(catalog, forward, id, listening = true)
         assertEquals(id, selected.id)
         assertThrows(IllegalArgumentException::class.java) {
             WhisperConversationRecognitionEngine.selectedDefinition(catalog, forward, id, listening = false)
         }
         assertThrows(IllegalArgumentException::class.java) {
-            WhisperConversationRecognitionEngine.selectedDefinition(catalog, config(listOf("nl", "en")), id, listening = true)
+            WhisperConversationRecognitionEngine.selectedDefinition(catalog, forward.reverse(), id, listening = true)
         }
     }
 
@@ -233,10 +229,6 @@ class SherpaSpeechModelCatalogTest {
         return (0 until models.length()).map { models.getJSONObject(it) }
             .single { it.getString("id") == WhisperConversationRecognitionEngine.MODEL_ID }
     }
-
-    private fun config(languages: List<String>, backend: SpeechRecognitionBackend = SpeechRecognitionBackend.WHISPER) =
-        ConversationSessionConfig(languages.map { LanguageId(it) }, "test", backend,
-            "vad-silero-6.2.2", 700, 100, SpeechOutputBackend.SYSTEM_OFFLINE)
 
     private fun rejects(document: JSONObject) {
         assertThrows(IllegalArgumentException::class.java) { parse(document) }

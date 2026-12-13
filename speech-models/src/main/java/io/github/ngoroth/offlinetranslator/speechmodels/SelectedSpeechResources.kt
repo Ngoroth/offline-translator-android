@@ -49,18 +49,19 @@ object SelectedSpeechResources {
     /** Only the rolling PCM reader owns ASR installation; segmented sessions have a separate recognizer. */
     fun forListening(
         store: SpeechModelStore,
-        config: ConversationSessionConfig,
+        pair: LanguagePair,
+        vadModelId: String,
         recognitionModelId: String?,
         rolling: Boolean,
     ): ConversationModelRepository {
-        requireModel(store, config.vadModelId, SpeechModelRole.VAD)
-        val selections = linkedSetOf(config.vadModelId)
+        requireModel(store, vadModelId, SpeechModelRole.VAD)
+        val selections = linkedSetOf(vadModelId)
         if (recognitionModelId != null) {
-            val languages = if (rolling) config.languages.toSet() else setOf(config.languages.first())
+            val languages = if (rolling) setOf(pair.source, pair.target) else setOf(pair.source)
             requireModel(store, recognitionModelId, SpeechModelRole.ASR, languages)
             selections += recognitionModelId
         } else require(!rolling) { "Rolling recognition requires an ASR model" }
-        return ListeningResources(store, selections, config.vadModelId, rolling)
+        return ListeningResources(store, selections, vadModelId, rolling)
     }
 
     fun forRecognition(

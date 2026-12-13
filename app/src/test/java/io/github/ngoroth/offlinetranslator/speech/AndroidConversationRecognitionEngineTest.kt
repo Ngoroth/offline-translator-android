@@ -1,10 +1,8 @@
 package io.github.ngoroth.offlinetranslator.speech
 
-import io.github.ngoroth.offlinetranslator.core.AppSettings
 import io.github.ngoroth.offlinetranslator.core.LanguageCatalog
 import io.github.ngoroth.offlinetranslator.core.LanguageId
 import io.github.ngoroth.offlinetranslator.core.LanguagePair
-import io.github.ngoroth.offlinetranslator.core.SpeechRecognitionBackend
 import io.github.ngoroth.offlinetranslator.core.SpeechRecognitionReadiness
 import io.github.ngoroth.offlinetranslator.core.SpeechSegment
 import kotlinx.coroutines.CompletableDeferred
@@ -602,11 +600,11 @@ class AndroidConversationRecognitionEngineTest {
                 AndroidRecognitionServiceIdentity(AndroidRecognitionServices.GOOGLE_COMPONENT, 210683483L,
                     1, AndroidRecognitionServices.GOOGLE_SIGNER))
         }
-        private val config = AppSettings(languagePair = LanguagePair(initial, if (initial == LanguageCatalog.RUSSIAN) LanguageCatalog.ENGLISH else LanguageCatalog.RUSSIAN),
-            speechRecognitionBackend = SpeechRecognitionBackend.SYSTEM_OFFLINE,
-            speechRecognitionService = if (explicit) AndroidRecognitionServices.GOOGLE_COMPONENT else null).conversationConfig()
+        private val pair = LanguagePair(initial,
+            if (initial == LanguageCatalog.RUSSIAN) LanguageCatalog.ENGLISH else LanguageCatalog.RUSSIAN)
         private val dispatcher = StandardTestDispatcher(scope.testScheduler)
-        val engine = AndroidConversationRecognitionEngine(config, platform, dispatcher, dispatcher)
+        val engine = AndroidConversationRecognitionEngine(pair,
+            if (explicit) AndroidRecognitionServices.GOOGLE_COMPONENT else null, platform, dispatcher, dispatcher)
         suspend fun ready() { assertEquals(SpeechRecognitionReadiness.READY, engine.readiness()) }
     }
     private class Platform : AndroidSpeechRecognizerClient {

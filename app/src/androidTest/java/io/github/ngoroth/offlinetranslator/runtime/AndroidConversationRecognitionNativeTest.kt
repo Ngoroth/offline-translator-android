@@ -207,7 +207,7 @@ class AndroidConversationRecognitionNativeTest {
     ) {
         val config = selected(pair, service).copy(translationEngineId = engineId).conversationConfig()
         val store = SpeechModelStore(context, SherpaSpeechModelCatalog.fromAssets(context))
-        val recognition = AndroidConversationRecognitionEngine(context, config)
+        val recognition = AndroidConversationRecognitionEngine(context, pair, config.speechRecognitionService)
         val translation = AppRuntime.get(context).registry.create(engineId, config.pairs)
         val models = SelectedSpeechResources.forConversation(store, config, emptySet())
         val output = ObservedOutput(config)

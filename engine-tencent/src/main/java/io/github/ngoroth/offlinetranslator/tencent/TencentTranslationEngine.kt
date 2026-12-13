@@ -376,8 +376,17 @@ class TencentTranslationEngine internal constructor(
         private const val INITIALIZATION_TIMEOUT_MILLIS = 2 * 60 * 1000L
         private val logger = Logger.getLogger(TencentTranslationEngine::class.java.name)
         val descriptor = TencentTranslationArtifact.CURRENT.descriptor
+        private val supportedLanguages = setOf(
+            LanguageCatalog.ENGLISH, LanguageCatalog.VIETNAMESE, LanguageCatalog.SPANISH,
+            LanguageCatalog.INDONESIAN, LanguageCatalog.ITALIAN, LanguageCatalog.CHINESE,
+            LanguageCatalog.KOREAN, LanguageCatalog.GERMAN, LanguageCatalog.POLISH,
+            LanguageCatalog.PORTUGUESE, LanguageCatalog.RUSSIAN, LanguageCatalog.THAI,
+            LanguageCatalog.TURKISH, LanguageCatalog.FRENCH, LanguageCatalog.HINDI,
+            LanguageCatalog.JAPANESE, LanguageCatalog.DUTCH,
+        )
+
         fun capability(pair: LanguagePair): TranslationCapability =
-            if (pair.source != pair.target && LanguageCatalog.find(pair.source) != null && LanguageCatalog.find(pair.target) != null)
+            if (pair.source != pair.target && pair.source in supportedLanguages && pair.target in supportedLanguages)
                 TranslationCapability.Direct else TranslationCapability.Unsupported
 
         internal fun mapFailure(error: Throwable): TranslationFailure = when (error) {

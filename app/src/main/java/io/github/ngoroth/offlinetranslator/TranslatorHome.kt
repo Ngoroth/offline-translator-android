@@ -20,6 +20,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.ngoroth.offlinetranslator.conversation.ConversationRoute
 import io.github.ngoroth.offlinetranslator.runtime.AppRuntime
+import io.github.ngoroth.offlinetranslator.runtime.ListeningCaptureRequest
 import io.github.ngoroth.offlinetranslator.runtime.ConversationDelegateDecorators
 import io.github.ngoroth.offlinetranslator.core.ConversationSessionConfig
 import io.github.ngoroth.offlinetranslator.core.SpeechCaptureEngine
@@ -36,7 +37,7 @@ internal fun TranslatorHome(
     captureFactory: (SpeechModelStore, ConversationSessionConfig) -> SpeechCaptureEngine =
         AppRuntime.get(LocalContext.current).conversationCaptureFactory,
     screenAwake: ScreenAwake? = null,
-    listeningCaptureFactory: (SpeechModelStore, ConversationSessionConfig) -> SpeechCaptureEngine =
+    listeningCaptureFactory: ListeningCaptureRequest =
         AppRuntime.get(LocalContext.current).listeningCaptureFactory,
     delegateDecorators: ConversationDelegateDecorators? = null,
 ) {
@@ -60,7 +61,7 @@ internal fun TranslatorHome(
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var advancedSettingsOpen by rememberSaveable { mutableStateOf(false) }
     var languageChanging by remember { mutableStateOf(false) }
-    var conversationSurfaceVersion by remember { mutableLongStateOf(0L) }
+    var surfaceVersion by remember { mutableLongStateOf(0L) }
     fun canChangeSurface() = !languageChanging && !runtime.owners.artifactUpdateReserved.value
     val configuration = LocalConfiguration.current
     val interfaceLanguage = remember(context, configuration) { InterfaceLanguage.current(context) }
@@ -79,13 +80,13 @@ internal fun TranslatorHome(
         mode = mode,
         onModeChanged = {
             if (canChangeSurface() && !settingsOpen && mode != it) {
-                conversationSurfaceVersion++
+                surfaceVersion++
                 mode = it
             }
         },
         onOpenSettings = {
             if (!canChangeSurface()) return@TranslatorHomeLayout
-            conversationSurfaceVersion++
+            surfaceVersion++
             interfaceLanguageError = false
             advancedSettingsOpen = false
             settingsVm.beginEditing()
@@ -97,16 +98,16 @@ internal fun TranslatorHome(
                 homeControls = homeControls,
                 onOpenText = {
                     if (canChangeSurface() && !settingsOpen) {
-                        conversationSurfaceVersion++
+                        surfaceVersion++
                         mode = HomeMode.Text
                     }
                 },
                 screenAwake = screenAwake,
-                isActiveSurface = { mode == HomeMode.Conversation && !settingsOpen && !languageChanging },
-                surfaceVersion = { conversationSurfaceVersion },
+                isActiveSurface = { mode == HomeMode.Conversation && !settingsOpen },
+                surfaceVersion = { surfaceVersion },
                 onOpenAdvancedSettings = {
                     if (!canChangeSurface()) return@ConversationRoute
-                    conversationSurfaceVersion++
+                    surfaceVersion++
                     interfaceLanguageError = false
                     advancedSettingsOpen = true
                     settingsVm.beginEditing()
@@ -120,6 +121,7 @@ internal fun TranslatorHome(
                 visible = !settingsOpen, isActiveSurface = { mode == HomeMode.Listening && !settingsOpen },
                 onLanguageTransitionChanged = { languageChanging = it }, onOpenSettings = {
                     if (canChangeSurface()) {
+                        surfaceVersion++
                         advancedSettingsOpen = true
                         settingsVm.beginEditing()
                         settingsOpen = true
@@ -128,7 +130,8 @@ internal fun TranslatorHome(
         },
         textContent = { homeControls ->
             TranslationRoute(homeControls = homeControls, onLanguageTransitionChanged = { languageChanging = it },
-                screenAwake = screenAwake, isArtifactUpdateAllowed = { mode == HomeMode.Text && !settingsOpen && !languageChanging })
+                screenAwake = screenAwake, isActiveSurface = { mode == HomeMode.Text && !settingsOpen },
+                surfaceVersion = { surfaceVersion })
         },
     )
 

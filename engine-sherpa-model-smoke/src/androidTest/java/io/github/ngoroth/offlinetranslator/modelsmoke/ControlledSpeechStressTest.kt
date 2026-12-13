@@ -80,7 +80,8 @@ object ControlledSpeechStressTest {
                         }
                         val resources = EvaluationSession.speechResources(store)
                         val worker = Job(coroutineContext[Job])
-                        val pipeline = SpeechToTextPipeline(capture,recognizer,resources,translation,CoroutineScope(coroutineContext + worker))
+                        val pipeline = SpeechToTextPipeline(capture,recognizer,resources,translation,CoroutineScope(coroutineContext + worker),
+                            policy = SpeechSegmentPolicy.Evaluation)
                         try {
                             require(pipeline.start(direction));capture.awaitComplete();pipeline.stop()
                             val drain = nowNanos()

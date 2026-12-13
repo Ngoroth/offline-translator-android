@@ -43,7 +43,7 @@ class ConversationProductionIntegrationTest {
         val translation = TencentTranslationEngine(defaultConfig.pairs, TencentArtifactPreparation(context))
         val models = SelectedSpeechResources.forConversation(store, defaultConfig,
             setOf(WhisperConversationRecognitionEngine.MODEL_ID))
-        val recognition = WhisperConversationRecognitionEngine(store, defaultConfig)
+        val recognition = WhisperConversationRecognitionEngine(store, defaultConfig.pairFor(defaultConfig.languages.first()))
         try {
             withTimeout(1_200_000) {
                 models.install(speechOutputRequired = true)
@@ -84,7 +84,7 @@ class ConversationProductionIntegrationTest {
         assertEquals(ConversationProofFixtures.CASE_ORDER.toSet(), cases.keys)
         val store = SpeechModelStore(context, SherpaSpeechModelCatalog.fromAssets(context))
         val translation = TencentTranslationEngine(defaultConfig.pairs, TencentArtifactPreparation(context))
-        val recognition = WhisperConversationRecognitionEngine(store, defaultConfig)
+        val recognition = WhisperConversationRecognitionEngine(store, defaultConfig.pairFor(defaultConfig.languages.first()))
         val output = SherpaConversationSpeechOutput(context, store, defaultConfig)
         val models = SelectedSpeechResources.forConversation(store, defaultConfig,
             setOf(WhisperConversationRecognitionEngine.MODEL_ID))

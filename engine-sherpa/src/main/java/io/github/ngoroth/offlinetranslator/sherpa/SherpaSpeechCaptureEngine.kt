@@ -12,6 +12,7 @@ import io.github.ngoroth.offlinetranslator.core.SpeechSegment
 import io.github.ngoroth.offlinetranslator.core.LanguagePair
 import io.github.ngoroth.offlinetranslator.core.ListeningStreamCaptureListener
 import io.github.ngoroth.offlinetranslator.core.ListeningStreamObserver
+import io.github.ngoroth.offlinetranslator.core.VAD_MIN_SILENCE_MS_RANGE
 import io.github.ngoroth.offlinetranslator.speechmodels.SpeechModelStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -40,7 +41,7 @@ class SherpaSpeechCaptureEngine internal constructor(
     private val vadMinSilenceMs: Int = 700,
     private val listening: Boolean = false,
     private val whisperDirection: LanguagePair? = null,
-    val streamObserver: ListeningStreamObserver? = null,
+    private val streamObserver: ListeningStreamObserver? = null,
     private val openPcm: (() -> ListeningPcmSource)? = null,
     private val whisperModelId: String = WhisperConversationRecognitionEngine.MODEL_ID,
     readerDispatcher: CoroutineDispatcher = Dispatchers.IO,
@@ -67,7 +68,6 @@ class SherpaSpeechCaptureEngine internal constructor(
     private var interruptionGeneration = 0L
     @Volatile private var running: Running? = null
     private var whisper: WhisperWindowRecognizer? = null
-    val rollingWhisperModelId: String? get() = if (whisperDirection != null) whisperModelId else null
 
     private class Running(
         val mic: ListeningPcmSource,
@@ -247,7 +247,7 @@ class SherpaSpeechCaptureEngine internal constructor(
 
     init {
         if (models != null) {
-            require(vadMinSilenceMs in 300..1500)
+            require(vadMinSilenceMs in VAD_MIN_SILENCE_MS_RANGE)
             require(models.catalog.model(vadModelId).role == SpeechModelRole.VAD) { "Selected model is not a VAD" }
         }
     }

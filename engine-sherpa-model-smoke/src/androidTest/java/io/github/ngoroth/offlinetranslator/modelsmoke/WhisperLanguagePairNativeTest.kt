@@ -6,11 +6,9 @@ import android.os.Bundle
 import android.provider.Settings
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import io.github.ngoroth.offlinetranslator.core.ConversationSessionConfig
 import io.github.ngoroth.offlinetranslator.core.LanguageId
+import io.github.ngoroth.offlinetranslator.core.LanguagePair
 import io.github.ngoroth.offlinetranslator.core.ListeningDraftSnapshot
-import io.github.ngoroth.offlinetranslator.core.SpeechOutputBackend
-import io.github.ngoroth.offlinetranslator.core.SpeechRecognitionBackend
 import io.github.ngoroth.offlinetranslator.core.SpeechSegment
 import io.github.ngoroth.offlinetranslator.sherpa.ListeningSegmenter
 import io.github.ngoroth.offlinetranslator.sherpa.SherpaModelFactories
@@ -78,12 +76,8 @@ class WhisperLanguagePairNativeTest {
                 restricted
             } finally { native.release() }
 
-            val configWithoutEnglish = ConversationSessionConfig(
-                languages = listOf(LanguageId("nl"), LanguageId("ru")), engineId = "speech-only",
-                speechRecognitionBackend = SpeechRecognitionBackend.WHISPER, vadModelId = "vad-silero-6.2.2",
-                vadMinSilenceMs = 700, ttsSpeedPercent = 100, speechOutputBackend = SpeechOutputBackend.SYSTEM_OFFLINE,
-            )
-            val engine = WhisperConversationRecognitionEngine(store, configWithoutEnglish)
+            val pair = LanguagePair(LanguageId("nl"), LanguageId("ru"))
+            val engine = WhisperConversationRecognitionEngine(store, pair)
             try {
                 engine.prepare()
                 if (excluded.text.isBlank()) {
@@ -92,7 +86,7 @@ class WhisperLanguagePairNativeTest {
                     assertEquals("Speech recognition returned no text", failure?.message)
                 } else {
                     val turn = engine.recognize(segment)
-                    assertEquals(configWithoutEnglish.pairFor(LanguageId(excluded.lang)), turn.direction)
+                    assertEquals(if (excluded.lang == pair.source.value) pair else pair.reverse(), turn.direction)
                     assertEquals(excluded.text, turn.text)
                 }
             } finally { engine.closeAndJoin() }
@@ -123,11 +117,8 @@ class WhisperLanguagePairNativeTest {
 
             val en = LanguageId("en")
             val nl = LanguageId("nl")
-            fun config(source: LanguageId, target: LanguageId) = ConversationSessionConfig(
-                languages = listOf(source, target), engineId = "speech-only", speechRecognitionBackend = SpeechRecognitionBackend.WHISPER,
-                vadModelId = vad, vadMinSilenceMs = 700, ttsSpeedPercent = 100, speechOutputBackend = SpeechOutputBackend.SYSTEM_OFFLINE,
-            )
-            val english = WhisperConversationRecognitionEngine(store, config(en, nl), listening = true)
+            val pair = LanguagePair(en, nl)
+            val english = WhisperConversationRecognitionEngine(store, pair, listening = true)
             try {
                 english.prepare()
                 assertEquals(en, english.recognize(preview.segment).direction.source)
@@ -140,7 +131,7 @@ class WhisperLanguagePairNativeTest {
             } finally { english.closeAndJoin() }
 
             // With pair detection this same English fixture selects English, not Dutch.
-            val dutch = WhisperConversationRecognitionEngine(store, config(nl, en), listening = true)
+            val dutch = WhisperConversationRecognitionEngine(store, pair.reverse(), listening = true)
             try {
                 dutch.prepare()
                 assertEquals(nl, dutch.recognize(final).direction.source)

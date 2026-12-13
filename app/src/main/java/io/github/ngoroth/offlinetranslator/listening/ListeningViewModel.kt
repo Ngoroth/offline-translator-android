@@ -6,9 +6,7 @@ import io.github.ngoroth.offlinetranslator.core.*
 import io.github.ngoroth.offlinetranslator.runtime.*
 import io.github.ngoroth.offlinetranslator.speech.AndroidConversationRecognitionEngine
 import io.github.ngoroth.offlinetranslator.speech.AndroidRecognitionDataInstallRequest
-import io.github.ngoroth.offlinetranslator.speechmodels.SpeechModelStore
 import kotlinx.coroutines.*
-import kotlinx.coroutines.flow.first
 
 /** Mounted screen only; no saved state or Activity reference. Revocation precedes asynchronous release. */
 internal class ListeningViewModel(private val runtime: AppRuntime, private val fresh: () -> Boolean) {
@@ -22,33 +20,45 @@ internal class ListeningViewModel(private val runtime: AppRuntime, private val f
     var error by mutableStateOf<Int?>(null); private set
     private var revoked = false
     private var operation: Job? = null
+    private var cleanup: Deferred<Result<Unit>>? = null
+    @Volatile private var retained: SpeechPipelineState? = null
+    val transition = RuntimeOwnerTransition(runtime.owners)
     private fun current() = !revoked && fresh()
     fun available() = current() && owner?.let(runtime.owners::isCurrent) == true
 
-    suspend fun open(settings: AppSettings, factory: (SpeechModelStore, ConversationSessionConfig) -> SpeechCaptureEngine,
-        create: suspend (AppSettings, (SpeechModelStore, ConversationSessionConfig) -> SpeechCaptureEngine, () -> Boolean) -> ListeningRuntimeOwner?) {
-        try {
-            while (current()) {
-                val version = runtime.owners.ownershipVersion.value
-                if (settings.listeningLanguagePair == null) {
+    suspend fun open(settings: AppSettings, factory: ListeningCaptureRequest,
+        create: suspend (AppSettings, ListeningCaptureRequest, () -> Boolean) -> ListeningRuntimeOwner?) {
+        if (settings.listeningLanguagePair == null) {
+            try {
+                while (current()) {
+                    val version = runtime.owners.ownershipVersion.value
                     if (runtime.updateListeningLanguagePair(null, null, ::current)) return
-                } else {
-                    val opened = create(settings, factory, ::current)
-                    if (opened != null) {
-                        if (!current()) { runtime.release(opened); return }
-                        owner = opened
-                        checkReady(false)
-                        return
-                    }
+                    if (!runtime.owners.awaitRelease(version, ::current)) break
                 }
-                if (!current() || runtime.owners.teardownFailed.value) return
-                runtime.owners.ownershipVersion.first { it != version }
-            }
-        } catch (e: CancellationException) { throw e }
-        catch (failure: Exception) {
-            android.util.Log.e("Listening", "Could not open Listening", failure)
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (failure: Exception) { android.util.Log.e("Listening", "Could not seed Listening", failure) }
+            currentCoroutineContext().ensureActive()
             if (current()) error = R.string.error_preparation_failed
+            return
         }
+        transition.open(
+            isFresh = ::current,
+            create = {
+                var opened: ListeningRuntimeOwner? = null
+                while (current()) {
+                    val version = runtime.owners.ownershipVersion.value
+                    opened = create(settings, factory, ::current)
+                    if (opened != null || !runtime.owners.awaitRelease(version, ::current)) break
+                }
+                opened
+            },
+            publish = { opened ->
+                opened.onRevoked = { retained = it.retainedListeningHistory() }
+                owner = opened
+                checkReady(false)
+            },
+            unavailable = { error = R.string.error_preparation_failed },
+        )
     }
 
     private fun action(block: suspend (ListeningRuntimeOwner) -> Unit) {
@@ -104,10 +114,14 @@ internal class ListeningViewModel(private val runtime: AppRuntime, private val f
         val selected = owner ?: return null
         owner = null
         val snapshot = selected.pipeline.state.value
-        selected.interrupt()
-        runtime.scope.launch { runCatching { runtime.release(selected) } } // controller retains actual teardown failure
-        return snapshot.retainedListeningHistory()
+        selected.onRevoked = null
+        cleanup = runtime.scope.async(start = CoroutineStart.UNDISPATCHED) {
+            runCatching { runtime.release(selected) }
+        }
+        return retained ?: snapshot.retainedListeningHistory()
     }
+
+    suspend fun awaitRelease() { cleanup?.await()?.getOrThrow() }
 }
 
 internal fun SpeechPipelineState.retainedListeningHistory() = copy(

@@ -56,7 +56,8 @@ class MozillaConversationQualificationTest {
                 val selectedStore = SpeechModelStore(context, SherpaSpeechModelCatalog.fromAssets(context)).also { store = it }
                 val selectedModels = SelectedSpeechResources.forConversation(selectedStore, config,
                     setOf(WhisperConversationRecognitionEngine.MODEL_ID)).also { models = it }
-                val selectedRecognition = WhisperConversationRecognitionEngine(selectedStore, config).also { recognition = it }
+                val selectedRecognition = WhisperConversationRecognitionEngine(selectedStore,
+                    config.pairFor(config.languages.first())).also { recognition = it }
                 run.event(resourceDescription(config, selectedStore).put("kind", "speech_preparation_start").put("memory", run.memory()))
                 val started = SystemClock.elapsedRealtimeNanos()
                 withTimeout(1_200_000) {
@@ -121,7 +122,8 @@ class MozillaConversationQualificationTest {
                 val selectedModels = SelectedSpeechResources.forConversation(store, config,
                     setOf(WhisperConversationRecognitionEngine.MODEL_ID)).also { models = it }
                 val selectedCapture = QualifiedCapture(run, ownerScope, store, config, observation).also { capture = it }
-                val selectedRecognition = WhisperConversationRecognitionEngine(store, config).also { recognition = it }
+                val selectedRecognition = WhisperConversationRecognitionEngine(store,
+                    config.pairFor(config.languages.first())).also { recognition = it }
                 val selectedTranslation = MozillaTranslationEngine(config.pairs, MozillaTranslationPreparation(context)).also { translation = it }
                 val selectedOutput = SherpaConversationSpeechOutput(context, store, config).also { output = it }
                 val created = controller.replace {

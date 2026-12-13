@@ -66,7 +66,7 @@ class ConversationSpeechOutputNativeTest {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val capture = ConversationProofFixtures.PacedCapture(scope, store, config.vadModelId, config.vadMinSilenceMs)
         val output = observedOutput(backend, store, config)
-        val recognition = WhisperConversationRecognitionEngine(store, config)
+        val recognition = WhisperConversationRecognitionEngine(store, pair)
         val translation = runtime.registry.create(config.engineId, config.pairs)
         val nativeModels = SelectedSpeechResources.forConversation(store, config,
             setOf(WhisperConversationRecognitionEngine.MODEL_ID))

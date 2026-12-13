@@ -9,10 +9,17 @@ import java.util.Locale
 
 /** The platform application locales are the only persisted interface-language preference. */
 object InterfaceLanguage {
-    val choices: List<Pair<LanguageId, String>> = LanguageCatalog.entries.map { entry ->
-        val locale = Locale.forLanguageTag(localeTag(entry.id))
-        entry.id to locale.getDisplayName(locale)
-    }
+    private val packs = InterfaceLanguagePacks(
+        listOf(
+            LanguageCatalog.ENGLISH, LanguageCatalog.VIETNAMESE, LanguageCatalog.SPANISH,
+            LanguageCatalog.INDONESIAN, LanguageCatalog.ITALIAN, LanguageCatalog.CHINESE,
+            LanguageCatalog.KOREAN, LanguageCatalog.GERMAN, LanguageCatalog.POLISH,
+            LanguageCatalog.PORTUGUESE, LanguageCatalog.RUSSIAN, LanguageCatalog.THAI,
+            LanguageCatalog.TURKISH, LanguageCatalog.FRENCH, LanguageCatalog.HINDI,
+            LanguageCatalog.JAPANESE, LanguageCatalog.DUTCH,
+        ),
+    )
+    val choices get() = packs.choices
 
     fun current(context: Context): LanguageId = current(manager(context).applicationLocales)
 
@@ -30,20 +37,30 @@ object InterfaceLanguage {
         if (manager.applicationLocales != requested) manager.applicationLocales = requested
     }
 
-    fun localeTag(language: LanguageId): String {
-        require(LanguageCatalog.find(language) != null) { "Unsupported interface language: $language" }
-        return if (language == LanguageCatalog.CHINESE) "zh-Hans" else language.value
-    }
+    fun localeTag(language: LanguageId): String = packs.localeTag(language)
 
     private fun manager(context: Context): LocaleManager =
         requireNotNull(context.getSystemService(LocaleManager::class.java))
 
-    private fun current(locales: LocaleList): LanguageId {
-        for (index in 0 until locales.size()) {
-            val locale = locales[index]
+    private fun current(locales: LocaleList): LanguageId = packs.current(locales.size()) { locales[it] }
+}
+
+internal class InterfaceLanguagePacks(private val languages: List<LanguageId>) {
+    val choices: List<Pair<LanguageId, String>> = languages.map { language ->
+        val locale = Locale.forLanguageTag(localeTag(language))
+        language to locale.getDisplayName(locale)
+    }
+
+    fun localeTag(language: LanguageId): String {
+        require(language in languages) { "Unsupported interface language: $language" }
+        return if (language == LanguageCatalog.CHINESE) "zh-Hans" else language.value
+    }
+
+    inline fun current(size: Int, localeAt: (Int) -> Locale): LanguageId {
+        for (index in 0 until size) {
+            val locale = localeAt(index)
             val code = if (locale.language == "in") "id" else locale.language
-            val language = LanguageCatalog.entries.firstOrNull { it.id.value == code }?.id
-                ?: continue
+            val language = languages.firstOrNull { it.value == code } ?: continue
             if (language == LanguageCatalog.CHINESE &&
                 (locale.script == "Hant" || locale.country == "TW" ||
                     locale.country == "HK" || locale.country == "MO")) continue

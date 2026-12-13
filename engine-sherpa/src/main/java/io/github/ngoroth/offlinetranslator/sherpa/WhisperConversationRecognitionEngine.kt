@@ -2,11 +2,9 @@ package io.github.ngoroth.offlinetranslator.sherpa
 
 import io.github.ngoroth.offlinetranslator.core.ConversationPipeline
 import io.github.ngoroth.offlinetranslator.core.ConversationRecognitionEngine
-import io.github.ngoroth.offlinetranslator.core.ConversationSessionConfig
 import io.github.ngoroth.offlinetranslator.core.LanguagePair
 import io.github.ngoroth.offlinetranslator.core.RecognizedUtterance
 import io.github.ngoroth.offlinetranslator.core.SpeechModelRole
-import io.github.ngoroth.offlinetranslator.core.SpeechRecognitionBackend
 import io.github.ngoroth.offlinetranslator.core.SpeechRecognitionReadiness
 import io.github.ngoroth.offlinetranslator.core.SpeechSegment
 import io.github.ngoroth.offlinetranslator.core.UnsupportedSpeechLanguageException
@@ -29,7 +27,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.coroutineContext
 
-/** One resident multilingual recognizer owns the immutable selected conversation pair. */
+/** One resident multilingual recognizer owns the immutable selected language pair. */
 class WhisperConversationRecognitionEngine internal constructor(
     private val pair: LanguagePair,
     private val ready: suspend () -> Boolean,
@@ -37,10 +35,10 @@ class WhisperConversationRecognitionEngine internal constructor(
     private val createRecognizer: suspend () -> NativeWhisperRecognizer,
 ) : ConversationRecognitionEngine {
     constructor(
-        store: SpeechModelStore, config: ConversationSessionConfig, listening: Boolean = false,
+        store: SpeechModelStore, pair: LanguagePair, listening: Boolean = false,
         overlapListeningStages: Boolean = false, modelId: String = MODEL_ID,
     ) : this(
-        store, config.pairFor(config.languages.first()), selectedDefinition(store.catalog, config, modelId, listening),
+        store, pair, selectedDefinition(store.catalog, pair, modelId, listening),
         listening, overlapListeningStages,
     )
 
@@ -197,14 +195,13 @@ class WhisperConversationRecognitionEngine internal constructor(
         const val MODEL_ID = "asr-whisper-small-multilingual-int8"
 
         internal fun selectedDefinition(
-            catalog: SpeechModelCatalog, config: ConversationSessionConfig, modelId: String = MODEL_ID, listening: Boolean = false,
+            catalog: SpeechModelCatalog, pair: LanguagePair, modelId: String = MODEL_ID, listening: Boolean = false,
         ): SpeechModelDefinition {
-            require(config.speechRecognitionBackend == SpeechRecognitionBackend.WHISPER) { "Whisper recognition is not selected" }
             return catalog.model(modelId).also { definition ->
                 val adapter = definition.adapter as? SherpaSpeechModelAdapter.WhisperMultilingual
                     ?: error("Selected model is not a multilingual Whisper ASR")
                 require(definition.role == SpeechModelRole.ASR && definition.sampleRateHz == SpeechSegment.SAMPLE_RATE_HZ)
-                definition.requireWhisperCoverage(config.pairFor(config.languages.first()), sourceOnly = listening)
+                definition.requireWhisperCoverage(pair, sourceOnly = listening)
                 require(definition.requiredRefs == listOf(adapter.encoder, adapter.decoder, adapter.tokens)) {
                     "Selected Whisper model dependencies are incomplete"
                 }

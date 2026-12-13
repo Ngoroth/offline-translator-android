@@ -248,7 +248,7 @@ class SherpaSpeechCaptureEngineTest {
             override fun close() = Unit
         }
         val pipeline = SpeechToTextPipeline(capture, recognition, models, translation, this,
-            continueOnSegmentFailure = true, listeningStream = true)
+            policy = SpeechSegmentPolicy.Listening, listeningStream = true)
         try {
             assertTrue(pipeline.start(pair))
             for (id in 1..4) {

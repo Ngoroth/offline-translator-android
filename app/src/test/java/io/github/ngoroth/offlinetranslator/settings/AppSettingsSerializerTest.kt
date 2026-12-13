@@ -48,6 +48,15 @@ class AppSettingsSerializerTest {
         }
     }
 
+    @Test fun storedIntegersRoundTripWithoutApplyingRuntimeBoundsOrPickerSteps() = runBlocking<Unit> {
+        for ((silence, speed) in listOf(299 to 74, 300 to 75, 731 to 103, 1500 to 125, 1501 to 126)) {
+            val selected = AppSettingsTestFixtures.selected.copy(vadMinSilenceMs = silence, ttsSpeedPercent = speed)
+            val output = ByteArrayOutputStream()
+            serializer.writeTo(selected, output)
+            assertEquals(selected, serializer.readFrom(output.toByteArray().inputStream()))
+        }
+    }
+
     @Test fun completionRequiresAnExplicitBoolean() {
         assertCorrupt(document().apply { remove("translationSetupComplete") })
         for (invalid in listOf("true", 1, JSONObject.NULL, JSONObject(), JSONArray())) {

@@ -138,9 +138,15 @@ class ListeningScreenTest {
             second.prefix("Неверный поворот")
             draft.assertDoesNotExist()
             assertEquals(listOf("Ждите у главного входа.", null), pipeline.state.value.transcripts.map { it.translation })
-            assertEquals(SpeechTranscriptStatus.ERROR, pipeline.state.value.transcripts.last().status)
+            val failed = pipeline.state.value.transcripts.last()
+            assertEquals(SpeechTranscriptStatus.ERROR, failed.status)
+            assertEquals(1, pipeline.state.value.droppedSegments)
+            val gap = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.listening_gap)
+            compose.onNodeWithTag("listening_row_${failed.id}").assertIsDisplayed().assertTextContains(gap)
+            compose.onNode(hasText(gap) and !hasAnyAncestor(hasTestTag("listening_feed"))).assertIsDisplayed()
 
             start()
+            compose.onNodeWithText(gap).assertDoesNotExist()
             emit(4)
             val retired = request("source-4")
             retired.prefix("Проход")
@@ -286,7 +292,7 @@ class ListeningScreenTest {
             override fun close() = Unit
         }
         val pipeline = SpeechToTextPipeline(capture, recognition, models, translation, owner,
-            continueOnSegmentFailure = true, listeningDraftTranslation = translation, listeningStream = true)
+            policy = SpeechSegmentPolicy.Listening, listeningDraftTranslation = translation, listeningStream = true)
         try {
             assertTrue(runBlocking { pipeline.start(pair) })
             assertTrue(streamListener.closeListeningBlock(priorBlock))

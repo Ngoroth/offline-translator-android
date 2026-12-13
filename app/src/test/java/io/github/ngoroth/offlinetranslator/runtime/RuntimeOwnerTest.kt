@@ -261,6 +261,151 @@ class RuntimeOwnerTest {
         }
     }
 
+    @Test fun queuedInitialMountCannotInterruptANewerOwnerOrAnInactiveSurface() = runTest {
+        val controller = RuntimeOwnerController(backgroundScope)
+        val live = AtomicInteger()
+        val peak = AtomicInteger()
+        val first = controller.replace { LeaseOwner(1, live, peak) }
+        val observed = controller.ownershipVersion.value
+        val gate = CompletableDeferred<Unit>()
+        val holding = launch(start = CoroutineStart.UNDISPATCHED) { controller.use(first) { gate.await() } }
+        var active = true
+        val stale = async(start = CoroutineStart.UNDISPATCHED) {
+            controller.open<LeaseOwner>(observed, { active }) { error("Inactive factory") }
+        }
+        val successor = async(start = CoroutineStart.UNDISPATCHED) {
+            controller.open(observed, { true }) { LeaseOwner(2, live, peak) }
+        }
+        val late = async(start = CoroutineStart.UNDISPATCHED) {
+            controller.open<LeaseOwner>(observed, { true }) { error("Displaced factory") }
+        }
+        active = false
+        gate.complete(Unit)
+        holding.join()
+        assertNull(stale.await())
+        val current = requireNotNull(successor.await())
+        assertNull(late.await())
+        assertEquals(1, first.interrupts.get())
+        assertEquals(0, current.interrupts.get())
+        assertTrue(controller.isCurrent(current))
+        assertEquals(1, peak.get())
+        controller.closeAndJoin()
+    }
+
+    @Test fun revokedOrCancelledBuildIsNeverPublishedAndSuccessorWaitsForActualRelease() = runTest {
+        for (cancel in listOf(false, true)) {
+            val controller = RuntimeOwnerController(backgroundScope)
+            val live = AtomicInteger()
+            val peak = AtomicInteger()
+            val built = CompletableDeferred<LeaseOwner>()
+            val finish = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            var active = true
+            val opening = async {
+                controller.createIfUnowned({ active }) {
+                    val owner = LeaseOwner(1, live, peak, release)
+                    built.complete(owner)
+                    withContext(NonCancellable) { finish.await() }
+                    owner
+                }
+            }
+            val stale = built.await()
+            val queued = async(start = CoroutineStart.UNDISPATCHED) {
+                controller.createIfUnowned({ true }) { LeaseOwner(2, live, peak) }
+            }
+            if (cancel) opening.cancel() else active = false
+            finish.complete(Unit)
+            stale.closeStarted.await()
+            assertEquals(0L, controller.ownershipVersion.value)
+            assertFalse(queued.isCompleted)
+            assertFalse(controller.isCurrent(stale))
+            release.complete(Unit)
+            if (cancel) opening.cancelAndJoin() else assertNull(opening.await())
+            assertTrue(controller.isCurrent(requireNotNull(queued.await())))
+            assertEquals(1, stale.closeAttempts.get())
+            assertEquals(1, peak.get())
+            controller.closeAndJoin()
+            assertEquals(0, live.get())
+        }
+    }
+
+    @Test fun staleFactoryResultOrFailureCannotPublishBackToTheRoute() = runTest {
+        for (fail in listOf(true, false)) {
+            val controller = RuntimeOwnerController(backgroundScope)
+            val transition = RuntimeOwnerTransition(controller)
+            var fresh = true
+            val ready = CompletableDeferred<Unit>()
+            val resume = CompletableDeferred<Unit>()
+            val owner = TestOwner(1)
+            val opening = launch {
+                transition.open({ fresh }, {}, { observed ->
+                    val built = if (fail) null else controller.open(observed, { fresh }) { owner }
+                    ready.complete(Unit)
+                    resume.await()
+                    if (fail) error("Delayed factory failure")
+                    built
+                }, { throw AssertionError("Stale publication") }, { throw AssertionError("Stale error") })
+            }
+            ready.await()
+            fresh = false
+            resume.complete(Unit)
+            opening.join()
+            assertEquals(!fail, owner.closed)
+            assertFalse(controller.isCurrent(owner))
+            controller.closeAndJoin()
+        }
+    }
+
+    @Test fun cancellationDuringPairDisposalOrAStaleSaveNeverPublishesAnError() = runTest {
+        for (cancel in listOf(false, true)) {
+            val controller = RuntimeOwnerController(backgroundScope)
+            val transition = RuntimeOwnerTransition(controller)
+            val close = CompletableDeferred<Unit>()
+            val original = controller.replace { LeaseOwner(1, AtomicInteger(), AtomicInteger(), close) }
+            var fresh = true
+            var saves = 0
+            val saving = CompletableDeferred<Unit>()
+            val finish = CompletableDeferred<Unit>()
+            val change = launch(start = CoroutineStart.UNDISPATCHED) {
+                transition.changeLanguagePair({ fresh }, { controller.release(original) }, {
+                    controller.saveIfUnowned {
+                        saves++
+                        saving.complete(Unit)
+                        finish.await()
+                        error("Stale write failure")
+                    }
+                }, { throw AssertionError("Reported stale failure") })
+            }
+            original.closeStarted.await()
+            if (cancel) change.cancel()
+            assertFalse(change.isCompleted)
+            close.complete(Unit)
+            if (!cancel) { saving.await(); fresh = false; finish.complete(Unit) }
+            change.join()
+            assertTrue(original.closed)
+            assertEquals(if (cancel) 0 else 1, saves)
+            assertFalse(controller.teardownFailed.value)
+            controller.closeAndJoin()
+        }
+    }
+
+    @Test fun failedUnpublishedReleaseBlocksAllFurtherOwnersAndPreservesIdentity() = runTest {
+        val controller = RuntimeOwnerController(backgroundScope)
+        val failure = IllegalStateException("Lease release failed")
+        var active = true
+        val error = runCatching {
+            controller.createIfUnowned({ active }) {
+                active = false
+                LeaseOwner(1, AtomicInteger(), AtomicInteger(), closeFailure = failure)
+            }
+        }.exceptionOrNull()
+        assertSame(failure, error)
+        assertTrue(controller.teardownFailed.value)
+        assertFalse(controller.saveIfUnowned { error("Unexpected save") })
+        assertSame(failure, runCatching { controller.replace { TestOwner(2) } }.exceptionOrNull())
+        assertSame(failure, runCatching { controller.closeAndJoin() }.exceptionOrNull())
+    }
+
     @Test
     fun replaceWaitsForOldOwnerTeardownBeforeInstantiatingNew() = runBlocking {
         val scope = CoroutineScope(Dispatchers.Default)

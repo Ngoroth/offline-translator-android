@@ -20,7 +20,7 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class SpeechToTextPipelineTest {
     @Test fun streamPublishesTwoCurrentUpdatesDespiteHeldAndCoalescedRevisions() = runTest {
-        val fixture = Fixture(this, listening = true, drafts = true, stream = true)
+        val fixture = Fixture(this, SpeechSegmentPolicy.Listening, drafts = true, stream = true)
         assertTrue(fixture.pipeline.start(pair))
         val capture = fixture.capture.listener as ListeningStreamCaptureListener
         var reserve = true
@@ -77,7 +77,7 @@ class SpeechToTextPipelineTest {
     }
 
     @Test fun thousandfoldSegmentBurstHasBoundedQueueAndClearRejectsLateCallbacks() = runTest {
-        val fixture = Fixture(this)
+        val fixture = Fixture(this, SpeechSegmentPolicy.Evaluation)
         val gate = CompletableDeferred<String>()
         fixture.recognition.blockNext = gate
         fixture.recognition.ignoreCancellationOnGate = true
@@ -93,7 +93,7 @@ class SpeechToTextPipelineTest {
     }
     @Test
     fun permissionFailureKeepsItsSpecificReason() = runTest {
-        val fixture = Fixture(this)
+        val fixture = Fixture(this, SpeechSegmentPolicy.Evaluation)
         fixture.capture.startFailure = SpeechCaptureException(SpeechCaptureFailure.PERMISSION_DENIED)
         assertFalse(fixture.pipeline.start(LanguagePair(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH)))
         assertEquals(SpeechFailureReason.PERMISSION_DENIED, fixture.pipeline.state.value.error?.reason)
@@ -120,7 +120,7 @@ class SpeechToTextPipelineTest {
 
     @Test
     fun processesBothDirectionsInOrderAndFlushesOnStop() = runTest {
-        val fixture = Fixture(this)
+        val fixture = Fixture(this, SpeechSegmentPolicy.Evaluation)
         fixture.capture.finalSegment = segment(3)
 
         assertTrue(fixture.pipeline.start(LanguagePair(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH)))
@@ -147,7 +147,7 @@ class SpeechToTextPipelineTest {
 
     @Test
     fun stoppedSessionRejectsNewDirectionUntilDelayedWorkerDrains() = runTest {
-        val fixture = Fixture(this)
+        val fixture = Fixture(this, SpeechSegmentPolicy.Evaluation)
         val recognitionGate = CompletableDeferred<String>()
         fixture.recognition.blockNext = recognitionGate
 
@@ -175,7 +175,7 @@ class SpeechToTextPipelineTest {
 
     @Test
     fun cancelledStopCommitsFinalTailAndDrainsBeforeRestart() = runTest {
-        val fixture = Fixture(this)
+        val fixture = Fixture(this, SpeechSegmentPolicy.Evaluation)
         val recognitionGate = CompletableDeferred<String>()
         val captureRelease = CompletableDeferred<Unit>()
         val direction = LanguagePair(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH)
@@ -226,7 +226,7 @@ class SpeechToTextPipelineTest {
 
     @Test
     fun captureCancellationClosesSessionAndRethrowsWithoutSecondFlush() = runTest {
-        val fixture = Fixture(this)
+        val fixture = Fixture(this, SpeechSegmentPolicy.Evaluation)
         val direction = LanguagePair(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH)
         val failure = CancellationException("Capture stop cancelled")
         fixture.capture.stopFailure = failure
@@ -255,7 +255,7 @@ class SpeechToTextPipelineTest {
 
     @Test
     fun queueOverflowIsVisibleAndBounded() = runTest {
-        val fixture = Fixture(this)
+        val fixture = Fixture(this, SpeechSegmentPolicy.Evaluation)
         fixture.recognition.blockNext = CompletableDeferred()
         assertTrue(fixture.pipeline.start(LanguagePair(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH)))
         fixture.capture.emit(segment(1))
@@ -277,7 +277,7 @@ class SpeechToTextPipelineTest {
 
     @Test
     fun recognitionFailureRetryRepeatsOnlyRecognition() = runTest {
-        val fixture = Fixture(this)
+        val fixture = Fixture(this, SpeechSegmentPolicy.Evaluation)
         fixture.recognition.failNext = true
         assertTrue(fixture.pipeline.start(LanguagePair(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH)))
         fixture.capture.emit(segment(1))
@@ -297,7 +297,7 @@ class SpeechToTextPipelineTest {
 
     @Test
     fun emptyRecognitionResultIsRetainedForAsrRetry() = runTest {
-        val fixture = Fixture(this)
+        val fixture = Fixture(this, SpeechSegmentPolicy.Evaluation)
         fixture.recognition.nextResult = "   "
         assertTrue(fixture.pipeline.start(LanguagePair(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH)))
         fixture.capture.emit(segment(9))
@@ -318,7 +318,7 @@ class SpeechToTextPipelineTest {
 
     @Test
     fun translationFailureRetryKeepsOriginalAndDoesNotRepeatAsr() = runTest {
-        val fixture = Fixture(this)
+        val fixture = Fixture(this, SpeechSegmentPolicy.Evaluation)
         fixture.translation.failNext = true
         assertTrue(fixture.pipeline.start(LanguagePair(LanguageCatalog.ENGLISH, LanguageCatalog.RUSSIAN)))
         fixture.capture.emit(segment(7))
@@ -342,7 +342,7 @@ class SpeechToTextPipelineTest {
 
     @Test
     fun clearDropsLateRecognitionResultsAndCurrentTranscript() = runTest {
-        val fixture = Fixture(this)
+        val fixture = Fixture(this, SpeechSegmentPolicy.Evaluation)
         val gate = CompletableDeferred<String>()
         fixture.recognition.blockNext = gate
         fixture.recognition.ignoreCancellationOnGate = true
@@ -361,7 +361,7 @@ class SpeechToTextPipelineTest {
 
     @Test
     fun missingSpeechModelsPreventMicrophoneStart() = runTest {
-        val fixture = Fixture(this)
+        val fixture = Fixture(this, SpeechSegmentPolicy.Evaluation)
         fixture.models.ready = false
 
         assertFalse(fixture.pipeline.start(LanguagePair(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH)))
@@ -369,8 +369,107 @@ class SpeechToTextPipelineTest {
         assertEquals(SpeechFailureReason.SPEECH_MODELS_MISSING, fixture.pipeline.state.value.error?.reason)
     }
 
+    @Test fun cancelledStopBoundsCallbacksAndReturnedTailAndRestartAppliesHistoryPolicy() = runTest {
+        for (policy in SpeechSegmentPolicy.entries) {
+            val f = Fixture(this, policy)
+            val release = CompletableDeferred<Unit>()
+            val first = CompletableDeferred<String>()
+            f.recognition.blockNext = first
+            f.capture.stopGate = release
+            f.capture.extraFinal = segment(6)
+            f.capture.finalSegment = segment(7)
+            assertTrue(f.pipeline.start(pair))
+            f.capture.emit(segment(1)); runCurrent()
+            for (i in 2..4) f.capture.emit(segment(i))
+            val stop = async { f.pipeline.stop() }
+            runCurrent()
+            assertTrue(f.capture.stopStarted.isCompleted)
+            stop.cancel()
+            f.capture.listener!!.onFinalSegment(segment(5))
+            release.complete(Unit); runCurrent()
+            assertTrue(stop.isCancelled)
+            assertFalse(f.capture.microphoneOwned)
+            f.pipeline.stop()
+            assertEquals(1, f.capture.stopCalls)
+            f.capture.listener!!.onFinalSegment(segment(8))
+            val listening = policy == SpeechSegmentPolicy.Listening
+            assertEquals(if (listening) 5 else 3, f.pipeline.state.value.queuedSegments)
+            f.recognition.blockNext = null
+            first.complete("heard-1"); runCurrent()
+            val samples = if (listening) (1..6).toList() else (1..4).toList()
+            assertEquals(samples, f.recognition.samples)
+            val state = f.pipeline.state.value
+            assertEquals(samples.map { "heard-$it translated" }, state.transcripts.map { it.translation })
+            assertEquals(samples.size, state.transcripts.map { it.id }.distinct().size)
+            assertEquals(if (listening) 1 else 3, state.droppedSegments)
+            assertTrue(state.queueOverflow)
+            assertTrue(f.pipeline.start(pair))
+            assertEquals(if (listening) emptyList() else state.transcripts, f.pipeline.state.value.transcripts)
+            assertEquals(if (listening) 0 else 3, f.pipeline.state.value.droppedSegments)
+            f.pipeline.clear()
+        }
+    }
+
+    @Test fun liveCallbackDuringStopIsAdmittedOnlyForListening() = runTest {
+        for (policy in SpeechSegmentPolicy.entries) {
+            val f = Fixture(this, policy)
+            val release = CompletableDeferred<Unit>()
+            f.capture.stopGate = release
+            f.capture.finalSegment = segment(2)
+            assertTrue(f.pipeline.start(pair))
+            val stop = async { f.pipeline.stop() }
+            runCurrent()
+            f.capture.emit(segment(1))
+            release.complete(Unit)
+            stop.await()
+            f.capture.emit(segment(3))
+            runCurrent()
+            assertEquals(if (policy == SpeechSegmentPolicy.Listening) listOf(1, 2) else listOf(2), f.recognition.samples)
+            assertEquals(0, f.pipeline.state.value.droppedSegments)
+        }
+    }
+
+    @Test fun evaluationRetryOwnsTheFailedRowAheadOfLaterWorkAfterStop() = runTest {
+        for (stage in listOf(SpeechFailureStage.RECOGNITION, SpeechFailureStage.TRANSLATION)) {
+            val f = Fixture(this, SpeechSegmentPolicy.Evaluation)
+            f.recognition.failNext = stage == SpeechFailureStage.RECOGNITION
+            f.translation.failNext = stage == SpeechFailureStage.TRANSLATION
+            assertTrue(f.pipeline.start(pair))
+            f.capture.emit(segment(1))
+            f.capture.emit(segment(2))
+            runCurrent()
+            f.pipeline.stop(); runCurrent()
+            val failed = f.pipeline.state.value
+            assertEquals(stage, failed.error?.stage)
+            assertEquals(1, failed.queuedSegments)
+            assertEquals(listOf(1), f.recognition.samples)
+            assertTrue(f.pipeline.retry()); runCurrent()
+            val drained = f.pipeline.state.value
+            assertFalse(drained.sessionActive)
+            assertEquals(failed.transcripts.single().id, drained.transcripts.first().id)
+            assertEquals(listOf("heard-1 translated", "heard-2 translated"), drained.transcripts.map { it.translation })
+            assertEquals(if (stage == SpeechFailureStage.RECOGNITION) listOf(1, 1, 2) else listOf(1, 2), f.recognition.samples)
+            assertEquals(0, drained.droppedSegments)
+        }
+    }
+
+    @Test fun revocationRejectsLateNativeTranslationBeforeClear() = runTest {
+        val f = Fixture(this, SpeechSegmentPolicy.Listening)
+        val result = CompletableDeferred<String>()
+        f.translation.gate = result
+        f.translation.holdNative = true
+        assertTrue(f.pipeline.start(pair))
+        f.capture.emit(segment(1)); runCurrent()
+        assertEquals(1, f.translation.calls)
+        f.pipeline.revoke()
+        result.complete("retired"); runCurrent()
+        assertNull(f.pipeline.state.value.transcripts.single().translation)
+        f.pipeline.clear()
+        assertTrue(f.pipeline.state.value.transcripts.isEmpty())
+    }
+
     @Test fun listeningStopsCaptureBeforeDrainingFullLiveQueueAndTwoTerminalEmissions() = runTest {
-        val f = Fixture(this, listening = true)
+        val f = Fixture(this, SpeechSegmentPolicy.Listening)
         val gate = CompletableDeferred<String>()
         val pair = LanguagePair(LanguageCatalog.ENGLISH, LanguageCatalog.RUSSIAN)
         f.translation.gate = gate
@@ -391,7 +490,7 @@ class SpeechToTextPipelineTest {
     }
 
     @Test fun fatalTranslationDuringStopRecordsEveryAcceptedSegmentWithoutReusingTheRetiredLease() = runTest {
-        val f = Fixture(this)
+        val f = Fixture(this, SpeechSegmentPolicy.Listening)
         val held = CompletableDeferred<String>()
         val entered = mutableListOf<String>()
         lateinit var prefix: (String) -> Unit
@@ -403,7 +502,7 @@ class SpeechToTextPipelineTest {
             }
         }
         val pipeline = SpeechToTextPipeline(f.capture, f.recognition, f.models, engine, this,
-            continueOnSegmentFailure = true, listeningDraftTranslation = f.draftTranslation, overlapListeningStages = true)
+            policy = SpeechSegmentPolicy.Listening, listeningDraftTranslation = f.draftTranslation, overlapListeningStages = true)
         assertTrue(pipeline.start(pair))
         f.capture.emit(segment(1)); runCurrent()
         prefix("At the station")
@@ -441,13 +540,15 @@ class SpeechToTextPipelineTest {
     }
 
     @Test fun listeningSkipsFailedRecognitionAndRejectsCallbacksFromPreviousSession() = runTest {
-        val f = Fixture(this, listening = true)
+        val f = Fixture(this, SpeechSegmentPolicy.Listening)
         val pair = LanguagePair(LanguageCatalog.ENGLISH, LanguageCatalog.RUSSIAN)
         f.pipeline.start(pair)
         val old = f.capture.listener!!
         f.recognition.failNext = true
         f.capture.emit(segment(1)); f.capture.emit(segment(2)); runCurrent()
         assertEquals(listOf(null, "heard-2 translated"), f.pipeline.state.value.transcripts.map { it.translation })
+        assertFalse(f.pipeline.retry())
+        assertEquals(listOf(1, 2), f.recognition.samples)
         assertEquals(1, f.pipeline.state.value.droppedSegments)
         f.pipeline.stop(); runCurrent(); f.pipeline.start(pair)
         old.onSegment(segment(8)); f.capture.emit(segment(3)); runCurrent()
@@ -457,7 +558,7 @@ class SpeechToTextPipelineTest {
 
     @Test fun listeningIndependentProviderCancellationSettlesStopAndPermitsFreshStart() = runTest {
         for (asr in listOf(true, false)) for (stopFirst in listOf(true, false)) {
-            val f = Fixture(this, listening = true)
+            val f = Fixture(this, SpeechSegmentPolicy.Listening)
             val pair = LanguagePair(LanguageCatalog.ENGLISH, LanguageCatalog.RUSSIAN)
             val gate = CompletableDeferred<String>()
             f.pipeline.start(pair); f.capture.emit(segment(1)); runCurrent()
@@ -478,7 +579,7 @@ class SpeechToTextPipelineTest {
     }
 
     @Test fun finalSupersedesInitialPreviewAndNoLaterSnapshotTriggersInference() = runTest {
-        val f = Fixture(this, listening = true, drafts = true)
+        val f = Fixture(this, SpeechSegmentPolicy.Listening, drafts = true)
         val nativeReturn = CompletableDeferred<String>()
         val finalReturn = CompletableDeferred<String>()
         f.recognition.blockNext = nativeReturn
@@ -514,7 +615,7 @@ class SpeechToTextPipelineTest {
     }
 
     @Test fun listeningStopWaitsForDraftMtAndOldCaptureCannotReviveIt() = runTest {
-        val f = Fixture(this, listening = true, drafts = true)
+        val f = Fixture(this, SpeechSegmentPolicy.Listening, drafts = true)
         val nativeReturn = CompletableDeferred<String>()
         f.draftTranslation.translate = { withContext(NonCancellable) { nativeReturn.await() } }
         f.pipeline.start(DraftFixtures.pair)
@@ -541,7 +642,7 @@ class SpeechToTextPipelineTest {
     }
 
     @Test fun listeningLeaseEpochClearsDisplayedDraftAndCancelsHeldAsrWithoutStoppingCapture() = runTest {
-        val f = Fixture(this, listening = true, drafts = true)
+        val f = Fixture(this, SpeechSegmentPolicy.Listening, drafts = true)
         f.pipeline.start(DraftFixtures.pair)
         f.capture.draft(0, 1)
         runCurrent()
@@ -576,7 +677,7 @@ class SpeechToTextPipelineTest {
     }
 
     @Test fun listeningProvisionalFailuresDoNotDropFinalsAndReadFailureClearsDraft() = runTest {
-        val f = Fixture(this, listening = true, drafts = true)
+        val f = Fixture(this, SpeechSegmentPolicy.Listening, drafts = true)
         for (failure in 1..3) {
             f.pipeline.start(DraftFixtures.pair)
             f.recognition.failNext = failure == 1
@@ -606,7 +707,7 @@ class SpeechToTextPipelineTest {
     }
 
     @Test fun listeningWithoutWhisperDraftOptInHasOnlyFinalCallbacks() = runTest {
-        val f = Fixture(this, listening = true)
+        val f = Fixture(this, SpeechSegmentPolicy.Listening)
         assertTrue(f.pipeline.start(DraftFixtures.pair))
         assertFalse(f.capture.listener is ListeningDraftCaptureListener)
         f.capture.emit(segment(1))
@@ -616,7 +717,7 @@ class SpeechToTextPipelineTest {
     }
 
     @Test fun cancelledOrFailedFinalCannotPublishRetainedPrefixesInAnotherRequest() = runTest {
-        val f = Fixture(this)
+        val f = Fixture(this, SpeechSegmentPolicy.Listening)
         val callbacks = mutableListOf<(String) -> Unit>()
         val result = mutableListOf<CompletableDeferred<String>>()
         val engine = object : TranslationEngine by f.translation, ListeningPrefixTranslation {
@@ -626,7 +727,7 @@ class SpeechToTextPipelineTest {
             }
         }
         val pipeline = SpeechToTextPipeline(f.capture, f.recognition, f.models, engine, this,
-            continueOnSegmentFailure = true, listeningDraftTranslation = f.draftTranslation)
+            policy = SpeechSegmentPolicy.Listening, listeningDraftTranslation = f.draftTranslation)
         pipeline.start(pair)
         assertFalse(f.capture.listener is ListeningDraftCaptureListener)
         f.capture.emit(segment(1)); runCurrent()
@@ -672,7 +773,7 @@ class SpeechToTextPipelineTest {
     }
 
     @Test fun finalWinsWhileDraftIsBetweenRecognitionAndDelegateAdmission() = runTest {
-        val f = Fixture(this, listening = true, drafts = true)
+        val f = Fixture(this, SpeechSegmentPolicy.Listening, drafts = true)
         val waiting = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
         f.draftTranslation.beforeAdmission = {
@@ -696,7 +797,7 @@ class SpeechToTextPipelineTest {
     }
 
     @Test fun listeningCorrectionWithdrawsStaleDraftAndReusesExactFinalInSameItem() = runTest {
-        val fixture = Fixture(this, listening = true, drafts = true, stream = true)
+        val fixture = Fixture(this, SpeechSegmentPolicy.Listening, drafts = true, stream = true)
         assertTrue(fixture.pipeline.start(pair))
         val capture = fixture.capture.listener as ListeningStreamCaptureListener
         val mistaken = ListeningBlock("Wait 26 minutes. Only if called.", 0, 64_000)
@@ -726,7 +827,7 @@ class SpeechToTextPipelineTest {
     }
 
     @Test fun lateQualifierWithdrawsVisiblePrefixWhileDelegateIsBlocked() = runTest {
-        val fixture = Fixture(this, listening = true, drafts = true, stream = true)
+        val fixture = Fixture(this, SpeechSegmentPolicy.Listening, drafts = true, stream = true)
         assertTrue(fixture.pipeline.start(pair))
         val capture = fixture.capture.listener as ListeningStreamCaptureListener
         val first = ListeningBlock("Board at platform six.", 0, 48_000)
@@ -762,7 +863,7 @@ class SpeechToTextPipelineTest {
     }
 
     @Test fun parkedAndRejectedRevisionsKeepTheSlotWithoutShowingPending() = runTest {
-        val fixture = Fixture(this, listening = true, drafts = true, stream = true)
+        val fixture = Fixture(this, SpeechSegmentPolicy.Listening, drafts = true, stream = true)
         assertTrue(fixture.pipeline.start(pair))
         val capture = fixture.capture.listener as ListeningStreamCaptureListener
         val first = ListeningBlock("Board at platform six.", 0, 48_000)
@@ -795,7 +896,7 @@ class SpeechToTextPipelineTest {
     }
 
     @Test fun fullStreamQueueDrainsAdmittedFinalsOnceAndShowsRejectedStop() = runTest {
-        val fixture = Fixture(this, listening = true, drafts = true, stream = true)
+        val fixture = Fixture(this, SpeechSegmentPolicy.Listening, drafts = true, stream = true)
         assertTrue(fixture.pipeline.start(pair))
         val capture = fixture.capture.listener as ListeningStreamCaptureListener
         val held = CompletableDeferred<String>()
@@ -825,7 +926,7 @@ class SpeechToTextPipelineTest {
     }
 
     @Test fun stopDoesNotOvertakeHeldRequiredFinalWithLaterExactResult() = runTest {
-        val fixture = Fixture(this, listening = true, drafts = true, stream = true)
+        val fixture = Fixture(this, SpeechSegmentPolicy.Listening, drafts = true, stream = true)
         assertTrue(fixture.pipeline.start(pair))
         val capture = fixture.capture.listener as ListeningStreamCaptureListener
         val older = ListeningBlock("Older required instruction.", 0, 24_000)
@@ -856,7 +957,7 @@ class SpeechToTextPipelineTest {
     }
 
     @Test fun segmentedListeningRunsOnlyTheNextAsrDuringMtAndDrainsAcceptedTailsInOrder() = runTest {
-        val f = Fixture(this, listening = true, overlap = true)
+        val f = Fixture(this, SpeechSegmentPolicy.Listening, overlap = true)
         val first = CompletableDeferred<String>()
         f.translation.gate = first
         assertTrue(f.pipeline.start(pair))
@@ -895,7 +996,7 @@ class SpeechToTextPipelineTest {
     }
 
     @Test fun optionalCutsPauseWhileSpeechIsQueuedAndResumeAfterDrain() = runTest {
-        val f = Fixture(this, listening = true, drafts = true, overlap = true)
+        val f = Fixture(this, SpeechSegmentPolicy.Listening, drafts = true, overlap = true)
         val held = CompletableDeferred<String>()
         f.translation.gate = held
         assertTrue(f.pipeline.start(pair))
@@ -917,7 +1018,7 @@ class SpeechToTextPipelineTest {
     }
 
     @Test fun repeatingPrefixKeepsPreviewButCorrectionsAndShortFinalWin() = runTest {
-        val f = Fixture(this)
+        val f = Fixture(this, SpeechSegmentPolicy.Listening)
         val held = CompletableDeferred<String>()
         lateinit var prefix: (String) -> Unit
         val engine = object : TranslationEngine by f.translation, ListeningPrefixTranslation {
@@ -927,7 +1028,7 @@ class SpeechToTextPipelineTest {
             }
         }
         val pipeline = SpeechToTextPipeline(f.capture, f.recognition, f.models, engine, this,
-            continueOnSegmentFailure = true, listeningDraftTranslation = f.draftTranslation,
+            policy = SpeechSegmentPolicy.Listening, listeningDraftTranslation = f.draftTranslation,
             initialListeningPreview = true, overlapListeningStages = true)
         f.draftTranslation.translate = { "Turn left at the station" }
         assertTrue(pipeline.start(pair))
@@ -961,7 +1062,7 @@ class SpeechToTextPipelineTest {
     }
 
     @Test fun firstPreviewStreamsAcrossItsCutAndNeverConsumesOrOvertakesAFinal() = runTest {
-        val f = Fixture(this, listening = true, drafts = true, overlap = true)
+        val f = Fixture(this, SpeechSegmentPolicy.Listening, drafts = true, overlap = true)
         val preview = CompletableDeferred<String>()
         val first = CompletableDeferred<String>()
         f.draftTranslation.translate = { preview.await() }
@@ -1000,7 +1101,7 @@ class SpeechToTextPipelineTest {
 
     @Test fun stoppedOrReplacedPreviewCannotRepublishEvenIfNativeMtHasNotReturned() = runTest {
         for (stop in listOf(true, false)) {
-            val f = Fixture(this, listening = true, drafts = true, overlap = true)
+            val f = Fixture(this, SpeechSegmentPolicy.Listening, drafts = true, overlap = true)
             val native = CompletableDeferred<String>()
             f.draftTranslation.translate = { withContext(NonCancellable) { native.await() } }
             f.pipeline.start(pair)
@@ -1027,7 +1128,7 @@ class SpeechToTextPipelineTest {
     }
 
     @Test fun failedLookaheadBecomesAnOrderedGapWithoutRepeatingRecognition() = runTest {
-        val f = Fixture(this, listening = true, overlap = true)
+        val f = Fixture(this, SpeechSegmentPolicy.Listening, overlap = true)
         val first = CompletableDeferred<String>()
         f.translation.gate = first
         f.pipeline.start(pair)
@@ -1056,14 +1157,14 @@ class SpeechToTextPipelineTest {
             ListeningDraftSnapshot.fromPcm(generation, value.toLong(), shortArrayOf(value.toShort()), 0, 1)
     }
 
-    private class Fixture(scope: kotlinx.coroutines.CoroutineScope, listening: Boolean = false, drafts: Boolean = false,
+    private class Fixture(scope: kotlinx.coroutines.CoroutineScope, policy: SpeechSegmentPolicy, drafts: Boolean = false,
         stream: Boolean = false, overlap: Boolean = false) {
         val capture = FakeCapture()
         val recognition = FakeRecognition()
         val translation = FakeTranslation()
         val models = FakeModels()
         val draftTranslation = FakeDraftTranslation()
-        val pipeline = SpeechToTextPipeline(capture, recognition, models, translation, scope, continueOnSegmentFailure = listening,
+        val pipeline = SpeechToTextPipeline(capture, recognition, models, translation, scope, policy = policy,
             listeningDraftTranslation = draftTranslation.takeIf { drafts }, listeningStream = stream,
             initialListeningPreview = drafts && !stream, overlapListeningStages = overlap)
     }

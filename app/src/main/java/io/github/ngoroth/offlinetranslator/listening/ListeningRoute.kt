@@ -25,36 +25,43 @@ import io.github.ngoroth.offlinetranslator.core.*
 import io.github.ngoroth.offlinetranslator.runtime.AppRuntime
 import io.github.ngoroth.offlinetranslator.runtime.ListeningRuntimeOwner
 import io.github.ngoroth.offlinetranslator.speech.AndroidRecognitionDataInstaller
-import io.github.ngoroth.offlinetranslator.speechmodels.SpeechModelStore
+import io.github.ngoroth.offlinetranslator.runtime.ListeningCaptureRequest
 import io.github.ngoroth.offlinetranslator.ui.*
 import kotlinx.coroutines.*
 
 @Composable
-internal fun ListeningRoute(runtime: AppRuntime, captureFactory: (SpeechModelStore, ConversationSessionConfig) -> SpeechCaptureEngine,
+internal fun ListeningRoute(runtime: AppRuntime, captureFactory: ListeningCaptureRequest,
     screenAwake: ScreenAwake?, visible: Boolean, isActiveSurface: () -> Boolean,
     onLanguageTransitionChanged: (Boolean) -> Unit, onOpenSettings: () -> Unit,
-    createOwner: suspend (AppSettings, (SpeechModelStore, ConversationSessionConfig) -> SpeechCaptureEngine, () -> Boolean) -> ListeningRuntimeOwner? = { settings, factory, fresh -> runtime.createListeningOwner(settings, factory, fresh) },
+    createOwner: suspend (AppSettings, ListeningCaptureRequest, () -> Boolean) -> ListeningRuntimeOwner? =
+        { settings, request, fresh -> runtime.createListeningOwner(settings, request, fresh) },
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val loaded by runtime.settings.state.collectAsStateWithLifecycle()
     val settings = loaded.settings ?: return
     val pair = settings.listeningLanguagePair ?: settings.languagePair
-    val problem = remember(settings) { runtime.listeningProblem(settings) }
+    val problem = remember(settings, captureFactory) { runtime.listeningProblem(settings, captureFactory) }
     val scope = rememberCoroutineScope()
     val active by rememberUpdatedState(isActiveSurface)
     val transition by rememberUpdatedState(onLanguageTransitionChanged)
     var mounted by remember { mutableStateOf(true) }
     var foreground by remember { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) }
     var changing by remember { mutableStateOf(false) }
+    var transitionJob by remember { mutableStateOf<Job?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
+    var foregroundGeneration by remember { mutableLongStateOf(0L) }
+    val generation = foregroundGeneration
     var retained by remember { mutableStateOf(SpeechPipelineState()) }
     var notice by remember { mutableStateOf<Int?>(null) }
     var pending by remember { mutableStateOf<ListeningViewModel?>(null) }
     val failed by runtime.owners.teardownFailed.collectAsStateWithLifecycle()
-    fun fresh() = mounted && active() && foreground && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) &&
-        !runtime.owners.teardownFailed.value && runtime.settings.state.value.let { !it.loading && !it.loadError && it.settings == settings }
-    val vm = remember(settings, foreground, visible, attempt, changing) { ListeningViewModel(runtime) { fresh() && !changing } }
+    fun fresh() = runtime.isFresh(
+        { mounted && active() && foreground && generation == foregroundGeneration &&
+            lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) },
+        { it == settings },
+    )
+    val vm = remember(settings, generation, visible, attempt) { ListeningViewModel(runtime) { fresh() && !changing } }
     fun revoke() {
         pending = null
         vm.revoke()?.let { if (it.transcripts.isNotEmpty() || it.droppedSegments > 0) retained = it }
@@ -63,7 +70,12 @@ internal fun ListeningRoute(runtime: AppRuntime, captureFactory: (SpeechModelSto
     DisposableEffect(lifecycle, vm) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_STOP -> { foreground = false; revoke() }
+                Lifecycle.Event.ON_STOP -> {
+                    foreground = false
+                    foregroundGeneration++
+                    transitionJob?.cancel()
+                    revoke()
+                }
                 Lifecycle.Event.ON_START -> foreground = true
                 else -> Unit
             }
@@ -71,10 +83,18 @@ internal fun ListeningRoute(runtime: AppRuntime, captureFactory: (SpeechModelSto
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer); revoke() }
     }
-    LaunchedEffect(vm, failed) {
-        if (visible && !changing && fresh() && (problem == null || settings.listeningLanguagePair == null)) vm.open(settings, captureFactory, createOwner)
+    LaunchedEffect(vm, foreground, changing, failed, loaded.loading, loaded.loadError) {
+        if (visible && !changing && fresh() && vm.owner == null && vm.error == null &&
+            (problem == null || settings.listeningLanguagePair == null)) vm.open(settings, captureFactory, createOwner)
     }
     val owner = vm.owner
+    val version by runtime.owners.ownershipVersion.collectAsStateWithLifecycle()
+    LaunchedEffect(vm, owner, version) {
+        if (owner != null && fresh() && !changing && !runtime.owners.isCurrent(owner)) {
+            revoke()
+            attempt++
+        }
+    }
     val state = owner?.pipeline?.state?.collectAsStateWithLifecycle()?.value
     val shown = if (state == null || !state.sessionActive && state.transcripts.isEmpty() && state.error == null) retained else state
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -101,15 +121,20 @@ internal fun ListeningRoute(runtime: AppRuntime, captureFactory: (SpeechModelSto
         listeningDraftEpoch = owner?.translation?.listeningDraftEpoch,
         canStop = vm.available() && !vm.working && shown.captureActive,
         onPair = select@{ selected ->
-            if (!editable || !fresh() || changing || vm.working || owner?.isBusy == true) return@select
+            if (!editable || !fresh() || changing || vm.working || owner?.isBusy == true ||
+                owner != null && !vm.available() || !runtime.canSelectPair(pair, selected)) return@select
             changing = true; transition(true); notice = null
-            revoke()
-            scope.launch {
+            transitionJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
                 try {
-                    if (!runtime.updateListeningLanguagePair(pair, selected) { fresh() }) notice = R.string.conversation_language_save_error
-                } catch (e: CancellationException) { throw e }
-                catch (_: Exception) { notice = R.string.conversation_language_save_error }
-                finally { changing = false; transition(false) }
+                    vm.transition.changeLanguagePair(
+                        isFresh = ::fresh,
+                        dispose = { attempt++; revoke(); vm.awaitRelease() },
+                        save = { runtime.updateListeningLanguagePair(pair, selected, ::fresh) },
+                        saveFailed = { notice = R.string.conversation_language_save_error },
+                    )
+                } finally {
+                    if (mounted) { changing = false; transition(false) }
+                }
             }
         }, onAction = action@{
             if (!fresh() || !vm.available() || vm.working || changing) return@action

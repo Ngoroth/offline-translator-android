@@ -7,6 +7,8 @@ import io.github.ngoroth.offlinetranslator.core.SpeechOutputBackend
 import io.github.ngoroth.offlinetranslator.core.SpeechRecognitionBackend
 import androidx.datastore.core.Serializer
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
@@ -28,6 +30,40 @@ import java.util.concurrent.atomic.AtomicInteger
 
 class AppSettingsRepositoryTest {
     @get:Rule val temp = TemporaryFolder()
+
+    @Test fun sharedPairPatchUsesLatestDocumentAndRejectsRevocationWhileInvalidating() = runBlocking {
+        val file = File(temp.root, "pair-settings.json")
+        val repository = AppSettingsRepository(file)
+        val original = repository.current()
+        val selected = original.languagePair.reverse()
+        val latest = original.copy(translationSetupComplete = true, speechOutputEnabled = false, ttsSpeedPercent = 103,
+            vadMinSilenceMs = 712, listeningLanguagePair = LanguagePair(LanguageCatalog.GERMAN, LanguageCatalog.ENGLISH))
+        val expected = latest.copy(languagePair = selected)
+        try {
+            repository.save(latest)
+            val entered = CompletableDeferred<Unit>()
+            val resume = CompletableDeferred<Unit>()
+            val fresh = AtomicBoolean(true)
+            val stale = async {
+                repository.updateLanguagePair(original.languagePair, selected, fresh::get) {
+                    assertEquals(expected, it)
+                    entered.complete(Unit)
+                    resume.await()
+                }
+            }
+            entered.await()
+            fresh.set(false)
+            resume.complete(Unit)
+            assertFalse(stale.await())
+            assertEquals(latest, repository.current())
+            assertTrue(repository.updateLanguagePair(original.languagePair, selected, { true }) { assertEquals(expected, it) })
+            assertFalse(repository.updateLanguagePair(original.languagePair, selected, { true }) { error("Stale patch") })
+            assertTrue(repository.updateLanguagePair(selected, selected, { true }) { error("No-op invalidation") })
+            assertEquals(expected, repository.current())
+        } finally { repository.closeAndJoin() }
+        val reopened = AppSettingsRepository(file)
+        try { assertEquals(expected, reopened.current()) } finally { reopened.closeAndJoin() }
+    }
 
     @Test fun listeningSeedsFromLatestSharedPairThenReopensIndependently() = runBlocking {
         val file = File(temp.root, "listening-settings.json")

@@ -19,6 +19,24 @@ class RuntimeConfigurationTest {
         }
     }
 
+    @Test fun conversationPreservesInclusiveAndOffStepValuesAndRejectsEachInvalidInput() {
+        for ((silence, speed) in listOf(300 to 75, 731 to 103, 1500 to 125)) {
+            val config = AppSettings(vadMinSilenceMs = silence, ttsSpeedPercent = speed).conversationConfig()
+            assertEquals(silence, config.vadMinSilenceMs)
+            assertEquals(speed, config.ttsSpeedPercent)
+        }
+        for (silence in listOf(299, 1501)) {
+            assertThrows(IllegalArgumentException::class.java) {
+                AppSettings(vadMinSilenceMs = silence).conversationConfig()
+            }
+        }
+        for (speed in listOf(74, 126)) {
+            assertThrows(IllegalArgumentException::class.java) {
+                AppSettings(ttsSpeedPercent = speed).conversationConfig()
+            }
+        }
+    }
+
     @Test fun canonicalLanguageIdentityAndSameLanguagePairRejection() {
         assertEquals(LanguageCatalog.GERMAN, LanguageId("DE"))
         assertEquals("en-us", LanguageId("EN-US").value)

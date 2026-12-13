@@ -45,18 +45,23 @@ class FeatureIntegrationTest {
             override suspend fun translate(pair: LanguagePair,text: String)="translated"
             override fun close()=Unit
         }
-        val pipeline=SpeechToTextPipeline(capture,recognizer,models,mt,this)
+        val pipeline=SpeechToTextPipeline(capture,recognizer,models,mt,this,policy = SpeechSegmentPolicy.Evaluation)
         try {
             assertTrue(pipeline.start(EvaluationSession.russianToEnglish))
             captureListener!!.onSegment(SpeechSegment.fromPcm(shortArrayOf(1)))
-            withTimeout(5000) {pipeline.state.first {it.phase==SpeechPipelinePhase.ERROR}}
+            val failed=withTimeout(5000) {pipeline.state.first {it.phase==SpeechPipelinePhase.ERROR}}
+            assertEquals(SpeechFailureStage.RECOGNITION,failed.error?.stage)
             assertTrue(pipeline.retry());pipeline.stop();pipeline.stop()
             val drained=withTimeout(5000) {pipeline.state.first {!it.sessionActive}}
             assertEquals(SpeechTranscriptStatus.COMPLETE,drained.transcripts.single().status);assertEquals(1,stops)
+            assertEquals(failed.transcripts.single().id,drained.transcripts.single().id)
+            assertEquals("translated",drained.transcripts.single().translation)
             assertTrue(pipeline.start(EvaluationSession.englishToRussian));gate=CompletableDeferred()
             captureListener!!.onSegment(SpeechSegment.fromPcm(shortArrayOf(2)))
             withTimeout(5000) {pipeline.state.first {it.phase==SpeechPipelinePhase.RECOGNIZING}}
-            pipeline.clear();gate!!.complete("late callback");yield()
+            pipeline.clear()
+            captureListener!!.onSegment(SpeechSegment.fromPcm(shortArrayOf(3)))
+            gate!!.complete("late callback");yield()
             assertTrue(pipeline.state.value.transcripts.isEmpty());assertEquals(0,pipeline.state.value.queuedSegments)
         } finally {gate?.complete("cleanup");pipeline.clear()}
     }
@@ -86,7 +91,7 @@ class FeatureIntegrationTest {
                 val samples=WaveReader.read(File(EvaluationSession.corpus,case.path),16000).samples
                 val capture=FixtureCapture(store,samples)
                 val resources=EvaluationSession.speechResources(store)
-                val pipeline=SpeechToTextPipeline(capture,asr,resources,mt,this)
+                val pipeline=SpeechToTextPipeline(capture,asr,resources,mt,this,policy = SpeechSegmentPolicy.Evaluation)
                 try {
                     assertTrue(pipeline.start(direction)); pipeline.stop()
                     val state=withTimeout(30000) { pipeline.state.first { !it.sessionActive } }

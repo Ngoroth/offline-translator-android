@@ -94,6 +94,19 @@ class WhisperConversationRecognitionEngineTest {
         assertEquals(1, native.closes.get())
     }
 
+    @Test fun reversedSelectionRoutesTheSameTranscriptByDetectedLanguage(): Unit = runBlocking {
+        val native = Recognizer()
+        val selected = pair.reverse()
+        val engine = WhisperConversationRecognitionEngine(selected, { true }, {}, { native })
+        try {
+            engine.prepare()
+            native.result = NativeWhisperResult("OK", selected.source.value)
+            assertEquals(selected, engine.recognize(segment()).direction)
+            native.result = NativeWhisperResult("OK", selected.target.value)
+            assertEquals(pair, engine.recognize(segment()).direction)
+        } finally { engine.closeAndJoin() }
+    }
+
     @Test fun missingOrForeignLanguageAndBlankTurnFailClosedWithoutDiscardingTheOwner(): Unit = runBlocking {
         val native = Recognizer()
         val engine = WhisperConversationRecognitionEngine(pair, { true }, {}, { native })

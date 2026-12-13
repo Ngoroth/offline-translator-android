@@ -41,13 +41,14 @@ class SelectedSpeechResourcesTest {
             exchange.responseBody.use { it.write(bytes) }
         }.use { https ->
             val store = store(fixture.catalog, SpeechModelDownloader(https::openConnection))
-            val config = AppSettings(languagePair = LanguagePair(LanguageCatalog.ENGLISH, LanguageCatalog.DUTCH),
-                speechOutputBackend = SpeechOutputBackend.PIPER).conversationConfig()
-            val listening = SelectedSpeechResources.forListening(store, config, "multilingual", rolling = true)
+            val pair = LanguagePair(LanguageCatalog.ENGLISH, LanguageCatalog.DUTCH)
+            val config = AppSettings(languagePair = pair, speechOutputBackend = SpeechOutputBackend.PIPER).conversationConfig()
+            val listening = SelectedSpeechResources.forListening(store, pair, VAD, "multilingual", rolling = true)
             val conversation = SelectedSpeechResources.forConversation(store, config, setOf("multilingual"))
             try {
                 store.install(setOf(VAD))
                 requested.clear()
+                assertEquals(setOf(VAD, "asr-en", "multilingual"), listening.downloadPackages.value.map { it.id }.toSet())
                 assertFalse(listening.isConversationReady(false))
                 assertTrue(conversation.isConversationReady(false))
                 assertTrue(requested.isEmpty())
@@ -71,15 +72,17 @@ class SelectedSpeechResourcesTest {
             exchange.responseBody.use { it.write(bytes) }
         }.use { https ->
             val store = store(fixture.catalog, SpeechModelDownloader(https::openConnection))
-            val config = AppSettings(languagePair = LanguagePair(LanguageCatalog.ENGLISH, LanguageCatalog.DUTCH),
-                speechOutputBackend = SpeechOutputBackend.PIPER).conversationConfig()
-            val resources = SelectedSpeechResources.forListening(store, config, "asr-en", rolling = false)
+            val pair = LanguagePair(LanguageCatalog.ENGLISH, LanguageCatalog.DUTCH)
+            val resources = SelectedSpeechResources.forListening(store, pair, VAD, "asr-en", rolling = false)
             try {
                 assertThrows(IllegalArgumentException::class.java) {
-                    SelectedSpeechResources.forListening(store, config, "asr-en", rolling = true)
+                    SelectedSpeechResources.forListening(store, pair, VAD, "asr-en", rolling = true)
                 }
                 assertThrows(IllegalArgumentException::class.java) {
-                    SelectedSpeechResources.forListening(store, config, "asr-ru", rolling = false)
+                    SelectedSpeechResources.forListening(store, pair, VAD, "asr-ru", rolling = false)
+                }
+                assertThrows(IllegalArgumentException::class.java) {
+                    SelectedSpeechResources.forListening(store, pair.reverse(), VAD, "asr-en", rolling = false)
                 }
                 resources.install(speechOutputRequired = true)
                 assertEquals(listOf(VAD), requested.toList())
@@ -178,8 +181,12 @@ class SelectedSpeechResourcesTest {
         val config = AppSettings(speechRecognitionBackend = SpeechRecognitionBackend.SYSTEM_OFFLINE,
             speechOutputBackend = SpeechOutputBackend.SYSTEM_OFFLINE).conversationConfig()
         val resources = SelectedSpeechResources.forConversation(store, config, emptySet())
-        val listening = SelectedSpeechResources.forListening(store, config, null, rolling = false)
+        val pair = config.pairFor(config.languages.first())
+        val listening = SelectedSpeechResources.forListening(store, pair, VAD, null, rolling = false)
         try {
+            assertThrows(IllegalArgumentException::class.java) {
+                SelectedSpeechResources.forListening(store, pair, VAD, null, rolling = true)
+            }
             assertFalse(resources.isConversationReady(speechOutputRequired = true))
             assertEquals(listOf(VAD), resources.downloadPackages.value.map { it.id })
             assertEquals(SpeechModelInstallState.MISSING, resources.downloadPackages.value.single().state)

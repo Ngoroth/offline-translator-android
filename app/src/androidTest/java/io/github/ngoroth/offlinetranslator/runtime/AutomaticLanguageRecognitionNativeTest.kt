@@ -40,7 +40,7 @@ class AutomaticLanguageRecognitionNativeTest {
                 setOf(WhisperConversationRecognitionEngine.MODEL_ID))
             try {
                 assertTrue("Selected conversation resources must already be ready", resources.isConversationReady(speechOutputRequired = true))
-                val engine = WhisperConversationRecognitionEngine(runtime.speechModels, config)
+                val engine = WhisperConversationRecognitionEngine(runtime.speechModels, config.pairFor(config.languages.first()))
                 try {
                     withTimeout(120_000) { engine.prepare() }
                     for (fixture in listOf(

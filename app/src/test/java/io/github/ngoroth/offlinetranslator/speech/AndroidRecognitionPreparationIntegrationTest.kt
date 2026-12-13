@@ -632,7 +632,7 @@ class AndroidRecognitionPreparationIntegrationTest {
             val capture = Capture()
             val translation = Translation()
             val output = Output()
-            val recognition = AndroidConversationRecognitionEngine(config, platform, dispatcher, dispatcher)
+            val recognition = AndroidConversationRecognitionEngine(pair, config.speechRecognitionService, platform, dispatcher, dispatcher)
             val owner = ConversationRuntimeOwner(config, native, capture, recognition, translation, output,
                 CoroutineScope(SupervisorJob() + dispatcher))
             return Fixture(platform, native, capture, translation, output, recognition, owner).also { fixtures += it }

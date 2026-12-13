@@ -95,6 +95,26 @@ data class SpeechPipelineState(
     val listeningDraft: ListeningDraft? = null,
 )
 
+enum class SpeechSegmentPolicy(
+    internal val resetHistoryOnStart: Boolean,
+    internal val acceptLiveSegmentsDuringStop: Boolean,
+    internal val reservedFinalSegments: Int,
+    internal val retryFailedSegments: Boolean,
+) {
+    Listening(
+        resetHistoryOnStart = true,
+        acceptLiveSegmentsDuringStop = true,
+        reservedFinalSegments = 2,
+        retryFailedSegments = false,
+    ),
+    Evaluation(
+        resetHistoryOnStart = false,
+        acceptLiveSegmentsDuringStop = false,
+        reservedFinalSegments = 0,
+        retryFailedSegments = true,
+    ),
+}
+
 /**
  * Publishes segments in order. Segmented Listening may recognize the head of the bounded queue
  * while translating its predecessor. Audio and transcript state stay in memory until [clear].
@@ -105,14 +125,14 @@ class SpeechToTextPipeline(
     private val models: SpeechModelRepository,
     private val translation: TranslationEngine,
     private val ownerScope: CoroutineScope,
-    private val continueOnSegmentFailure: Boolean = false,
+    private val policy: SpeechSegmentPolicy,
     private val listeningDraftTranslation: ListeningDraftTranslation? = null,
     private val listeningStream: Boolean = false,
     private val streamObserver: ListeningStreamObserver? = null,
     private val initialListeningPreview: Boolean = false,
     private val overlapListeningStages: Boolean = false,
 ) {
-    init { require(!overlapListeningStages || continueOnSegmentFailure && !listeningStream) }
+    init { require(!overlapListeningStages || policy == SpeechSegmentPolicy.Listening && !listeningStream) }
 
     private val controlMutex = Mutex()
     private val identifiers = AtomicLong(1L)
@@ -234,8 +254,8 @@ class SpeechToTextPipeline(
             direction = direction,
             sessionActive = true,
             captureActive = false,
-            transcripts = if (continueOnSegmentFailure) emptyList() else mutableState.value.transcripts,
-            droppedSegments = if (continueOnSegmentFailure) 0 else mutableState.value.droppedSegments,
+            transcripts = if (policy.resetHistoryOnStart) emptyList() else mutableState.value.transcripts,
+            droppedSegments = if (policy.resetHistoryOnStart) 0 else mutableState.value.droppedSegments,
             error = null,
             queueOverflow = false,
             queuedSegments = 0,
@@ -570,7 +590,8 @@ class SpeechToTextPipeline(
     private fun acceptSegment(session: Session, segment: SpeechSegment, terminal: Boolean = false) {
         if (activeSession !== session) return
         val draftToCancel = synchronized(session) {
-            if (activeSession !== session || session.closed || (!session.accepting && !continueOnSegmentFailure && !terminal)) return
+            if (activeSession !== session || session.closed) return
+            if (!session.accepting && !terminal && !policy.acceptLiveSegmentsDuringStop) return
             val draft = if (session.listeningDraftEpoch != null) {
                 session.listeningDraftGeneration++
                 if (overlapListeningStages) null else clearListeningDraftLocked(session, speculativeOnly = true)
@@ -592,8 +613,8 @@ class SpeechToTextPipeline(
 
     /** Caller holds the session monitor. */
     private fun enqueueLocked(session: Session, segment: SpeechSegment, terminal: Boolean): Boolean {
-        if (terminal && continueOnSegmentFailure) {
-            if (session.finalSegments >= 2) return false
+        if (terminal && policy.reservedFinalSegments > 0) {
+            if (session.finalSegments >= policy.reservedFinalSegments) return false
             session.finalSegments++
         } else if (session.queue.size >= MAX_QUEUED_SEGMENTS) return false
         session.queue.addLast(Work(identifiers.getAndIncrement(), segment))
@@ -820,7 +841,7 @@ class SpeechToTextPipeline(
                 updateActiveState(session) { it.copy(phase = SpeechPipelinePhase.LISTENING, error = null) }
             }
         } catch (failure: Exception) {
-            if (failure is CancellationException && !continueOnSegmentFailure) throw failure
+            if (failure is CancellationException && policy.retryFailedSegments) throw failure
             val stage = if (work.recognizedText == null) SpeechFailureStage.RECOGNITION else SpeechFailureStage.TRANSLATION
             val reason = if (stage == SpeechFailureStage.RECOGNITION) {
                 (failure as? InvalidTranscript)?.reason ?: SpeechFailureReason.RECOGNITION_FAILED
@@ -829,7 +850,7 @@ class SpeechToTextPipeline(
             }
             if (!revoked && activeSession === session) {
                 failWork(session, work, stage, reason)
-                if (continueOnSegmentFailure && (failure is CancellationException || !hasCurrentFinalLease(session))) {
+                if (!policy.retryFailedSegments && (failure is CancellationException || !hasCurrentFinalLease(session))) {
                     stopFailedSession(session, SpeechPipelineError(stage, reason))
                 }
             }
@@ -899,7 +920,7 @@ class SpeechToTextPipeline(
     ) {
         if (activeSession !== session) return
         val error = SpeechPipelineError(stage, reason)
-        if (!continueOnSegmentFailure) synchronized(session) { session.pendingRetry = work }
+        if (policy.retryFailedSegments) synchronized(session) { session.pendingRetry = work }
         updateActiveState(session) { state ->
             state.copy(
                 transcripts = state.transcripts.map { row ->
@@ -910,7 +931,7 @@ class SpeechToTextPipeline(
             )
         }
         updateActiveState(session) {
-            if (continueOnSegmentFailure) it.copy(
+            if (!policy.retryFailedSegments) it.copy(
                 phase = if (isAccepting(session)) SpeechPipelinePhase.LISTENING else SpeechPipelinePhase.STOPPING,
                 droppedSegments = it.droppedSegments + if (it.droppedSegments == Int.MAX_VALUE) 0 else 1,
             ) else it.copy(phase = SpeechPipelinePhase.ERROR, error = error)

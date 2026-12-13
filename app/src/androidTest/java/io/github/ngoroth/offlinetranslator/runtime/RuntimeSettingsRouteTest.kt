@@ -97,6 +97,24 @@ class RuntimeSettingsRouteTest {
         }
     }
 
+    @Test fun compatibleTextOwnerSurvivesSpeedChange() {
+        showText()
+        compose.onNodeWithTag(TranslationTestTags.SWAP).performScrollTo().assertIsEnabled().performClick()
+        compose.waitUntil(30_000) { runBlocking { runtime.settings.current().languagePair == enRu && !runtime.busy.value } }
+        translateSyntheticEnglish("автобус")
+        val baseline = runBlocking { runtime.settings.current() }
+        val version = runtime.owners.ownershipVersion.value
+        val result = compose.onNodeWithTag(TranslationTestTags.RESULT_TEXT, useUnmergedTree = true)
+            .fetchSemanticsNode().config[SemanticsProperties.Text].joinToString("") { it.text }
+        openSettings()
+        choose(SettingsTestTags.SPEED, "110")
+        applyAndClose()
+        runBlocking { assertEquals(baseline.copy(ttsSpeedPercent = 110), runtime.settings.current()) }
+        assertEquals(version, runtime.owners.ownershipVersion.value)
+        compose.onNodeWithTag(TranslationTestTags.INPUT).assertTextContains("I will not take the bus.")
+        compose.onNodeWithTag(TranslationTestTags.RESULT_TEXT, useUnmergedTree = true).assertTextEquals(result)
+    }
+
     @Test fun textSurvivesConversationOnlyApply() {
         showText()
         compose.onNodeWithTag(TranslationTestTags.SWAP).performScrollTo().assertIsEnabled().performClick()
@@ -726,10 +744,11 @@ class RuntimeSettingsRouteTest {
         assertConversationLanguages(expected.languagePair)
         compose.onNodeWithTag(ConversationTestTags.LANGUAGE_CHANGE_ERROR).performScrollTo()
             .assertTextEquals(context.getString(R.string.conversation_open_error))
-        for (tag in listOf(ConversationTestTags.LANGUAGE_FIRST, ConversationTestTags.LANGUAGE_SECOND,
-            ConversationTestTags.PREPARE)) {
+        for (tag in listOf(ConversationTestTags.LANGUAGE_FIRST, ConversationTestTags.LANGUAGE_SECOND)) {
             compose.onNodeWithTag(tag).performScrollTo().assertIsNotEnabled()
         }
+        compose.onNodeWithTag(ConversationTestTags.PREPARATION).assertDoesNotExist()
+        compose.onNodeWithTag(ConversationTestTags.PREPARE).assertDoesNotExist()
         compose.onNodeWithTag(ConversationTestTags.SESSION_ACTION).assertIsDisplayed().assertIsNotEnabled()
         compose.onNodeWithTag(ConversationTestTags.CURRENT_TURN).assertDoesNotExist()
         compose.onNodeWithTag(ConversationTestTags.PREVIOUS_TURN).assertDoesNotExist()

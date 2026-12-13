@@ -187,6 +187,35 @@ class InterfaceLanguageNativeTest {
         assertEquals(committed, runBlocking { runtime.settings.current() })
     }
 
+    @Test fun russianTextChooserShowsTranslatedGermanNameWithoutRequiringAGermanInterface() {
+        instrumentation.runOnMainSync { InterfaceLanguage.apply(context, LanguageCatalog.RUSSIAN) }
+        launchActivity()
+        awaitLocale(LanguageCatalog.RUSSIAN)
+        val settings = runBlocking { runtime.settings.current() }
+        val direction = LanguagePair(LanguageCatalog.ENGLISH, LanguageCatalog.GERMAN)
+        assertTrue(runtime.textProblems(settings.copy(languagePair = direction)).isEmpty())
+        compose.onNodeWithText(activityString(R.string.mode_text)).performClick()
+        val first = TranslationTestTags.LANGUAGE_FIRST
+        compose.waitUntil(45_000) {
+            compose.onAllNodes(hasTestTag(first) and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag(first).performScrollTo().performClick()
+        compose.onNodeWithTag("${first}_option_de").performScrollTo().assertIsDisplayed().assertTextContains("Немецкий")
+        compose.onNodeWithTag("${first}_close").performClick()
+        assertEquals("ru", localeManager.applicationLocales.toLanguageTags())
+        assertEquals(settings, runBlocking { runtime.settings.current() })
+    }
+
+    @Test fun selectingSimplifiedChineseUsesTheAppTagAndDeliversItsPack() {
+        launchActivity()
+        awaitLocale(LanguageCatalog.ENGLISH)
+        compose.onNodeWithTag("settings_button").performClick()
+        choose(SettingsTestTags.INTERFACE_LANGUAGE, LanguageCatalog.CHINESE.value)
+        awaitLocale(LanguageCatalog.CHINESE)
+        assertEquals("zh-Hans", localeManager.applicationLocales.toLanguageTags())
+        assertEquals("对话", activityString(R.string.mode_conversation))
+    }
+
     @Test fun emptyNativePreferenceLaunchesEnglishRatherThanFollowingDeviceLanguage() {
         instrumentation.runOnMainSync { localeManager.applicationLocales = LocaleList.getEmptyLocaleList() }
         launchActivity()

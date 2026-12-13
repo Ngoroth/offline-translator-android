@@ -128,14 +128,33 @@ class TencentTranslationEngineTest {
         }
     }
 
+    @Test fun directTranslationCoversEveryDirectedPairInTheTencentInventory() {
+        val languages = listOf(
+            "en", "vi", "es", "id", "it", "zh", "ko", "de", "pl", "pt", "ru", "th", "tr", "fr", "hi", "ja", "nl",
+        ).map { LanguageId(it) }
+        for (source in languages) for (target in languages) {
+            if (source == target) continue
+            val direction = LanguagePair(source, target)
+            assertEquals(direction.toString(), TranslationCapability.Direct, TencentTranslationEngine.capability(direction))
+        }
+    }
+
     @Test fun unsupportedOrUnboundedSelectionIsRejectedWithoutNativeOrDownloadEffects() {
-        val artifacts = artifacts()
+        val artifacts = TencentArtifactPreparation(temporary.newFolder(),
+            wifiAvailable = { error("Selection must not query Wi-Fi") },
+            openConnection = { error("Selection must not connect") })
         for (pairs in listOf(emptySet(), setOf(pair, pair.reverse(), LanguagePair(LanguageCatalog.ENGLISH, LanguageCatalog.GERMAN)))) {
             assertTrue(runCatching { TencentTranslationEngine(pairs, artifacts) }.exceptionOrNull() is IllegalArgumentException)
         }
-        val error = runCatching { TencentTranslationEngine(setOf(LanguagePair(LanguageCatalog.ENGLISH, LanguageId("zz"))), artifacts) }.exceptionOrNull()
-        assertTrue(error is InvalidConfigurationException)
-        assertEquals(ConfigurationProblem.UNSUPPORTED_PAIR, (error as InvalidConfigurationException).problem)
+        val unsupported = LanguagePair(LanguageCatalog.ENGLISH, LanguageId("zz"))
+        for (direction in listOf(unsupported, unsupported.reverse())) {
+            assertEquals(TranslationCapability.Unsupported, TencentTranslationEngine.capability(direction))
+            val error = runCatching {
+                TencentTranslationEngine(setOf(direction), artifacts) { error("Selection must not create inference") }
+            }.exceptionOrNull()
+            assertTrue(error is InvalidConfigurationException)
+            assertEquals(ConfigurationProblem.UNSUPPORTED_PAIR, (error as InvalidConfigurationException).problem)
+        }
     }
 
     @Test fun invalidRequestsAndMissingReadinessNeverStartNativeOrNetwork() = runBlocking {

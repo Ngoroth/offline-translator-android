@@ -30,6 +30,8 @@ import io.github.ngoroth.offlinetranslator.R
 import io.github.ngoroth.offlinetranslator.conversation.ConversationProofFixtures
 import io.github.ngoroth.offlinetranslator.core.*
 import io.github.ngoroth.offlinetranslator.runtime.AppRuntime
+import io.github.ngoroth.offlinetranslator.runtime.ListeningCaptureRequest
+import io.github.ngoroth.offlinetranslator.runtime.ListeningSelection
 import io.github.ngoroth.offlinetranslator.runtime.ListeningRuntimeOwner
 import io.github.ngoroth.offlinetranslator.runtime.ListeningTranslationLease
 import io.github.ngoroth.offlinetranslator.runtime.RecognitionSelection
@@ -93,7 +95,7 @@ class ListeningProductionIntegrationTest {
         compose.setContent {
             if (mounted) CompositionLocalProvider(LocalListeningRenderObserver provides render) {
                 MaterialTheme {
-                    ListeningRoute(runtime, { store, config ->
+                    ListeningRoute(runtime, ListeningCaptureRequest.Segmented { store, config ->
                         PacedCapture(store, config, trace, earlyBoundaries = true, adaptive = early).also { capture = it }
                     }, null, true, { mounted }, {}, {}) { selected, factory, fresh ->
                         runtime.createListeningOwner(selected, factory, fresh, trace::observe, trace::observe)
@@ -149,7 +151,7 @@ class ListeningProductionIntegrationTest {
         var mounted by mutableStateOf(true)
         compose.setContent {
             if (mounted) MaterialTheme {
-                ListeningRoute(runtime, { store, config -> PacedCapture(store, config).also { capture = it } },
+                ListeningRoute(runtime, ListeningCaptureRequest.Segmented { store, config -> PacedCapture(store, config).also { capture = it } },
                     null, true, { mounted }, {}, {})
             }
         }
@@ -207,19 +209,21 @@ class ListeningProductionIntegrationTest {
         var owner: ListeningRuntimeOwner? = null
         compose.setContent {
             if (mounted) MaterialTheme {
-                ListeningRoute(runtime, { store, config ->
+                val observer = ListeningStreamObserver { event, fields ->
+                    activeTrace.get().record(event, *fields.toList().toTypedArray())
+                    when (event) {
+                        "window" -> windows.add(fields)
+                        "agreement" -> agreements.add(fields)
+                        "closure" -> closures.add(fields)
+                        "windowRejected", "streamRejected", "audioGap" -> failures.add(event)
+                        else -> Unit
+                    }
+                }
+                ListeningRoute(runtime, ListeningCaptureRequest.Rolling(pair, modelId, observer) { store, config ->
                     SherpaSpeechCaptureEngine(context, store, config.vadModelId, config.vadMinSilenceMs,
-                        listening = true, whisperDirection = pair, whisperModelId = modelId, openPcm = {
+                        listening = true, whisperDirection = config.pair, whisperModelId = requireNotNull(config.modelId),
+                        streamObserver = config.observer, openPcm = {
                             PacedStream(activeTrace.get()).also { it.begin(); capture.set(it) }
-                        }, streamObserver = ListeningStreamObserver { event, fields ->
-                            activeTrace.get().record(event, *fields.toList().toTypedArray())
-                            when (event) {
-                                "window" -> windows.add(fields)
-                                "agreement" -> agreements.add(fields)
-                                "closure" -> closures.add(fields)
-                                "windowRejected", "streamRejected", "audioGap" -> failures.add(event)
-                                else -> Unit
-                            }
                         })
                 }, null, true, { mounted }, {}, {}) { settings, factory, fresh ->
                     runtime.createListeningOwner(settings, factory, fresh).also { owner = it }
@@ -322,18 +326,18 @@ class ListeningProductionIntegrationTest {
         var owner: ListeningRuntimeOwner? = null
         compose.setContent {
             if (mounted) MaterialTheme {
-                ListeningRoute(runtime, { store, config ->
+                val observer = ListeningStreamObserver { event, fields ->
+                    trace.record(event, *fields.toList().toTypedArray())
+                    if (event == "closure" && fields.getValue("text").toString().isNotBlank()) {
+                        closures += fields.getValue("text").toString()
+                    }
+                }
+                ListeningRoute(runtime, ListeningCaptureRequest.Rolling(pair, WhisperConversationRecognitionEngine.MODEL_ID, observer) { store, config ->
                     val paced = PacedStream(trace)
                     source = paced
                     SherpaSpeechCaptureEngine(context, store, config.vadModelId, config.vadMinSilenceMs,
-                        listening = true, whisperDirection = pair, openPcm = { paced.also { it.begin() } },
-                        whisperModelId = requireNotNull(RecognitionSelection.forBackend(config.speechRecognitionBackend).modelId),
-                        streamObserver = ListeningStreamObserver { event, fields ->
-                            trace.record(event, *fields.toList().toTypedArray())
-                            if (event == "closure" && fields.getValue("text").toString().isNotBlank()) {
-                                closures += fields.getValue("text").toString()
-                            }
-                        })
+                        listening = true, whisperDirection = config.pair, openPcm = { paced.also { it.begin() } },
+                        whisperModelId = requireNotNull(config.modelId), streamObserver = config.observer)
                 }, null, true, { mounted }, {}, {}) { settings, factory, fresh ->
                     check(settings.speechRecognitionBackend == SpeechRecognitionBackend.WHISPER)
                     runtime.createListeningOwner(settings, factory, fresh).also { owner = it }
@@ -483,17 +487,18 @@ class ListeningProductionIntegrationTest {
             compose.setContent {
                 if (mounted) CompositionLocalProvider(LocalListeningRenderObserver provides render) {
                     MaterialTheme {
-                        ListeningRoute(runtime, { store, config ->
-                            if (earlyBoundaries) return@ListeningRoute PacedCapture(store, config, trace, earlyBoundaries = true)
-                                .also { segmentedCapture = it }
+                        val request = if (earlyBoundaries) ListeningCaptureRequest.Segmented { store, config ->
+                            PacedCapture(store, config, trace, earlyBoundaries = true).also { segmentedCapture = it }
+                        } else ListeningCaptureRequest.Rolling(pair, modelId, ListeningStreamObserver { event, fields ->
+                            trace.record(event, *fields.toList().toTypedArray())
+                        }) { store, config ->
                             val source = PacedStream(trace)
                             capture = source
                             SherpaSpeechCaptureEngine(context, store, config.vadModelId, config.vadMinSilenceMs,
-                                listening = true, whisperDirection = pair, whisperModelId = modelId,
-                                streamObserver = ListeningStreamObserver { event, fields ->
-                                    trace.record(event, *fields.toList().toTypedArray())
-                                }, openPcm = { source.also { it.open = true } })
-                        }, null, true, { mounted }, {}, {}) { settings, factory, fresh ->
+                                listening = true, whisperDirection = config.pair, whisperModelId = requireNotNull(config.modelId),
+                                streamObserver = config.observer, openPcm = { source.also { it.open = true } })
+                        }
+                        ListeningRoute(runtime, request, null, true, { mounted }, {}, {}) { settings, factory, fresh ->
                             runtime.createListeningOwner(settings, factory, fresh, trace::observe, trace::observe)?.also {
                                 owner = it
                                 if (earlyBoundaries && settings.translationEngineId == "mozilla") {
@@ -662,9 +667,9 @@ class ListeningProductionIntegrationTest {
         assertEquals(SpeechRecognitionBackend.WHISPER, selected.speechRecognitionBackend)
         assertEquals(pair, selected.listeningLanguagePair)
         assertEquals(700, selected.vadMinSilenceMs)
-        val config = selected.copy(languagePair = pair).conversationConfig()
-        val engine = RecognitionSelection.forBackend(config.speechRecognitionBackend)
-            .createEngine(context, runtime.speechModels, config, listening = true)
+        val config = ListeningSelection(selected, runtime.listeningCaptureFactory, runtime.registry::supportsOverlappedListening)
+        val engine = config.recognition.createEngine(context, runtime.speechModels, config.pair,
+            config.speechRecognitionService, listening = true, overlapListeningStages = config.overlap)
         try {
             engine.prepare()
             suspend fun observe(case: String, segment: SpeechSegment) {
@@ -718,7 +723,8 @@ class ListeningProductionIntegrationTest {
         var owner: io.github.ngoroth.offlinetranslator.runtime.ListeningRuntimeOwner? = null
         var mounted by mutableStateOf(true)
         compose.setContent { if (mounted) MaterialTheme {
-            ListeningRoute(runtime, { store, config -> PacedCapture(store, config).also { capture = it } }, null, true, { mounted }, {}, {}) { settings, factory, fresh ->
+            ListeningRoute(runtime, ListeningCaptureRequest.Segmented { store, config -> PacedCapture(store, config).also { capture = it } },
+                null, true, { mounted }, {}, {}) { settings, factory, fresh ->
                 runtime.createListeningOwner(settings, factory, fresh) { real ->
                     object : ConversationRecognitionEngine by real {
                         override suspend fun recognize(segment: SpeechSegment): ConversationRecognitionResult = try {
@@ -1020,7 +1026,7 @@ class ListeningProductionIntegrationTest {
 
     private inner class PacedCapture(
         val store: SpeechModelStore,
-        val config: ConversationSessionConfig,
+        val config: ListeningSelection,
         private val draftTrace: DraftPerformanceEvidence? = null,
         private val earlyBoundaries: Boolean = false,
         private val adaptive: Boolean = true,

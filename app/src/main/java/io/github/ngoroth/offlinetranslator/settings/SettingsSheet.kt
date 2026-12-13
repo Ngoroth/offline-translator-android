@@ -89,7 +89,7 @@ fun SettingsSheet(
                             }
                             Text(stringResource(R.string.settings_interface_language_immediate), style = MaterialTheme.typography.bodySmall)
                             if (interfaceLanguageError) Text(stringResource(R.string.settings_interface_language_error), color = MaterialTheme.colorScheme.error)
-                            Choice(stringResource(R.string.settings_speed), draft.ttsSpeedPercent.toString(), (75..125 step 5).map {
+                            Choice(stringResource(R.string.settings_speed), draft.ttsSpeedPercent.toString(), (TTS_SPEED_PERCENT_RANGE step 5).map {
                                 it.toString() to stringResource(R.string.settings_percent, it)
                             }, enabled, SettingsTestTags.SPEED) { onDraftChanged(draft.copy(ttsSpeedPercent = it.toInt())) }
                             val expansionDescription = stringResource(if (advancedExpanded) R.string.settings_advanced_expanded else R.string.settings_advanced_collapsed)
@@ -120,7 +120,7 @@ fun SettingsSheet(
                                 ), enabled, SettingsTestTags.OUTPUT_BACKEND) { selected ->
                                     onDraftChanged(draft.copy(speechOutputBackend = SpeechOutputBackend.entries.first { it.persistedId == selected }))
                                 }
-                                Choice(stringResource(R.string.settings_silence), draft.vadMinSilenceMs.toString(), (300..1500 step 100).map {
+                                Choice(stringResource(R.string.settings_silence), draft.vadMinSilenceMs.toString(), (VAD_MIN_SILENCE_MS_RANGE step 100).map {
                                     it.toString() to stringResource(R.string.settings_milliseconds, it)
                                 }, enabled, SettingsTestTags.SILENCE) { onDraftChanged(draft.copy(vadMinSilenceMs = it.toInt())) }
                                 Text(stringResource(R.string.settings_advanced_reset_explanation), style = MaterialTheme.typography.bodySmall)

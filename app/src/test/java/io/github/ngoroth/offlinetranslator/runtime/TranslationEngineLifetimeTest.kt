@@ -608,6 +608,32 @@ class TranslationEngineLifetimeTest {
         assertSame(cleanup, runCatching { lifetime.closeAndJoin() }.exceptionOrNull())
     }
 
+    @Test fun localPreparationCoverageIsIndependentOfTheDirectionsAllowedOnEachLease() = runTest {
+        val prepared = mutableListOf<Set<LanguagePair>>()
+        val lifetime = TranslationEngineLifetime(backgroundScope, TranslationEngineRegistry({ directions ->
+            prepared += directions
+            Provider()
+        }))
+        val both = setOf(pair, pair.reverse())
+        try {
+            val text = lifetime.lease("tencent", setOf(pair))
+            assertEquals(ModelAvailability.READY, text.prepareLocal())
+            assertTrue(runCatching { text.translate(pair.reverse(), "reverse") }.exceptionOrNull() is IllegalArgumentException)
+            text.closeAndJoin()
+            val conversation = lifetime.lease("tencent", both)
+            assertEquals(ModelAvailability.READY, conversation.prepareLocal())
+            assertEquals("reverse", conversation.translate(pair.reverse(), "reverse"))
+            conversation.closeAndJoin()
+            assertEquals(listOf(both), prepared)
+            val listening = lifetime.listeningLease("tencent", pair)
+            assertEquals(ModelAvailability.READY, listening.prepareLocal())
+            assertEquals(listOf(both, setOf(pair)), prepared)
+            assertTrue(runCatching { listening.translate(pair.reverse(), "reverse") }.exceptionOrNull() is IllegalArgumentException)
+            assertEquals("forward", listening.translate(pair, "forward"))
+            listening.closeAndJoin()
+        } finally { lifetime.closeAndJoin() }
+    }
+
     @Test fun textConversationTextRetainsOnePreparedDelegate() = runTest {
         var constructions = 0
         var warms = 0
