@@ -74,6 +74,9 @@
     <string name="conversation_failure_preparation">Konuşma tanıma veya sesli okuma başlatılamadı. Durdurup yeniden deneyin; hata sürerse dilleri hazırlayın.</string>
     <string name="conversation_failure_microphone">Mikrofon kullanılamıyor. Diğer kayıt uygulamalarını kapatıp yeniden başlatın.</string>
     <string name="conversation_failure_capture">Kayıt başarısız oldu. Mikrofon erişimini kontrol edip yeniden başlatın.</string>
+    <string name="conversation_failure_speech_too_long">İşleme sınırına ulaşıldı. Yeniden başlatınca metin silinir.</string>
+    <string name="conversation_draining">Konuşma tanıma sürüyor. Bekleyin veya Durdur’a dokunun.</string>
+    <string name="conversation_incomplete">Eksik ifade</string>
     <string name="conversation_failure_language">Bu dil konuşma için seçilmemiş. Lütfen seçilen bir dilde tekrar söyleyin.</string>
     <string name="conversation_failure_undetermined_language">Dil belirlenemedi. Lütfen tekrar söyleyin.</string>
     <string name="conversation_failure_recognition">Konuşma tanınamadı. Lütfen anlaşılır biçimde tekrar söyleyin.</string>

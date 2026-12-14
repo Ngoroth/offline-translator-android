@@ -74,6 +74,9 @@
     <string name="conversation_failure_preparation">Не удалось запустить распознавание или голоса. Остановите разговор и повторите; при повторной ошибке подготовьте языки.</string>
     <string name="conversation_failure_microphone">Микрофон недоступен. Закройте другие приложения с записью звука и начните снова.</string>
     <string name="conversation_failure_capture">Запись не удалась. Проверьте доступ к микрофону и начните снова.</string>
+    <string name="conversation_failure_speech_too_long">Достигнут предел обработки. При новом запуске текст исчезнет.</string>
+    <string name="conversation_draining">Распознаём остаток записи. Подождите или нажмите «Остановить».</string>
+    <string name="conversation_incomplete">Неполная реплика</string>
     <string name="conversation_failure_language">Этот язык не выбран для разговора. Повторите на выбранном языке.</string>
     <string name="conversation_failure_undetermined_language">Не удалось определить язык. Повторите фразу.</string>
     <string name="conversation_failure_recognition">Не удалось распознать речь. Повторите чётче.</string>

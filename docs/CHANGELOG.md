@@ -16,6 +16,10 @@ Notable capability, behavior and developer-facing compatibility changes. Entries
 
 ### Speech capture
 
+- Conversation no longer stops at a fixed speaking time. Whisper and System can recognize earlier parts while you keep talking. After recording stops, you get one Original and one translation. The microphone stays off until the full spoken answer finishes, or until translation finishes with the speaker off.
+- Scroll through long Originals and translations in the current and previous turns. If the app runs out of room for waiting audio or text, recording stops. The incomplete Original stays visible as recognition finishes. Stop cancels the remaining work. Read the text before starting again or leaving Conversation. Incomplete turns are not translated or spoken.
+- Short Conversation inputs to Whisper include silence after the recorded audio to reduce unintended repetitions without waiting longer or removing repeated words.
+
 - Added a host regression for cancellation before the first microphone read: the reader releases the microphone and closes the segmenter exactly once. After the reader finishes, a new session can acquire the microphone.
 
 ### Short Android dialog windows

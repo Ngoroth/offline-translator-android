@@ -33,15 +33,19 @@ Research into larger ASR models or alternative NMT engines is not a prerequisite
 3. If required resources are missing, the application shows preparation progress and readiness, with download size when publicly known. Android-managed speech-pack sizes may be unknown and must be labelled honestly. Explain unavailable capabilities; an explicit speaker-off choice can bypass output-only blockers, not missing recognition or translation.
 4. Users prepare the languages online in advance and start the conversation once.
 5. The application listens to successive utterances, determines which selected language was spoken, translates into the other selected language, and, when enabled, speaks the result without a button press before each utterance.
-   Each accepted utterance closes the microphone before recognition. Speech during the wait is not recorded or saved for later. The next turn opens automatically after translation in silent mode, or after speech output has fully released.
+   One person can keep speaking. Both recognizers can work on earlier parts while recording continues, even without a convenient pause. Whisper can also use silence near the end to start a provisional recognition attempt. Resumed speech invalidates that attempt. Keep this work private. At the end of the utterance, release the microphone, finish recognition and show one Original. Translate the whole utterance before speaking any of it. Speech during the wait or playback is not recorded or queued. Open the next turn only after translation in silent mode or after the last part of speech output has finished and released.
 6. Users can stop the conversation using controls that remain accessible.
+
+Short turns use the selected silence interval. Once the speech span reaches six seconds, including internal pauses, 1.6 seconds of silence ends the turn. A recognition request boundary is not an end of turn. Bound the audio waiting for recognition and the text held in memory, not the time a person can speak. A longer turn can mean a longer wait. Recognition can still miss words, particularly at a cut.
+
+If the backlog or available text space runs out, stop recording and mark the utterance incomplete. Show the Original recognized so far, even if the recognizer is still busy. Finish accepted work when safe and update that same Original. Stop cancels the remaining work and keeps only the text already recognized. Never translate or speak an incomplete utterance. Do not automatically resume after this stop or a recording failure. Read the recovered text before pressing Start: a new session clears it.
 
 Language choice is part of the conversation, not a technical setting hidden in a settings sheet. Text translation remains an auxiliary feature and must not determine or complicate the primary conversation experience.
 
 ## Conversation Surface
 
 - Focus on the current utterance and the immediately preceding turn, not an accumulating chat feed.
-- Make the translation visually prominent while keeping the original text and language direction understandable.
+- Make the translation visually prominent while keeping the original text and language direction understandable. Let people scroll to the beginning, middle and end of long fields in both cards and select the Original, including recovered text.
 - Keep one pinned lower control panel available while scrolling: microphone status plus a speaker toggle beside Start/Stop. Sage and “You can speak” mean fresh capture; sand and “Please wait” mark processing, with the reason shown separately if space is tight. “Microphone off” and “Stopped” stay neutral. Icons and text carry the same meaning without color.
 - Show preparation and actionable errors when relevant. Keep detailed instructions and diagnostics available on demand rather than permanently filling the main screen.
 - Do not require model expertise to understand whether a selected pair is ready to use.
@@ -92,7 +96,7 @@ Prepare and load only resources needed by the selected pair. Reuse shared model 
 
 System speech services must also have the selected local language resources ready. Missing voices or recognition models require explicit preparation or an understandable not-ready state, never an undisclosed cloud fallback.
 
-Conversations are ephemeral: do not persist text history or source audio after completion. Temporary bounded audio and text in memory are necessary for processing, but must not become saved conversations. Conversation content must not appear in diagnostic logs. Offline inference alone does not prove privacy.
+Keep recorded audio, Originals, translations and synthesized speech only in bounded memory. The app must not write them to files, caches, saved state, analytics, logs or error messages, or automatically copy or export them. Leaving Conversation, backgrounding the app or starting a new session clears recovered text. There is no recovery after process death. Offline inference alone does not establish how an external speech service handles data.
 
 ## Target Devices and Validation Order
 

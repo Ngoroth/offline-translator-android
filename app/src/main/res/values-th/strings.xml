@@ -74,6 +74,9 @@
     <string name="conversation_failure_preparation">เริ่มการรู้จำหรือเสียงอ่านไม่ได้ หยุดแล้วลองอีกครั้ง หากยังเกิดข้อผิดพลาดให้เตรียมภาษา</string>
     <string name="conversation_failure_microphone">ไมโครโฟนไม่พร้อมใช้งาน ปิดแอปบันทึกเสียงอื่นแล้วเริ่มใหม่</string>
     <string name="conversation_failure_capture">บันทึกเสียงไม่สำเร็จ ตรวจสอบสิทธิ์ใช้ไมโครโฟนแล้วเริ่มใหม่</string>
+    <string name="conversation_failure_speech_too_long">ถึงขีดจำกัดการประมวลผลแล้ว ข้อความจะถูกลบเมื่อเริ่มใหม่</string>
+    <string name="conversation_draining">กำลังถอดเสียงส่วนที่เหลือ โปรดรอหรือแตะ “หยุด”</string>
+    <string name="conversation_incomplete">คำพูดไม่ครบถ้วน</string>
     <string name="conversation_failure_language">ไม่ได้เลือกภาษานี้สำหรับการสนทนา โปรดพูดซ้ำในภาษาที่เลือก</string>
     <string name="conversation_failure_undetermined_language">ไม่สามารถระบุภาษาได้ โปรดพูดซ้ำ</string>
     <string name="conversation_failure_recognition">รู้จำคำพูดไม่ได้ โปรดพูดซ้ำให้ชัดเจน</string>

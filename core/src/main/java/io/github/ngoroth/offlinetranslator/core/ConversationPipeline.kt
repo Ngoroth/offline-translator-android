@@ -4,10 +4,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,13 +24,13 @@ import java.util.IdentityHashMap
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.coroutineContext
 
-enum class ConversationPhase { READY, PREPARING, LISTENING, UNDERSTANDING, TRANSLATING, SPEAKING, ERROR }
+enum class ConversationPhase { READY, PREPARING, LISTENING, UNDERSTANDING, DRAINING, TRANSLATING, SPEAKING, ERROR }
 enum class ConversationFailure {
     MODELS_MISSING, PREPARATION_FAILED, PERMISSION_DENIED, MICROPHONE_UNAVAILABLE,
     CAPTURE_FAILED, UNSUPPORTED_LANGUAGE, RECOGNITION_FAILED, TRANSLATION_FAILED, PLAYBACK_FAILED,
-    UNDETERMINED_LANGUAGE,
+    UNDETERMINED_LANGUAGE, SPEECH_TOO_LONG,
 }
-enum class ConversationTranscriptStatus { UNDERSTANDING, TRANSLATING, SPEAKING, COMPLETE, ERROR, INTERRUPTED }
+enum class ConversationTranscriptStatus { UNDERSTANDING, TRANSLATING, SPEAKING, COMPLETE, ERROR, INCOMPLETE, INTERRUPTED }
 
 data class ConversationTranscript(
     val id: Long,
@@ -50,6 +51,7 @@ data class ConversationState(
     val transcripts: List<ConversationTranscript> = emptyList(),
     val failure: ConversationFailure? = null,
     val translationFailure: TranslationFailure? = null,
+    val translationRecoveryRequired: Boolean = false,
 )
 
 /** One foreground, automatically directed conversation with one turn per microphone opening. */
@@ -69,6 +71,8 @@ class ConversationPipeline(
     @Volatile private var active: Session? = null
     private val mutableState = MutableStateFlow(ConversationState())
     val state: StateFlow<ConversationState> = mutableState.asStateFlow()
+    private val translating = MutableStateFlow(false)
+    val translationInProgress: StateFlow<Boolean> = translating.asStateFlow()
     val releaseFailed: Boolean get() = synchronized(releaseLock) { releaseResult.isFailure }
     fun throwIfReleaseFailed() { synchronized(releaseLock) { releaseResult.exceptionOrNull() }?.let { throw it } }
     private val outputLock = Any()
@@ -158,7 +162,7 @@ class ConversationPipeline(
 
     private class Session {
         @Volatile var accepting = true
-        var captureHandoff: CompletableDeferred<SpeechSegment>? = null // Guarded by this session.
+        var opening: Opening? = null // Guarded by this session.
         lateinit var job: Job
     }
 
@@ -182,8 +186,14 @@ class ConversationPipeline(
         val session = active
         if (session != null) {
             synchronized(session) {
+                session.opening?.let { opening ->
+                    if (opening.tail != null || opening.committed > 0) {
+                        opening.recovery?.let { publishRecovery(session, opening, it) }
+                    }
+                    opening.discard()
+                }
                 session.accepting = false
-                session.captureHandoff = null
+                session.opening = null
             }
         }
         mutableState.update { current -> current.copy(
@@ -227,7 +237,6 @@ class ConversationPipeline(
     }
 
     private suspend fun runSession(session: Session) {
-        var captureNeedsRelease = false
         try {
             if (!models.isConversationReady(speechOutputRequired = false) || translation.modelAvailability() != ModelAvailability.READY) {
                 failSession(session, ConversationFailure.MODELS_MISSING)
@@ -250,22 +259,12 @@ class ConversationPipeline(
             }
             while (isCurrent(session)) {
                 coroutineContext.ensureActive()
-                captureNeedsRelease = true
-                val segment = nextSegment(session)
-                withContext(NonCancellable) {
-                    if (!interruptCapture()) failSession(session, ConversationFailure.CAPTURE_FAILED)
-                    stopCapture()
-                    captureNeedsRelease = false
-                }
-                if (releaseFailed) failSession(session, ConversationFailure.CAPTURE_FAILED)
-                coroutineContext.ensureActive()
-                if (!isCurrent(session)) return
-                process(session, segment)
+                runTurn(session)
             }
         } catch (cancelled: CancellationException) {
+            // A recognition provider can revoke its operation independently of an explicit Stop.
+            if (isCurrent(session)) interruptCurrent()
             throw cancelled
-        } catch (failure: SpeechCaptureException) {
-            failSession(session, failure.reason.toConversationFailure())
         } catch (failure: TranslationFailure) {
             update(session) { it.copy(translationFailure = failure) }
             failSession(session, ConversationFailure.PREPARATION_FAILED)
@@ -274,12 +273,9 @@ class ConversationPipeline(
         } finally {
             synchronized(session) {
                 session.accepting = false
-                session.captureHandoff = null
+                session.opening = null
             }
-            withContext(NonCancellable) {
-                interruptLeases()
-                if (captureNeedsRelease) stopCapture()
-            }
+            interruptLeases()
             // Keep the completed owner until start() joins/replaces it; clearing it first lets
             // an old finalizer overwrite the state of a newly started session.
             mutableState.update {
@@ -288,43 +284,400 @@ class ConversationPipeline(
         }
     }
 
-    private suspend fun nextSegment(session: Session): SpeechSegment {
-        val handoff = CompletableDeferred<SpeechSegment>()
+    /** All admission, transfer and settlement counters are guarded by the session. */
+    private class Opening(val listener: ConversationSpeechCaptureListener, val id: Long) {
+        val wake = Channel<Unit>(Channel.CONFLATED)
+        val closed = CompletableDeferred<Unit>()
+        val queue = ArrayDeque<SpeechSegment>()
+        val source = Source()
+        var waiting = 0L
+        var outstanding = 0
+        var committed = 0L
+        var nextSample = -1L
+        var exhausted = false
+        var sealed = false
+        var released = false
+        var attempted = false
+        var pending: Pending? = null
+        var tail: Tail? = null
+        var recovery: ConversationFailure? = null
+
+        fun adjacent(start: Long) = start >= 0 && (nextSample < 0 || nextSample == start)
+
+        fun eligible() = listener.supportsJoinedRecognition && !attempted && outstanding == 0 &&
+            source.failure == null && !source.ambiguous
+
+        fun discard() {
+            queue.clear()
+            pending = null
+            tail = null
+        }
+    }
+
+    private class Tail(val first: SpeechSegment, val second: SpeechSegment?)
+    private class Pending(val start: Long, val ordinal: Long, val segment: SpeechSegment) {
+        var started = false
+        var result: Result<ConversationRecognitionResult>? = null
+    }
+
+    /** Keep pieces until direction is settled: a later disagreement changes every seam to a space. */
+    private class Source {
+        private class Piece(val text: String, val gap: Boolean)
+        private val pieces = ArrayList<Piece>()
+        private var gap = false
+        private var undeterminedBlank: String? = null
+        var units = 0L
+            private set
+        var failure: ConversationFailure? = null
+            private set
+        var direction: LanguagePair? = null
+            private set
+        var ambiguous = false
+            private set
+
+        fun append(result: Result<ConversationRecognitionResult>) {
+            val value = result.getOrNull()
+            val text = value?.text.orEmpty()
+            val error = result.exceptionOrNull()
+            if (error is SpeechTooLongException || text.length > MAX_TEXT_CHARACTERS) {
+                failure = ConversationFailure.SPEECH_TOO_LONG
+                gap = true
+                return
+            }
+            if (value is UndeterminedLanguage) ambiguous = true
+            if (text.isBlank()) {
+                if (value is UndeterminedLanguage && pieces.isEmpty()) undeterminedBlank = text
+                if (failure == null) failure = when {
+                    value is UndeterminedLanguage -> ConversationFailure.UNDETERMINED_LANGUAGE
+                    error is UnsupportedSpeechLanguageException -> ConversationFailure.UNSUPPORTED_LANGUAGE
+                    else -> ConversationFailure.RECOGNITION_FAILED
+                }
+                gap = true
+                return
+            }
+            if (value is RecognizedUtterance) {
+                if (direction == null) direction = value.direction
+                else if (direction != value.direction) ambiguous = true
+            }
+            val next = units + text.length + if (pieces.isEmpty()) 0 else 1
+            check(next <= MAX_TRANSCRIPT_CHARACTERS)
+            units = next
+            pieces.add(Piece(text, gap))
+            gap = false
+        }
+
+        fun snapshot(): String {
+            if (pieces.isEmpty()) return undeterminedBlank.orEmpty()
+            if (pieces.size == 1) return pieces.first().text
+            val spaced = ambiguous || when (direction?.source?.value) {
+                "zh", "ja", "th" -> false
+                else -> true
+            }
+            return buildString(units.toInt()) {
+                for ((index, piece) in pieces.withIndex()) {
+                    if (index > 0) {
+                        if (piece.gap) append('\n') else if (spaced) append(' ')
+                    }
+                    val text = piece.text
+                    var from = 0
+                    var to = text.length
+                    if (index > 0) while (from < to && text[from].isWhitespace()) from++
+                    if (index < pieces.lastIndex) while (to > from && text[to - 1].isWhitespace()) to--
+                    append(text, from, to)
+                }
+            }
+        }
+    }
+
+    // A retired listener never holds the FIFO, active audio or results.
+    private inner class Listener(private val session: Session) : ConversationSpeechCaptureListener {
+        override val supportsJoinedRecognition = recognition is ConversationRecognitionEngineWithParts
+
+        private fun current() = session.opening?.takeIf {
+            it.listener === this && !it.sealed && isCurrent(session)
+        }
+
+        override fun offerPart(
+            startSample: Long, segment: SpeechSegment, cut: ConversationSpeechCut,
+        ): ConversationSpeechAdmission {
+            val opening = synchronized(session) {
+                val turn = current() ?: return ConversationSpeechAdmission.REVOKED
+                val count = segment.sampleCount
+                val reserved = (turn.outstanding + 3L) * (MAX_TEXT_CHARACTERS + 1L)
+                if (turn.exhausted || count < MIN_PART_SAMPLES || !turn.adjacent(startSample) ||
+                    startSample > Long.MAX_VALUE - count || turn.waiting + count > MAX_WAITING_SAMPLES ||
+                    turn.source.units + reserved > MAX_TRANSCRIPT_CHARACTERS
+                ) {
+                    turn.exhausted = true
+                    return ConversationSpeechAdmission.EXHAUSTED
+                }
+                turn.pending = null
+                turn.queue.addLast(segment)
+                turn.waiting += count
+                turn.outstanding++
+                turn.committed++
+                turn.nextSample = startSample + count
+                turn
+            }
+            opening.wake.trySend(Unit)
+            return ConversationSpeechAdmission.ACCEPTED
+        }
+
+        override fun canRecognizePendingSegment() = synchronized(session) {
+            current()?.let { !it.exhausted && it.eligible() } == true
+        }
+
+        override fun offerPendingSegment(startSample: Long, segment: SpeechSegment): Boolean {
+            val opening = synchronized(session) {
+                val turn = current() ?: return false
+                if (turn.exhausted || !turn.eligible() || !turn.adjacent(startSample) ||
+                    startSample > Long.MAX_VALUE - segment.sampleCount) return false
+                turn.attempted = true
+                turn.pending = Pending(startSample, turn.committed, segment)
+                turn
+            }
+            opening.wake.trySend(Unit)
+            return true
+        }
+
+        override fun invalidatePendingSegment() {
+            synchronized(session) { current()?.pending = null }
+        }
+
+        override fun onSegment(segment: SpeechSegment) = seal(0, segment, null, null, standalone = true)
+
+        override fun onTerminal(
+            startSample: Long, first: SpeechSegment, second: SpeechSegment?, failure: ConversationFailure?,
+        ) = seal(startSample, first, second, failure)
+
+        override fun onFailure(reason: SpeechCaptureFailure) =
+            seal(0, null, null, reason.toConversationFailure())
+
+        private fun seal(
+            start: Long, first: SpeechSegment?, second: SpeechSegment?, failure: ConversationFailure?,
+            standalone: Boolean = false,
+        ) {
+            val opening = synchronized(session) {
+                val turn = current() ?: return
+                turn.sealed = true
+                val count = (first?.sampleCount ?: 0) + (second?.sampleCount ?: 0)
+                val invalid = first != null && (!turn.adjacent(start) || start > Long.MAX_VALUE - count ||
+                    standalone && turn.committed != 0L || count > RESERVE_SAMPLES ||
+                    failure == null && second != null && (!supportsJoinedRecognition ||
+                        count > ConversationRecognitionEngineWithParts.MAX_JOINED_SAMPLES))
+                turn.recovery = when {
+                    failure == ConversationFailure.PERMISSION_DENIED -> failure
+                    turn.exhausted || invalid -> ConversationFailure.SPEECH_TOO_LONG
+                    else -> failure
+                }
+                if (turn.recovery == ConversationFailure.PERMISSION_DENIED) turn.discard()
+                else if (first != null && !invalid) turn.tail = Tail(first, second)
+                val pending = turn.pending
+                if (pending != null && (turn.recovery != null || second != null || first == null ||
+                        pending.ordinal != turn.committed || pending.start != start ||
+                        !first.sharesPcmWith(pending.segment))) turn.pending = null
+                update(session) { it.copy(captureActive = false, phase = ConversationPhase.UNDERSTANDING) }
+                turn
+            }
+            opening.closed.complete(Unit)
+        }
+    }
+
+    private suspend fun runTurn(session: Session) = supervisorScope {
+        val opening = Opening(Listener(session), identifiers.getAndIncrement())
         synchronized(session) {
             if (!isCurrent(session)) throw CancellationException("Conversation capture revoked")
-            session.captureHandoff = handoff
+            session.opening = opening
         }
-        val listener = object : SpeechCaptureListener {
-            private fun claim(phase: ConversationPhase): Boolean = synchronized(session) {
-                if (!isCurrent(session) || session.captureHandoff !== handoff) return@synchronized false
-                session.captureHandoff = null
-                update(session) { it.copy(phase = phase, captureActive = false) }
-                true
-            }
-
-            override fun onSegment(segment: SpeechSegment) {
-                if (claim(ConversationPhase.UNDERSTANDING)) handoff.complete(segment)
-            }
-
-            override fun onFailure(reason: SpeechCaptureFailure) {
-                if (claim(ConversationPhase.ERROR)) handoff.completeExceptionally(SpeechCaptureException(reason))
+        val consumer = async {
+            try {
+                consume(session, opening)
+            } catch (cancelled: CancellationException) {
+                session.job.cancel(cancelled)
+                throw cancelled
+            } catch (_: SpeechRecognitionPermissionException) {
+                failSession(session, ConversationFailure.PERMISSION_DENIED)
+            } catch (failure: SpeechRecognitionReleaseException) {
+                recognitionReleaseFailed(session, failure)
+            } catch (failure: Throwable) {
+                failSession(session, ConversationFailure.RECOGNITION_FAILED)
+                throw failure
             }
         }
         try {
-            capture.start(listener)
+            capture.start(opening.listener)
+            synchronized(session) {
+                if (!opening.sealed && session.opening === opening) {
+                    update(session) { it.copy(phase = ConversationPhase.LISTENING, captureActive = true) }
+                }
+            }
+            opening.closed.await()
+            synchronized(session) {
+                val failure = opening.recovery
+                if (failure != null && isCurrent(session) &&
+                    (failure == ConversationFailure.SPEECH_TOO_LONG || failure == ConversationFailure.CAPTURE_FAILED) &&
+                    (opening.tail != null || opening.committed > 0)) {
+                    publishRecovery(session, opening, failure)
+                }
+            }
+            opening.recovery?.let { failure ->
+                if (failure != ConversationFailure.SPEECH_TOO_LONG &&
+                    (failure != ConversationFailure.CAPTURE_FAILED || opening.tail == null && opening.committed == 0L)
+                ) failSession(session, failure)
+            }
         } catch (cancelled: CancellationException) {
+            if (isCurrent(session)) interruptCurrent()
             throw cancelled
-        } catch (failure: SpeechCaptureException) {
-            throw failure
         } catch (failure: Exception) {
-            throw SpeechCaptureException(SpeechCaptureFailure.READ_FAILED, failure)
-        }
-        synchronized(session) {
-            if (session.captureHandoff === handoff) {
-                update(session) { it.copy(phase = ConversationPhase.LISTENING, captureActive = true) }
+            failSession(session, (failure as? SpeechCaptureException)?.reason?.toConversationFailure()
+                ?: ConversationFailure.CAPTURE_FAILED)
+        } finally {
+            withContext(NonCancellable) {
+                if (!interruptCapture()) failSession(session, ConversationFailure.CAPTURE_FAILED)
+                stopCapture()
+                if (releaseFailed) failSession(session, ConversationFailure.CAPTURE_FAILED)
             }
         }
-        return handoff.await()
+        ensureActive()
+        synchronized(session) { opening.released = true }
+        opening.wake.trySend(Unit)
+        consumer.await()
+        ensureActive()
+        val tail = synchronized(session) {
+            if (!isCurrent(session)) return@supervisorScope
+            opening.tail.also { opening.tail = null }
+        }
+        val single = opening.committed == 0L && opening.pending == null && opening.recovery == null
+        if (single) publishRow(session, ConversationTranscript(opening.id))
+        try {
+            if (tail != null) finishRecognition(session, opening, tail)
+        } catch (_: SpeechRecognitionPermissionException) {
+            failSession(session, ConversationFailure.PERMISSION_DENIED)
+            return@supervisorScope
+        } catch (failure: SpeechRecognitionReleaseException) {
+            recognitionReleaseFailed(session, failure)
+            return@supervisorScope
+        }
+        ensureActive()
+        val failure = opening.recovery ?: opening.source.failure
+        val stop = opening.recovery != null || failure == ConversationFailure.SPEECH_TOO_LONG
+        val text = opening.source.snapshot()
+        synchronized(session) {
+            if (!isCurrent(session)) return@supervisorScope
+            session.opening = null
+        }
+        if (failure != null || opening.source.ambiguous) {
+            val reason = failure ?: ConversationFailure.UNDETERMINED_LANGUAGE
+            val incomplete = opening.recovery != null || failure != null && opening.source.units > 0
+            publishRow(session, ConversationTranscript(opening.id, original = text, failure = reason,
+                status = if (incomplete) ConversationTranscriptStatus.INCOMPLETE else ConversationTranscriptStatus.ERROR))
+            if (stop) failSession(session, reason)
+        } else {
+            val direction = checkNotNull(opening.source.direction)
+            val last = checkNotNull(tail).let { it.second ?: it.first }
+            process(session, opening.id, direction, text, last.speechEndNanos, last.speechEndMeasured)
+        }
+    }
+
+    private suspend fun consume(session: Session, opening: Opening) {
+        for (signal in opening.wake) {
+            while (true) {
+                coroutineContext.ensureActive()
+                val pending: Pending?
+                val segment: SpeechSegment?
+                synchronized(session) {
+                    if (!isCurrent(session)) return
+                    if (opening.sealed && !opening.released) {
+                        pending = null
+                        segment = null
+                    } else {
+                        segment = opening.queue.removeFirstOrNull()
+                        if (segment != null) opening.waiting -= segment.sampleCount
+                        pending = opening.pending?.takeIf { !opening.sealed && !it.started }
+                        if (pending != null) pending.started = true
+                        if (opening.released && segment == null) return
+                    }
+                }
+                if (segment != null) {
+                    val result = decode { recognizePart(segment) }
+                    synchronized(session) {
+                        if (!isCurrent(session) || opening.recovery == ConversationFailure.PERMISSION_DENIED) return
+                        opening.source.append(result)
+                        opening.outstanding--
+                    }
+                } else if (pending != null) {
+                    val result = decode {
+                        if (pending.ordinal == 0L) recognition.recognize(pending.segment)
+                        else recognizePart(pending.segment)
+                    }
+                    synchronized(session) {
+                        if (isCurrent(session) && opening.pending === pending) pending.result = result
+                    }
+                } else break
+            }
+        }
+    }
+
+    private suspend fun decode(call: suspend () -> ConversationRecognitionResult): Result<ConversationRecognitionResult> {
+        coroutineContext.ensureActive()
+        return try {
+            Result.success(call())
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: SpeechRecognitionPermissionException) {
+            throw failure
+        } catch (failure: SpeechRecognitionReleaseException) {
+            throw failure
+        } catch (failure: Exception) {
+            Result.failure(failure)
+        }
+    }
+
+    private suspend fun finishRecognition(session: Session, opening: Opening, tail: Tail) {
+        val matched = synchronized(session) {
+            if (!isCurrent(session)) return
+            opening.pending?.result.also { opening.pending = null }
+        }
+        val joined = tail.second != null && opening.recovery == null
+        val result = matched ?: decode {
+            when {
+                joined -> (recognition as ConversationRecognitionEngineWithParts)
+                    .recognizeJoined(tail.first, checkNotNull(tail.second))
+                opening.committed != 0L || opening.recovery != null -> recognizePart(tail.first)
+                else -> recognition.recognize(tail.first)
+            }
+        }
+        synchronized(session) {
+            if (!isCurrent(session)) return
+            opening.source.append(result)
+        }
+        if (!joined && tail.second != null) {
+            val second = decode { recognizePart(tail.second) }
+            synchronized(session) { if (isCurrent(session)) opening.source.append(second) }
+        }
+    }
+
+    private fun publishRecovery(session: Session, opening: Opening, failure: ConversationFailure) {
+        publishRow(session, ConversationTranscript(opening.id, original = opening.source.snapshot(),
+            status = ConversationTranscriptStatus.INCOMPLETE, failure = failure), ConversationPhase.DRAINING)
+    }
+
+    private fun publishRow(
+        session: Session, row: ConversationTranscript, phase: ConversationPhase = ConversationPhase.UNDERSTANDING,
+    ) = update(session) {
+        val history = if (it.transcripts.lastOrNull()?.id == row.id) it.transcripts.dropLast(1) else it.transcripts
+        it.copy(phase = phase, failure = row.failure, translationFailure = null,
+            transcripts = boundedHistory(history + row))
+    }
+
+    private fun boundedHistory(rows: List<ConversationTranscript>): List<ConversationTranscript> {
+        var units = 0
+        for (index in rows.indices.reversed()) {
+            val row = rows[index]
+            units += row.original.length + (row.translation?.length ?: 0)
+            if (units > MAX_HISTORY_CHARACTERS || rows.size - index > MAX_TRANSCRIPTS) return rows.drop(index + 1)
+        }
+        return rows
     }
 
     private suspend fun stopCapture() {
@@ -335,91 +688,103 @@ class ConversationPipeline(
         }
     }
 
-    private suspend fun process(session: Session, segment: SpeechSegment) {
-        val id = identifiers.getAndIncrement()
-        update(session) { it.copy(
-            phase = ConversationPhase.UNDERSTANDING,
-            failure = null,
-            translationFailure = null,
-            transcripts = it.transcripts.takeLast(MAX_TRANSCRIPTS - 1) + ConversationTranscript(id),
-        ) }
-        var failureStage = ConversationFailure.RECOGNITION_FAILED
+    private suspend fun recognizePart(segment: SpeechSegment) =
+        if (recognition is ConversationRecognitionEngineWithParts) recognition.recognizePart(segment)
+        else recognition.recognize(segment)
+
+    private suspend fun process(
+        session: Session, id: Long, direction: LanguagePair, original: String, end: Long?, measured: Boolean,
+    ) {
+        val owner = coroutineContext
+        fun checkCurrent() {
+            owner.ensureActive()
+            if (!isCurrent(session)) throw CancellationException("Conversation revoked")
+        }
+        checkCurrent()
+        val row = ConversationTranscript(id, direction, original, status = ConversationTranscriptStatus.TRANSLATING)
+        publishRow(session, row, ConversationPhase.TRANSLATING)
+        var recoveryFailed = false
+        val translated: String
+        val generation: Long?
+        translating.value = true
         try {
-            val utterance = recognition.recognize(segment)
-            coroutineContext.ensureActive()
-            if (!isCurrent(session)) return
-            if (utterance is UndeterminedLanguage) {
-                updateRow(session, id) { it.copy(
-                    original = utterance.text.take(MAX_TEXT_CHARACTERS),
-                    status = ConversationTranscriptStatus.ERROR,
-                    failure = ConversationFailure.UNDETERMINED_LANGUAGE,
-                ) }
-                update(session) { it.copy(failure = ConversationFailure.UNDETERMINED_LANGUAGE) }
-                return
+            translated = translateConversationText(translation, direction, original, ::checkCurrent) {
+                recoveryFailed = true
             }
-            check(utterance is RecognizedUtterance)
-            require(utterance.text.isNotBlank() && utterance.text.length <= MAX_TEXT_CHARACTERS)
-            updateRow(session, id) { it.copy(
-                direction = utterance.direction,
-                original = utterance.text,
-                status = ConversationTranscriptStatus.TRANSLATING,
-            ) }
-            update(session) { it.copy(phase = ConversationPhase.TRANSLATING) }
-            failureStage = ConversationFailure.TRANSLATION_FAILED
-            val translated = translation.translate(utterance.direction, utterance.text).trim()
-            coroutineContext.ensureActive()
-            if (!isCurrent(session)) return
-            require(translated.isNotEmpty() && translated.length <= MAX_TEXT_CHARACTERS)
-            val generation = synchronized(outputLock) { outputGeneration.takeIf { mutableSpeechOutputEnabled.value } }
-            updateRow(session, id) { it.copy(translation = translated) }
-            if (generation == null) {
-                updateRow(session, id) { it.copy(status = ConversationTranscriptStatus.COMPLETE) }
-                return
-            }
+            checkCurrent()
+            val lease = translation.preparation.value
+            lease.lastFailure?.let { throw it }
+            check(lease.phase != TranslationPreparationPhase.MISSING)
+            generation = synchronized(outputLock) { outputGeneration.takeIf { mutableSpeechOutputEnabled.value } }
+            publishRow(session, row.copy(translation = translated, status = if (generation == null)
+                ConversationTranscriptStatus.COMPLETE else ConversationTranscriptStatus.SPEAKING),
+                if (generation == null) ConversationPhase.TRANSLATING else ConversationPhase.SPEAKING)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            checkCurrent()
+            val lease = translation.preparation.value
+            val typed = error as? TranslationFailure ?: lease.lastFailure
+            val unavailable = recoveryFailed || lease.phase == TranslationPreparationPhase.FAILED ||
+                lease.phase == TranslationPreparationPhase.MISSING
+            val fatal = typed is TranslationFailure.ModelMissing || typed is TranslationFailure.ArtifactCorrupt ||
+                typed is TranslationFailure.RuntimeLoad || typed is TranslationFailure.Memory
+            val reason = ConversationFailure.TRANSLATION_FAILED
+            updateRow(session, id) { it.copy(status = ConversationTranscriptStatus.ERROR,
+                failure = reason, translationFailure = typed) }
+            update(session) { it.copy(failure = reason, translationFailure = typed,
+                translationRecoveryRequired = unavailable) }
+            if (fatal || unavailable) failSession(session, if (fatal) ConversationFailure.MODELS_MISSING else reason)
+            return
+        } finally {
+            translating.value = false
+        }
+        if (generation == null) return
+        try {
             runOutput(generation) {
-                if (!isCurrent(session) || !isSpeechOutputRequestCurrent(generation)) return@runOutput
-                update(session) { it.copy(phase = ConversationPhase.SPEAKING, captureActive = false) }
-                updateRow(session, id) { it.copy(status = ConversationTranscriptStatus.SPEAKING) }
-                failureStage = ConversationFailure.PLAYBACK_FAILED
-                output.speak(utterance.direction.target, translated) { start ->
-                    val end = segment.speechEndNanos
-                    val presentation = start.presentationTimeNanos
-                    val validInterval = end != null && presentation != null && end >= 0 && presentation >= end
-                    val latency = if (validInterval) {
-                        val nanos = requireNotNull(presentation) - requireNotNull(end)
-                        nanos / 1_000_000 + if (nanos % 1_000_000 == 0L) 0 else 1
-                    } else null
-                    if (isSpeechOutputRequestCurrent(generation)) updateRow(session, id) { it.copy(
-                        latencyMillis = latency,
-                        latencyMeasured = validInterval && segment.speechEndMeasured && start.measured,
-                    ) }
+                val quota = minOf(256, output.maximumInputLength())
+                for (range in conversationSpeechRanges(translated, quota)) {
+                    coroutineContext.ensureActive()
+                    if (!isCurrent(session) || !isSpeechOutputRequestCurrent(generation)) return@runOutput
+                    var awaitingStart = range.first == 0
+                    try {
+                        output.speak(direction.target, translated.substring(range)) { start ->
+                            synchronized(outputLock) {
+                                if (!awaitingStart || outputGeneration != generation) return@synchronized
+                                awaitingStart = false
+                                val presentation = start.presentationTimeNanos
+                                val latency = if (end != null && presentation != null && end >= 0 && presentation >= end) {
+                                    val nanos = presentation - end
+                                    nanos / 1_000_000 + if (nanos % 1_000_000 == 0L) 0 else 1
+                                } else null
+                                updateRow(session, id) { it.copy(latencyMillis = latency,
+                                    latencyMeasured = latency != null && measured && start.measured) }
+                            }
+                        }
+                    } finally {
+                        synchronized(outputLock) { awaitingStart = false }
+                    }
+                    output.throwIfReleaseFailed()
                 }
             }
-            coroutineContext.ensureActive()
-            if (!isCurrent(session)) return
+            checkCurrent()
             updateRow(session, id) { it.copy(status = ConversationTranscriptStatus.COMPLETE) }
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (_: UnsupportedSpeechLanguageException) {
-            updateRow(session, id) { it.copy(status = ConversationTranscriptStatus.ERROR, failure = ConversationFailure.UNSUPPORTED_LANGUAGE) }
-            update(session) { it.copy(failure = ConversationFailure.UNSUPPORTED_LANGUAGE) }
-        } catch (error: Exception) {
-            val typed = error as? TranslationFailure
-            updateRow(session, id) { it.copy(status = ConversationTranscriptStatus.ERROR, failure = failureStage, translationFailure = typed) }
-            update(session) { it.copy(failure = failureStage, translationFailure = typed) }
-            if (typed is TranslationFailure.ModelMissing || typed is TranslationFailure.ArtifactCorrupt ||
-                typed is TranslationFailure.RuntimeLoad || typed is TranslationFailure.Memory) {
-                failSession(session, ConversationFailure.MODELS_MISSING)
-            }
-            if (failureStage == ConversationFailure.PLAYBACK_FAILED && speechOutputEnabled.value && isCurrent(session)) {
-                val playbackReady = try {
-                    output.readiness() == SpeechOutputReadiness.READY
+        } catch (_: Exception) {
+            checkCurrent()
+            val reason = ConversationFailure.PLAYBACK_FAILED
+            updateRow(session, id) { it.copy(status = ConversationTranscriptStatus.ERROR, failure = reason) }
+            update(session) { it.copy(failure = reason) }
+            if (isSpeechOutputRequestCurrent(generation)) {
+                val ready = try {
+                    checkSpeechOutput() == SpeechOutputReadiness.READY
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
                     false
                 }
-                if (!playbackReady) failSession(session, ConversationFailure.PLAYBACK_FAILED)
+                if (!ready && isSpeechOutputRequestCurrent(generation)) failSession(session, reason)
             }
         }
     }
@@ -428,15 +793,30 @@ class ConversationPipeline(
         update(session) { it.copy(transcripts = it.transcripts.map { row -> if (row.id == id) transform(row) else row }) }
     }
 
+    private fun recognitionReleaseFailed(session: Session, error: SpeechRecognitionReleaseException) {
+        recordReleaseFailure(error.failure, ConversationFailure.RECOGNITION_FAILED)
+        failSession(session, ConversationFailure.RECOGNITION_FAILED)
+    }
+
     private fun failSession(session: Session, failure: ConversationFailure) {
         synchronized(session) {
             if (!isCurrent(session)) return
+            session.opening?.let { opening ->
+                if (opening.source.units > 0 || state.value.transcripts.lastOrNull()?.let {
+                        it.id == opening.id && it.status == ConversationTranscriptStatus.INCOMPLETE
+                    } == true) publishRecovery(session, opening, failure)
+                opening.discard()
+            }
             session.accepting = false
-            session.captureHandoff = null
+            session.opening = null
             mutableState.update { current ->
                 if (active !== session) current else current.copy(
                     phase = ConversationPhase.ERROR,
                     failure = failure,
+                    translationFailure = current.translationFailure.takeIf {
+                        failure == ConversationFailure.MODELS_MISSING || failure == ConversationFailure.PREPARATION_FAILED ||
+                            failure == ConversationFailure.TRANSLATION_FAILED
+                    },
                     sessionActive = false,
                     captureActive = false,
                     transcripts = current.transcripts.map { row ->
@@ -511,6 +891,11 @@ class ConversationPipeline(
     companion object {
         const val MAX_TRANSCRIPTS = 30
         const val MAX_TEXT_CHARACTERS = 4_096
+        const val MAX_TRANSCRIPT_CHARACTERS = 1_048_576
+        const val MAX_HISTORY_CHARACTERS = 4_194_304
+        private const val MAX_WAITING_SAMPLES = 8_388_608L
+        private const val MIN_PART_SAMPLES = 96_000
+        private const val RESERVE_SAMPLES = 353_024 + 2_048
         const val MAX_LATENCY_MILLIS = 2_000L
         private val ACTIVE_TRANSCRIPT_STATUSES = setOf(
             ConversationTranscriptStatus.UNDERSTANDING,

@@ -288,9 +288,17 @@ class SystemConversationSpeechOutput internal constructor(
         check(readiness() == SpeechOutputReadiness.READY) { "Selected local system voices are not ready" }
     }
 
+    private fun TtsClient.speechInputLimit() = minOf(MAX_TEXT_LENGTH, maximumInputLength)
+
+    override suspend fun maximumInputLength(): Int = onPlatform {
+        ensureOpen()
+        check(initialized) { "System speech output is not prepared" }
+        requireNotNull(client).speechInputLimit()
+    }
+
     override suspend fun speak(language: LanguageId, text: String, onPlaybackStarted: (SpeechPlaybackStart) -> Unit) {
         require(language in languages) { "Language is not selected for speech output" }
-        require(text.isNotBlank() && text.length in 1..MAX_TEXT_LENGTH && text.any(Char::isLetterOrDigit)) {
+        require(text.length in 1..MAX_TEXT_LENGTH && text.indices.any { Character.isLetterOrDigit(text.codePointAt(it)) }) {
             "Speech text is empty or exceeds the text quota"
         }
         val requestedGeneration = onPlatform { ensureOpen(); generation }
@@ -305,7 +313,7 @@ class SystemConversationSpeechOutput internal constructor(
                     ensureOpen()
                     if (generation != requestedGeneration) throw CancellationException("Queued speech was interrupted")
                     val platform = requireNotNull(client)
-                    require(text.length <= minOf(MAX_TEXT_LENGTH, platform.maximumInputLength)) { "Speech text exceeds platform quota" }
+                    require(text.length <= platform.speechInputLimit()) { "Speech text exceeds platform quota" }
                     val active = Utterance("offline-${UTTERANCE_IDS.incrementAndGet()}", onPlaybackStarted)
                     utterance = active
                     current = active
@@ -442,10 +450,11 @@ class SystemConversationSpeechOutput internal constructor(
         override fun onStop(id: String) = thread.post {
             val pending = control
             if (!closed && pending?.id == id) {
-                failControl(pending, CancellationException("System speech control was stopped"), stop = false)
+                failControl(pending, IdentityFailure(SpeechOutputReadiness.INITIALIZATION_FAILED), stop = false)
                 return@post
             }
-            terminal(id, CancellationException("System speech was stopped"), stop = false)
+            // Explicit interruption detaches the utterance before calling the platform's stop().
+            terminal(id, IllegalStateException("System speech was stopped"), stop = false)
         }
         override fun onControlSynthesis(id: String) = thread.post {
             if (!closed && lastControlId == id && lastControlGeneration == generation) {

@@ -1,14 +1,17 @@
 package io.github.ngoroth.offlinetranslator.sherpa
 
-import io.github.ngoroth.offlinetranslator.core.LanguageCatalog
-import io.github.ngoroth.offlinetranslator.core.SpeechPlaybackStart
-import io.github.ngoroth.offlinetranslator.core.SpeechOutputReadiness
+import io.github.ngoroth.offlinetranslator.core.*
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
@@ -21,6 +24,265 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 class SherpaConversationSpeechOutputTest {
+    private val speechRequests = listOf("A".repeat(256), "B".repeat(256), "\uD801\uDC00")
+    private val longTranslation = speechRequests.joinToString("")
+    private val nextTranslation = "The next train."
+
+    @Test fun oneTranslationDrainsSixtyThreeSecondsAcrossTracksAndKeepsOnlyTheFirstPresentation() = runBlocking {
+        val finalSecond = CompletableDeferred<Unit>()
+        val finish = CountDownLatch(1)
+        val harness = OutputPlaybackHarness(onDrain = { clock, track ->
+            if (track.writtenFrames.get() == 2 * 22_050 && track.presentedFrames.get() == 22_050L) {
+                finalSecond.complete(Unit)
+                check(finish.await(5, TimeUnit.SECONDS))
+            }
+            clock.advanceMillis(1_000)
+            track.timestampNanos = clock.now()
+            track.presentedFrames.addAndGet(22_050L)
+        })
+        val second = FloatArray(22_050) { .5f }
+        val seconds = listOf(60, 1, 2)
+        val conversation = PiperConversation(this, harness) { index, callback ->
+            if (index > 0) {
+                val previous = harness.tracks[index - 1]
+                assertEquals(previous.writtenFrames.get().toLong(), previous.presentedFrames.get())
+                assertEquals(1, previous.releaseCalls.get())
+                assertEquals(1, harness.focuses[index - 1].abandonCalls.get())
+            }
+            repeat(seconds[index]) { assertEquals(1, callback(second)) }
+            ConversationVoiceResult(22_050, seconds[index] * 22_050)
+        }
+        try {
+            conversation.startTurn()
+            withTimeout(5_000) { finalSecond.await() }
+            assertEquals(speechRequests, conversation.requests)
+            assertEquals(seconds.map { it * 22_050 }, harness.tracks.map { it.writtenFrames.get() })
+            assertEquals(0, harness.tracks.last().releaseCalls.get())
+            assertEquals(1, conversation.openings.size)
+            val speaking = conversation.pipeline.state.value
+            assertTrue(speaking.sessionActive)
+            assertFalse(speaking.captureActive)
+            assertEquals(ConversationTranscriptStatus.SPEAKING, speaking.transcripts.single().status)
+            assertEquals(longTranslation, speaking.transcripts.single().translation)
+            finish.countDown()
+            val row = conversation.awaitReopen().transcripts.single()
+            assertEquals(ConversationTranscriptStatus.COMPLETE, row.status)
+            assertTrue(row.latencyMeasured)
+            assertEquals(100L, row.latencyMillis)
+            assertEquals(seconds.map { it * 22_050L }, harness.tracks.map { it.presentedFrames.get() })
+            assertTrue(harness.tracks.all { it.releaseCalls.get() == 1 })
+            assertTrue(harness.focuses.all { it.abandonCalls.get() == 1 })
+        } finally {
+            finish.countDown()
+            conversation.close()
+        }
+    }
+
+    @Test fun oneExtraFrameInTheMiddleRequestFailsTheWholePlaybackWithoutRetryOrOldTail() = runBlocking {
+        val second = FloatArray(22_050) { .5f }
+        val conversation = PiperConversation(this) { index, callback ->
+            val seconds = if (index == 1) 60 else 1
+            repeat(seconds) { assertEquals(1, callback(second)) }
+            if (index == 1) {
+                assertEquals(0, callback(floatArrayOf(.5f)))
+                assertEquals(0, callback(second))
+            }
+            ConversationVoiceResult(22_050, seconds * 22_050 + if (index == 1) 1 else 0)
+        }
+        try {
+            conversation.startTurn()
+            val row = conversation.awaitReopen().transcripts.single()
+            assertEquals(ConversationTranscriptStatus.ERROR, row.status)
+            assertEquals(ConversationFailure.PLAYBACK_FAILED, row.failure)
+            assertEquals(longTranslation, row.translation)
+            assertEquals(speechRequests.take(2), conversation.requests)
+            val track = conversation.harness.tracks.last()
+            assertEquals(60 * 22_050, track.writtenFrames.get())
+            assertEquals(1, track.flushCalls.get())
+            assertEquals(1, track.releaseCalls.get())
+            assertEquals(1, conversation.harness.focuses.last().abandonCalls.get())
+            conversation.nextTurn()
+            assertEquals(speechRequests.take(2) + nextTranslation, conversation.requests)
+        } finally {
+            conversation.close()
+        }
+    }
+
+    @Test fun failedFocusReleaseAfterTheMiddleDrainPreventsTheLastRequestAndRestart() = runBlocking {
+        val harness = OutputPlaybackHarness()
+        val conversation = PiperConversation(this, harness) { index, callback ->
+            if (index == 1) harness.focuses.last().failAbandon = true
+            assertEquals(1, callback(floatArrayOf(.5f)))
+            ConversationVoiceResult(22_050, 1)
+        }
+        val pipeline = conversation.pipeline
+        try {
+            conversation.startTurn()
+            val failed = withTimeout(5_000) { pipeline.state.first { !it.sessionActive } }
+            assertEquals(ConversationFailure.PLAYBACK_FAILED, failed.failure)
+            assertEquals(longTranslation, failed.transcripts.single().translation)
+            val failure = assertThrows(IllegalStateException::class.java) { conversation.output.throwIfReleaseFailed() }
+            assertSame(failure, pipeline.stop().exceptionOrNull())
+            assertSame(failure, runCatching { pipeline.start() }.exceptionOrNull())
+            assertEquals(speechRequests.take(2), conversation.requests)
+            assertEquals(1, conversation.openings.size)
+            assertTrue(harness.tracks.all { it.releaseCalls.get() == 1 })
+            assertTrue(harness.focuses.all { it.abandonCalls.get() == 1 })
+        } finally {
+            pipeline.stop()
+            val closeFailure = runCatching { conversation.output.closeAndJoin() }.exceptionOrNull()
+            assertTrue(closeFailure is IllegalStateException)
+        }
+    }
+
+    @Test fun muteAndImmediateEnableNeverResumeARevokedPiperSequence() = revokePiperSequence(Revocation.MUTE)
+    @Test fun stopWaitsForPiperAndCannotAdmitAnOldTailAfterRestart() = revokePiperSequence(Revocation.STOP)
+    @Test fun ownerLossWaitsForPiperAndClearsTheOldTurn() = revokePiperSequence(Revocation.CLEAR)
+
+    private enum class Revocation { MUTE, STOP, CLEAR }
+
+    private fun revokePiperSequence(action: Revocation) = runBlocking {
+        for (betweenRequests in listOf(false, true)) {
+            val entered = CompletableDeferred<Unit>()
+            val finish = CountDownLatch(1)
+            val harness = OutputPlaybackHarness()
+            lateinit var pipeline: ConversationPipeline
+            fun revoke() {
+                if (action == Revocation.MUTE) {
+                    assertTrue(pipeline.enableSpeechOutput(pipeline.disableSpeechOutput()))
+                } else {
+                    pipeline.interruptCurrent()
+                }
+            }
+            val conversation = PiperConversation(this, harness) { index, callback ->
+                assertEquals(1, callback(floatArrayOf(.5f)))
+                if (index == 1) {
+                    if (betweenRequests) {
+                        harness.tracks.last().onRelease = {
+                            revoke()
+                            entered.complete(Unit)
+                        }
+                    } else {
+                        entered.complete(Unit)
+                        check(finish.await(5, TimeUnit.SECONDS))
+                        assertEquals(0, callback(floatArrayOf(-.5f)))
+                    }
+                }
+                ConversationVoiceResult(22_050, 1)
+            }
+            pipeline = conversation.pipeline
+            try {
+                conversation.startTurn()
+                withTimeout(5_000) { entered.await() }
+                if (!betweenRequests) revoke()
+                val stopping = if (action == Revocation.MUTE) null else async(start = CoroutineStart.UNDISPATCHED) {
+                    if (action == Revocation.CLEAR) pipeline.clear() else pipeline.stop()
+                }
+                val track = harness.tracks[1]
+                if (!betweenRequests) {
+                    assertFalse(stopping?.isCompleted == true)
+                    assertEquals(1, conversation.openings.size)
+                    assertEquals(0, track.releaseCalls.get())
+                    assertEquals(1, track.pauseCalls.get())
+                    assertEquals(1, track.flushCalls.get())
+                    assertEquals(1, harness.focuses[1].abandonCalls.get())
+                }
+                finish.countDown()
+                if (stopping == null) {
+                    conversation.awaitReopen()
+                } else {
+                    withTimeout(5_000) { stopping.await().getOrThrow() }
+                    assertEquals(1, conversation.openings.size)
+                    assertFalse(pipeline.state.value.captureActive)
+                }
+                assertEquals(1, track.writtenFrames.get())
+                assertEquals(1, track.releaseCalls.get())
+                assertEquals(speechRequests.take(2), conversation.requests)
+                val rows = pipeline.state.value.transcripts
+                if (action == Revocation.CLEAR) assertTrue(rows.isEmpty())
+                else assertEquals(longTranslation, rows.single().translation)
+                conversation.nextTurn()
+                assertEquals(speechRequests.take(2) + nextTranslation, conversation.requests)
+            } finally {
+                finish.countDown()
+                conversation.close()
+            }
+        }
+    }
+
+    private inner class PiperConversation(
+        scope: CoroutineScope,
+        val harness: OutputPlaybackHarness = OutputPlaybackHarness(),
+        generate: (Int, (FloatArray) -> Int) -> ConversationVoiceResult,
+    ) {
+        val openings = CopyOnWriteArrayList<SpeechCaptureListener>()
+        val requests = CopyOnWriteArrayList<String>()
+        private val voice = TestConversationVoice(generator = { text, callback ->
+            requests.add(text)
+            generate(requests.lastIndex, callback)
+        })
+        val output = SherpaConversationSpeechOutput({ voice }, harness.playback, listOf(LanguageCatalog.ENGLISH), { true })
+        private val capture = object : SpeechCaptureEngine {
+            override suspend fun start(listener: SpeechCaptureListener) { openings.add(listener) }
+            override fun interruptCurrent() = Unit
+            override suspend fun stop(flush: Boolean): SpeechSegment? = null
+            override fun close() = Unit
+        }
+        private val recognition = object : ConversationRecognitionEngine {
+            override val readinessState = MutableStateFlow(SpeechRecognitionReadiness.READY)
+            override suspend fun readiness() = readinessState.value
+            override suspend fun install() = error("Unexpected install")
+            override suspend fun prepare() = Unit
+            override suspend fun recognize(segment: SpeechSegment) =
+                RecognizedUtterance(LanguagePair(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH), "Реплика.")
+            override fun close() = Unit
+        }
+        private val models = object : ConversationModelRepository {
+            override val models = MutableStateFlow(emptyList<SpeechModelStatus>())
+            override val downloadPackages = models
+            override suspend fun isConversationReady(speechOutputRequired: Boolean) = true
+            override suspend fun install(speechOutputRequired: Boolean) = error("Unexpected install")
+            override fun close() = Unit
+        }
+        private val translation = object : TranslationEngine {
+            private var turns = 0
+            override val preparation = MutableStateFlow(TranslationPreparationState(TranslationPreparationPhase.READY))
+            override suspend fun prepare() = ModelAvailability.READY
+            override suspend fun modelAvailability() = ModelAvailability.READY
+            override suspend fun translate(pair: LanguagePair, text: String) =
+                if (turns++ == 0) longTranslation else nextTranslation
+            override fun close() = Unit
+        }
+        val pipeline = ConversationPipeline(capture, recognition, models, translation, output, scope)
+
+        suspend fun startTurn() {
+            if (!pipeline.state.value.sessionActive) assertTrue(pipeline.start())
+            withTimeout(5_000) { pipeline.state.first { it.captureActive } }
+            openings.last().onSegment(SpeechSegment.fromPcm(
+                shortArrayOf(1), speechEndNanos = 900_000_000L, speechEndMeasured = true,
+            ))
+        }
+
+        suspend fun awaitReopen() = withTimeout(5_000) {
+            pipeline.state.first { it.captureActive && it.transcripts.isNotEmpty() }
+        }
+
+        suspend fun nextTurn() {
+            startTurn()
+            val row = withTimeout(5_000) {
+                pipeline.state.first { state ->
+                    state.captureActive && state.transcripts.any { it.translation == nextTranslation }
+                }
+            }.transcripts.single { it.translation == nextTranslation }
+            assertEquals(ConversationTranscriptStatus.COMPLETE, row.status)
+        }
+
+        suspend fun close() {
+            try { pipeline.stop().getOrThrow() } finally { output.closeAndJoin() }
+            assertEquals(1, voice.closeCalls.get())
+        }
+    }
+
     @Test fun preparationRetainsBothVoicesAndRepeatedLanguageTurnsReuseTheirNativeOwner() = runBlocking<Unit> {
         val harness = OutputPlaybackHarness()
         val voices = listOf(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH).associateWith { TestConversationVoice() }
@@ -441,7 +703,7 @@ class SherpaConversationSpeechOutputTest {
             TestConversationVoice()
         }, harness.playback, listOf(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH), { true })
         try {
-            for (text in listOf("", " \n ", "...!?", "a".repeat(SherpaConversationSpeechOutput.MAXIMUM_TEXT_LENGTH + 1))) {
+            for (text in listOf("", " \n ", "...!?", "\uD834\uDD1E", "a".repeat(SherpaConversationSpeechOutput.MAXIMUM_TEXT_LENGTH + 1))) {
                 assertThrows(IllegalArgumentException::class.java) {
                     runBlocking { output.speak(LanguageCatalog.ENGLISH, text, {}) }
                 }
@@ -522,17 +784,25 @@ class SherpaConversationSpeechOutputTest {
 
 }
 
-private class OutputPlaybackHarness(private val configureFocus: (TestSpeechAudioFocus) -> Unit = {}) {
+private class OutputPlaybackHarness(
+    onDrain: ((TestPlaybackClock, TestSpeechAudioTrack) -> Unit)? = null,
+    private val configureFocus: (TestSpeechAudioFocus) -> Unit = {},
+) {
     private val clock = TestPlaybackClock()
     val tracks = CopyOnWriteArrayList<TestSpeechAudioTrack>()
     val focuses = CopyOnWriteArrayList<TestSpeechAudioFocus>()
     val playback = AndroidSpeechPlayback(
         createTrack = {
-            TestSpeechAudioTrack(clock::now).apply { advanceOnWrite = true }.also { tracks.add(it) }
+            TestSpeechAudioTrack(clock::now).apply {
+                advanceOnWrite = onDrain == null
+                timestampAvailable = onDrain != null
+            }.also { tracks.add(it) }
         },
         createFocus = { TestSpeechAudioFocus().apply(configureFocus).also { focuses.add(it) } },
         nanoTime = clock::now,
-        sleepMillis = clock::advanceMillis,
+        sleepMillis = { millis ->
+            if (onDrain == null) clock.advanceMillis(millis) else onDrain(clock, tracks.last())
+        },
     )
 }
 

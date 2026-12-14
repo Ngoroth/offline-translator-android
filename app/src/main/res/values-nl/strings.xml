@@ -74,6 +74,9 @@
     <string name="conversation_failure_preparation">Spraakherkenning of spraakuitvoer kon niet worden gestart. Stop en probeer het opnieuw. Bereid de talen voor als de fout blijft optreden.</string>
     <string name="conversation_failure_microphone">De microfoon is niet beschikbaar. Sluit andere opname-apps en start opnieuw.</string>
     <string name="conversation_failure_capture">Opnemen mislukt. Controleer de toegang tot de microfoon en start opnieuw.</string>
+    <string name="conversation_failure_speech_too_long">Verwerkingslimiet bereikt. Bij opnieuw starten wordt de tekst gewist.</string>
+    <string name="conversation_draining">De herkenning loopt nog. Wacht of tik op ‘Stoppen’.</string>
+    <string name="conversation_incomplete">Onvolledige uiting</string>
     <string name="conversation_failure_language">Deze taal is niet geselecteerd voor het gesprek. Herhaal wat je zei in een geselecteerde taal.</string>
     <string name="conversation_failure_undetermined_language">De taal kon niet worden bepaald. Herhaal wat je zei.</string>
     <string name="conversation_failure_recognition">De spraak kon niet worden herkend. Herhaal duidelijk wat je zei.</string>

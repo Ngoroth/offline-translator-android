@@ -211,7 +211,7 @@ separate authorization and access. Until performed, report that gate as
 - Have both debug APKs built, `platform-tools` installed and `ANDROID_HOME` set. System recognition/output availability depends on the device, provider and installed local resources.
 - Before changing device state, preserve the **current** settings, permissions, connectivity, interface language, font scale and orientation. Keep evidence outside the checkout. Never restore a historical session's snapshot or clear someone else's data/model packs.
 - Use only committed or otherwise approved fixed fixtures. Keep the host microphone disabled for injected-audio checks. Do not collect personal conversations or publish raw logcat.
-- Prepared FD-injection instrumentation still requires the application's `android.permission.RECORD_AUDIO` runtime grant: the production adapter checks it before each turn. Record its original state, grant it explicitly for the fixture run when needed, keep host audio disabled, and restore the original grant afterward.
+- Prepared instrumentation using the production Android recognition adapter requires the application's `android.permission.RECORD_AUDIO` runtime grant for each request. Record its original state, grant it explicitly for that fixture run when needed, keep host audio disabled, and restore the original grant afterward. The [isolated QA continuity procedure](#conversation-speech-continuity-isolated-qa-only) instead requires permission denied and a fixed emulator; its isolation and cleanup rules override the general examples.
 
 These operations install APKs and can change app/device state. Arrange device access and resource preparation before running them; this guide does not authorize changes to another person's device.
 
@@ -459,6 +459,389 @@ The application qualification methods opt out without their explicit flag;
 missing resources after opting in must fail, not become skipped success.
 
 
+### Conversation speech continuity (isolated QA only)
+
+This procedure exercises **Conversation**, not Listening. It uses fixed PCM through
+`openPcm`, production Silero, Whisper Small INT8, Tencent Hy-MT3-1.8B Q4_K_M,
+Piper (RU Irina, EN Lessac), AudioTrack and Compose. Use RU/EN, 700 ms silence
+and 100% speed. No download, fallback, transcript injection or prerecorded answer.
+A request boundary does not end a turn. The limits apply to waiting audio and
+available text space, not cumulative speaking time. Only fixed QA material may
+be archived; never collect personal conversations.
+
+#### Reference inputs and host gates
+
+The following are **read-only external inputs**. Missing, changed or unverified
+inputs block the comparison. Do not run scripts in those directories, regenerate
+audio, rebuild a baseline or install an old APK.
+
+| Name | Location |
+| --- | --- |
+| R | `C:/Projects/ot-continuity-1213-0342` |
+| H, D | `R/run6`, `R/device6` |
+| B | `C:/Users/Ngoroth/AppData/Local/Temp/speech-edff37e-5572` |
+| F | `C:/Projects/ot-listening-latency/build/listening-latency/fixture-main` |
+
+Use the actual modified run6 baseline, not just commit
+`edff37e4b23a52d0ffcc0a93ffb33c437ebbfa0b`. Match `H/build-source/source.json`
+and `H/H5/summary.json` to `R/base.zip` and the source manifest and patch in
+`H/build-source`. SHA-256 pins:
+
+| Input | SHA-256 |
+| --- | --- |
+| `R/base.zip` | `c8d4b829d7dd13b050462f314b267e0a0bd3fd6d6059fc50727c157627e62838` |
+| `source.sha256` | `a30c1addbccb0736bfcd92374184adc9661c7e6c865ec7592e13fa7dc8c24f05` |
+| `candidate.patch` | `9dd3c99be047f967f19f041bb1deb2079d08323d1e6df23141acc045626d598c` |
+| `R/fixtures.sha256` | `f0e02af248c5dab825fa8303e0d5280cd344e09e961be2093af5fd431f6d2db2` |
+| `B/qa.models` | `e27c0c7c05375f6ff6d8810f2be6b139eea0de0b22f8551e67159e431fc9aa77` |
+| `F/listening-latency.wav` | `70b1d95e10417d084bfd9eee06efcd760bf3cd49d7b01f0ffd416c3edeb27075` |
+| `F/fixture.json` | `60c598a62ae97e011f2bfcc179fe86ba79af857f14e16a37c22e32968dd4062c` |
+| `test-data/corpus/listening-latency/en.txt` | `181436ddf5206053bb8a4a7c6d3080d83e6911a46a6bcedc77380c2892911f74` |
+| Derived 30 s raw S16LE, no WAV header | `2a85bc1d205f01c64b9ce4066fbb50683cea1a7fca991a0fcf8e3dd8c10456ca` |
+
+Check every entry of `D/index.sha256` relative to D, `D/baseline.sha256`
+relative to `R/device/V1` (including human controls), and `R/fixtures.sha256`
+relative to R. Compare `D/apk-hashes.json` by package with `H/H5/summary.json`
+by filename. Despite debug filenames these are QA artifacts, not ordinary
+debug packages. Preserve all errors and the absence of a human listening
+verdict. The reference H2 total is 226, H1–H3 total 321; compare coverage,
+not just counts.
+
+Check host and device space first, including about 1.7 GiB of prepared device
+resources, APKs, models in RAM, long WAVs and repeated evidence archives.
+Use a fresh numbered attempt under `C:/Projects/ot-long-turns-1213-1508`.
+In an unused `b/`, copy only the 472 manifest-listed files from `R/b` after
+hash verification. Overlay the scoped candidate delta including new sources;
+keep the historical plan unchanged. Record the delta and full source hashes.
+Use verified run6 `engine-{sherpa,tencent,mozilla}/libs` and receipts, seeded
+dependencies, JDK 17, Android SDK 37.0, build-tools 36.0.0, NDK 28.2.13676358
+and CMake 3.22.1 (`R/toolchain.txt`, [build instructions](../../CONTRIBUTING.md)).
+Never copy build outputs or project caches. From that isolated `b/`, run each
+command separately and save its log, exit code and selected XML **before**
+the next command:
+
+```powershell
+# H1
+.\gradlew.bat --offline :core:testDebugUnitTest --tests '*SpeechSegmentTest' :engine-sherpa:testDebugUnitTest --tests '*WhisperConversationRecognitionEngineTest'
+# H2
+.\gradlew.bat --offline :core:testDebugUnitTest --tests '*ConversationPipelineTest' :app:testDebugUnitTest --tests '*ConversationViewModelTest' --tests '*RuntimeOwnerTest' --tests '*AndroidRecognitionPreparationIntegrationTest' --tests '*AndroidConversationRecognitionEngineTest' --tests '*SystemConversationSpeechOutputTest' --tests '*InterfaceLanguageTest'
+# H3
+.\gradlew.bat --offline :engine-sherpa:testDebugUnitTest --tests '*ConversationSpeechSegmenterTest' --tests '*SherpaSpeechCaptureEngineTest' --tests '*AndroidMicrophoneSourceTest' --tests '*ListeningSegmenterTest' --tests '*SherpaModelFactoriesTest' --tests '*SherpaConversationSpeechOutputTest' --tests '*AndroidSpeechPlaybackTest' --tests '*SpeechPcmBufferTest'
+# H4
+.\gradlew.bat --offline -PqaInstall=true :app:assembleDebug :app:assembleDebugAndroidTest --console=plain
+```
+
+Require exit zero, each selected suite executed, no failures, errors or skips.
+Map superseded duration and aggregate text refusals to new outcomes. Inspect
+coverage of exact audio fit and reuse, text exhaustion, blocked recognition,
+read failure, revocation and actual release; complete ordered translation,
+typed-limit subdivision and failed recovery through the live preparation
+observer; mute, Stop, playback failure and no early reopen. Check that the
+delta has not changed Listening, Text, language choices, normal diagnostics,
+model selection, adapter limits or downloads. No user-content persistence or
+production probes.
+
+**H5.** Archive both APKs and the following outputs. Inspect rather than
+inferring identity from a filename:
+
+```powershell
+$app = 'app/build/outputs/apk/debug/app-debug.apk'
+$test = 'app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk'
+$tools = "$env:ANDROID_HOME/build-tools/36.0.0"
+foreach ($apk in $app,$test) {
+    Get-FileHash -Algorithm SHA256 $apk
+    & "$tools/aapt2.exe" dump badging $apk
+    & "$tools/aapt2.exe" dump xmltree --file AndroidManifest.xml $apk
+    & "$tools/apksigner.bat" verify --verbose --print-certs $apk
+}
+```
+
+Require `io.github.ngoroth.offlinetranslator.qa` and
+`io.github.ngoroth.offlinetranslator.qa.test`, exactly one test instrumentation
+targeting QA, and run6 signer SHA-256
+`aa75d996fa88e50c2c31828c660fbae8df3d148da7e24feca7d9373bac459e8a`.
+Compare the packaged human assets, catalog and provider libraries for both
+ABIs against run6. Compare Listening JNI bytes excluding only demonstrated
+ELF build-ID differences. Assembly is not a device result.
+
+#### V1 — isolate, install and stage
+
+Require exclusive authorization for the existing `Pixel_10a_Listening_Manual`
+on **emulator-5572**, x86_64, user 0. No substitute port, second instance,
+competing controller, default device, `connected*` task, wipe or snapshot reset.
+Require host microphone injection off, no live capture, airplane mode on,
+Wi-Fi and mobile data off, no active or other networks, ordinary app idle
+and both QA packages absent. Record the AVD, fingerprint, foreground, storage,
+radios, network list, capture state, instrumentation, package paths and hashes,
+grants/app ops, settings and model digests before and after. Do not install,
+stop, clear, grant permissions to or change the ordinary packages.
+
+Wrap installation through evidence collection in `try`/`finally` with V6 cleanup.
+Only after all prerequisites pass, install the **new** H5 pair, in order:
+
+```powershell
+adb -s emulator-5572 install --user 0 -t $app
+adb -s emulator-5572 install --user 0 -t $test
+adb -s emulator-5572 shell pm list instrumentation
+adb -s emulator-5572 shell pm path --user 0 io.github.ngoroth.offlinetranslator.qa
+adb -s emulator-5572 shell pm path --user 0 io.github.ngoroth.offlinetranslator.qa.test
+```
+
+Require success per command; compare installed APK hashes at the reported
+paths with H5. Verify the QA runner and target, keep `RECORD_AUDIO` denied
+and recheck it throughout. Never use `-g`, `-r` or an ordinary target.
+
+1. Use `B/qa.models` as the exact allowlist of 725 regular model files and
+   activation markers. Check the prepared ordinary app's read-only source
+   against every digest. Reject absolute paths, traversal, duplicates, links,
+   special files and paths outside the listed `no_backup` subtrees. In bounded
+   batches, pipe `run-as io.github.ngoroth.offlinetranslator tar -cf -` with
+   **only** those validated relative file arguments into
+   `run-as io.github.ngoroth.offlinetranslator.qa tar -xf -` inside the device
+   shell. No recursive copy, settings, private audio or device-wide staging.
+   Verify the exact QA inventory and all hashes.
+2. Use `files/conversation-proof/continuity` under QA. Stage **all and only**
+   `R/inputs` unchanged in `inputs/`: `pcm-manifest.json`, `in/`, `extra/`,
+   `phase-input/` including `phase-input/manifest.json`. The human controls
+   are test assets, not additions to this directory. Match WAV lengths and
+   hashes in `ConversationProofFixtures.SHORT_HUMAN_SOURCES` against
+   `test-data/corpus/v1/manifest.json` and their decoded mono 16 kHz S16LE
+   samples against `R/human/{timer,come,right,aisle}.pcm`.
+3. In sibling `lecture/` stage only `F/listening-latency.wav` and
+   `F/fixture.json`. Require uncompressed mono 16 kHz S16LE, 4,800,000 samples.
+   Check the ten ordered windows, source text and all 30 direction, number
+   and negation cues against `test-data/corpus/listening-latency/en.txt`.
+   Independently derive the short input from **only** window one `[0,474047)`.
+   For `i = 0..479999` interpolate linearly at `i × 474046 / 479999`, rounding
+   to the nearest signed integer with ties toward positive infinity. Verify
+   the raw hash above before replay. Do not stage a third file or clip part
+   of the next section.
+4. For host input use a binary-safe `run-as` stream. For example, create a
+   tar with the two validated relative directories in a fresh host staging
+   root, transmit ASCII base64 through `adb -s emulator-5572 shell -T` to
+   `base64 -d | run-as io.github.ngoroth.offlinetranslator.qa tar -xf -`
+   with paths rooted at `files/conversation-proof/continuity/`. Do not pipe
+   raw tar through Windows text stdin. Compare both device inventories and
+   hashes again, including manifests, with no extra files.
+
+#### One invocation per selector
+
+Use PowerShell 7.4+ for binary redirection. The following inventory is not a
+batch command. Choose each of the nine methods and four additional selectors
+**one at a time**, in order. Run the corresponding invocation once per entry.
+Before and after each, record network absence (including the harness's
+`requireNoNetworks` where exercised), microphone state and package identity.
+Keep the command, runner output and fresh artifacts in a separate unused
+external directory per invocation, including failures.
+
+```powershell
+$pkg = 'io.github.ngoroth.offlinetranslator'
+$runner = "$pkg.qa.test/androidx.test.runner.AndroidJUnitRunner"
+$class = "$pkg.conversation.ConversationSpeechContinuityTest"
+$methods = 'thirtySeconds','fiveMinutes','overload','longSilent','longSpoken','shortControls','humanControls','boundaries','extendedSpeech'
+$selectors = @(
+    'conversation.ConversationScreenTest#incompleteTurnRetainsOriginalAndOffersRestart'
+    'conversation.ConversationScreenTest#narrowFontTwoPanelKeepsSpeakerStopAttributionAndRecoveryTouchableWhileTextScrolls'
+    'speech.AndroidSpeechPcmWriterNativeTest#writerPreservesExactLittleEndianPcmAndClosesAtEofWithoutPadding'
+    'speech.AndroidSpeechPcmWriterNativeTest#cancellationReleasesWriterEvenWhenConsumerRetainsDuplicatedReadFd'
+)
+
+$entry = Read-Host 'Enter one method name or one additional selector, exactly as listed'
+if ($entry -cin $methods) {
+    adb -s emulator-5572 shell am instrument --user 0 -w -r -e class "${class}#$entry" -e runSpeechContinuity true $runner
+} elseif ($entry -cin $selectors) {
+    adb -s emulator-5572 shell am instrument --user 0 -w -r -e class "$pkg.$entry" $runner
+} else {
+    throw 'No matching QA selector'
+}
+```
+
+Require zero transport exit, final `INSTRUMENTATION_CODE: -1`, `OK (1 test)`,
+no skip, failure, masked assertion or omitted case. Only the new five-minute
+and saturation cases have a 1,800 s **per-case** watchdog, including pacing,
+inference, output and settlement; keep the previous 240 s turn watchdog
+elsewhere. Retrieve evidence even on failure. From the fresh invocation
+directory, use the first command for continuity and the second for compact
+screen renders when present:
+
+```powershell
+adb -s emulator-5572 exec-out run-as io.github.ngoroth.offlinetranslator.qa tar -cf - files/conversation-proof/continuity > continuity.tar
+adb -s emulator-5572 exec-out run-as io.github.ngoroth.offlinetranslator.qa tar -cf - files/conversation-compact-proof > compact.tar
+```
+
+Verify archive contents, freshness and digests, not just exit status. Retain
+sanitized errors, `events.jsonl`, actual frames, captures, per-request
+`<id>-<ordinal>.wav` files and `<id>-clips.json` in order. Do not count
+earlier selector directories in cumulative archives as new evidence.
+
+#### V2 — sustained speech and independent grading
+
+- `thirtySeconds`: `off-en30` and `on-en30`, each followed by `-next` using
+  `ennext`. Require one EN→RU briefing opening, left at the blue door,
+  seventeen printed maps, no lift and the first group's tour ending once in
+  order. Silent means no synthesis, clip or presentation.
+- `fiveMinutes`: `on-en300` uses the entire unchanged WAV **as one spoken
+  turn**, not ten turns, then `-next` using `ennext`. Require all ten sections,
+  including the green kiosk/workshop and fence in the middle and the eastern
+  door, forty seconds and **do not lock the latch** at the end.
+- Frame each source independently with 8,000 leading and 48,000 trailing
+  silent samples outside the source. Schedule 512 samples per 32 ms in real
+  time, including the true partial last read. Do not compress time, omit
+  samples, reset at section boundaries or pace to inference. Record schedule
+  and reader lag separately. Require repeated useful recognition during
+  capture, one natural closure after all active speech, one directed row,
+  complete translation then enabled speech, and exactly one fresh message
+  about the train tomorrow at seven.
+
+For each opening build an independent ledger, using zero-based, end-exclusive
+coordinates. Do not derive starts from total size, assume a fixed onset, use
+the production splitter as oracle or assume a part or clip count.
+
+1. Match reader offsets, cut reason, ordinal, admission and effective recognition
+   bytes against the independently framed source and observed owned bounds.
+   Check every sample, including seams and partial reads. Count joined storage
+   once. Check pending interval and backing identity; count matched reuse once,
+   audit discarded attempts separately. No gap, replay, unaccounted retained
+   sample or excluded active briefing sample (`abs(sample) ≥ 100`). Account
+   separately for idle silence, outer context, VAD lookahead and post-closure
+   samples. Derive outstanding bytes from admitted samples less transfers
+   to the active request; reconcile `queuedBytes`, `peakQueuedBytes`, reader
+   storage and terminal reserve.
+2. Check final clock provenance, capture release, ordered raw results,
+   Original, translation ranges and results, target and row state. No ordinary
+   provisional row. Reconstruct Original from every effective recognition
+   result. Require direction agreement. Cover all non-whitespace source once
+   in order with successful translation inputs. Count failed parent ranges
+   separately; no successful range replay. Reassemble all target results in
+   order, trimming seams and using one space for RU/EN. Reject clipped fields.
+3. Concatenate every speech request to recover the target exactly. Match
+   accepted PCM, nonzero audio, actual presentation, completion and drain
+   to every indexed WAV. No translation before release and complete recognition,
+   no speech before complete translation, no microphone between calls or before
+   final release. Record first presentation and final drain separately from
+   reopening. Compare estimated last active input to first sound against the
+   two-second goal. Disclose missed timing and measurement provenance; fixture
+   timing is not a measured microphone clock.
+4. Grade each of the 30 cues by window and category **separately** at raw
+   recognition, displayed Original, translated meaning and audible output.
+   Record correct, incorrect, missing or duplicated and first divergence;
+   mark unassessed audio pending, not correct. Grade the first three cues
+   for both short variants, audio not applicable when silent. Inspect section
+   order, beginning, middle, end and every handoff beyond the cues. Report
+   model errors separately from transport loss. An incorrect fact, missing
+   section, repeated or omitted material, or incomplete delivery cannot count
+   as preserved. No assumption of perfect recognition.
+
+#### V3 — real backlog saturation
+
+`overload` is the only unpaced stress input. Stream unchanged lecture PCM
+cyclically in bounded reads with real capture, Whisper and speech enabled.
+Let the first committed decode succeed. Hold the second in the QA wrapper
+until the production 16 MiB waiting queue refuses a cut. Fail if the reader
+closes early or two complete passes do not saturate it. No smaller quota,
+giant concatenation, production delay or deliberate out-of-memory condition.
+
+For `drain`, show the exact queued byte sum, refusal interval and end of the
+positive read. Require no more reads, actual reader release, visible recovered
+first text and Stop available with Start blocked **before** unblocking.
+Release the gate in `finally`. Match all admitted samples and the separate
+reserve from the refused cut through read end, including lookahead and the
+read remainder, exactly once in order. Require one incomplete row refreshed
+with every successful result, no translation, output or automatic reopen,
+then explicit Start and clean `drain-next`. For `drain-stop`, press Stop
+while blocked. Require frozen recovery, no late tail, publication or restart.
+Record intentional revocation separately from a completed drain. This is
+foreground recovery in RAM, not saved history or a guarantee against stalls.
+
+#### V4 — rendering and System boundaries
+
+Inspect actual renders for active, waiting, speaking, draining, stopped/error,
+restarted, current and previous states. Exercise the normal viewport and
+320 × 360 dp at 2× font scale in Russian. Scroll both long fields to real
+middle and final lines and back. Check order, Original selection, accessible
+incomplete label, no clipping or overlap, visible attribution, speaker and
+session controls with at least 48 dp targets, Stop during drain and enabled
+Start after settlement. Check a prior typed failure leaves no stale message.
+
+In `files/conversation-compact-proof/` inspect the PNGs `idle`, `active`,
+`wait`, `speaking`, `normal-{prior,draining,stopped,restarted,stop-during-drain}`
+and `compact-{draining,stopped,restarted}`. Compare every combination of
+`{normal,compact}-{current,previous}-{original,translation}-{begin,middle,end}`
+with the corresponding text, not just the first visible block.
+
+Require both kernel pipe selectors. H2 covers sequential System recognition
+requests (≤240,000 samples including context, 30 s deadline per request),
+writer and terminal completion, and platform-limited System speech through
+controlled clients. Neither those checks nor a successful pipe write establish
+installed-service behavior or remote consumption. Do not grant mic access.
+
+#### V5 — paired regressions
+
+Compare by input hash and actual rows to `D/<method>.tsv`, the raw method
+events and `D/paired.tsv`, not just summary counts.
+
+- `longSilent`, `longSpoken`: RU and EN 13/14/15/18 s and 1.2 s pause,
+  each followed by the corresponding next train turn. Match retained PCM,
+  closure, direction, useful overlap, and family/park → square/museum →
+  fountain stop → huge painting behind glass → blue elephant once in order.
+  Require one complete translation, no silent output and all spoken audio.
+- `boundaries`: use the run6 modified `en18` (for samples `[80000,176000)`
+  with magnitude below 100 add 128 on even indices and subtract 128 on odd).
+  Require one joined decode and `uncut-next`. The former `limit` case is
+  `ru18` twice back to back: now **one successful turn with both repetitions**,
+  then `limit-next`, not a duration error or proof of overload. Keep the
+  2.4 s late continuation (`enpause` plus 19,200 silent samples at 163,200),
+  zero busy admission and a fresh train turn. Check mute during recognition
+  and Stop during live work; no extra or missing turn.
+- `shortControls`: all 27 pinned singles/doubles, triple separately, spoken
+  variants and next turns. Match short capture hashes and closure, one
+  effective decode without extra wait, 20/20 singles and 7/7 doubles through
+  captured replay, raw recognition and Original. Preserve genuine repeats,
+  no new translation duplication. Report source-only errors and the known
+  triple 3→4 separately; no worsening.
+- `humanControls`: pair timer, come, right and aisle with `R/device/V1` and D.
+  Keep waveform identity and report every reference error even if unchanged.
+  No new loss, direction, number or negation error. Isle is not aisle.
+- `extendedSpeech`: two opposite-order control/early pairs per language for
+  7.8 s (`[163200,288000)` of the corresponding paused input: fountain,
+  painting behind glass, blue elephant) and the split 18 s story. On the same
+  APK only the test listener declines pending recognition for controls.
+  Require identical PCM, closure, direction, Original, translation and meaning
+  within each pair. No speculative control; early attempts start before closure
+  and reuse matching audio after closure. Report every early-minus-control
+  latency change and require a negative paired median separately for medium
+  and split inputs. Speed cannot compensate for lost speech.
+
+#### V6 — restore even after failure
+
+Join all QA work and preserve evidence externally. In `finally`, remove **only**
+the initially absent packages successfully installed by this attempt, test
+first. Check each outcome independently:
+
+```powershell
+adb -s emulator-5572 uninstall --user 0 io.github.ngoroth.offlinetranslator.qa.test
+adb -s emulator-5572 uninstall --user 0 io.github.ngoroth.offlinetranslator.qa
+```
+
+Confirm both absent, ordinary APKs, settings, models, grants/app ops and
+foreground unchanged, no capture and still disconnected against V1. Index
+all evidence by SHA-256. Missing evidence, drift or incomplete cleanup blocks
+acceptance. Repeat affected host checks, fresh assembly, isolation, device
+proof, cleanup and listening after any runtime, proof, input or binary change.
+Never mix candidates.
+
+#### Human listening — separate acceptance gate
+
+A person must listen to the new candidate's ordered WAVs for the spoken 30 s
+and five-minute briefings, doubled `ru18`, uncut `en18`, all ten `longSpoken`
+cases and their respective next turns. Record a per-case verdict against the
+displayed Translation and V2/V5 references: meaning, seams, repetitions, final
+words and next-turn separation. Identify source or translation errors separately
+from missing or inaudible speech. Keep audible acceptance blocked until recorded.
+Callbacks, waveforms, another recognition pass or an older compilation cannot
+supply that verdict. Injected PCM does not qualify microphone acoustics,
+phone speed, every language or a real System provider.
+
 ### Optional Conversation speech output and actual capture status
 
 For the bounded output-control checks, prepare pinned RU/EN Whisper and VAD,
@@ -508,9 +891,12 @@ boundary tests do not claim a network download or missing-voice device run.
 
 Run `ConversationScreenTest` through the same runner separately. Also inspect the
 actual full MainActivity/Home window in portrait, landscape and font scale2.
-Observe microphone closure for recognition/translation and playback, fresh
-capture after translation in silent mode, both speaker states and failed-enable
-recovery. Check the pinned status panel, touch targets, Start/Stop, recovery
+Only committed parts of the current utterance and a private Whisper attempt
+during extended silence can overlap capture. If speech resumes, discard the
+pending result. No later utterance is queued. Observe microphone release before
+terminal recognition, translation and playback; fresh capture only after the
+last output releases or after translation in silent mode; both speaker states
+and failed-enable recovery. Check the pinned status panel, touch targets, Start/Stop, recovery
 and attribution while content scrolls. The compact 320×360 dp, 2× font case
 writes isolated Compose renders to `files/conversation-compact-proof/`; inspect
 the neutral idle, sage active and sand wait states separately from the Home proof.

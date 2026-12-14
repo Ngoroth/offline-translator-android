@@ -1,6 +1,7 @@
 package io.github.ngoroth.offlinetranslator.conversation
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
@@ -18,6 +19,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
@@ -40,10 +42,12 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.isDisplayed
+import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
@@ -245,6 +249,110 @@ class ConversationScreenTest {
         capture.assertTextContains(context.getString(R.string.conversation_capture_stopped))
     }
 
+    @Test fun incompleteTurnRetainsOriginalAndOffersRestart() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prior = ConversationTranscript(1, original = "The previous request. ".repeat(60),
+            failure = ConversationFailure.TRANSLATION_FAILED, translationFailure = TranslationFailure.TokenLimit(),
+            status = ConversationTranscriptStatus.ERROR)
+        val state = mutableStateOf(ConversationState(phase = ConversationPhase.LISTENING,
+            failure = prior.failure, translationFailure = prior.translationFailure,
+            sessionActive = true, captureActive = true, transcripts = listOf(prior)))
+        val render = "conversation_normal_render"
+        var starts = 0
+        var stops = 0
+        compose.setContent {
+            MaterialTheme {
+                Box(Modifier.fillMaxSize().testTag(render)) {
+                    ConversationScreen(state.value, readyModels(), emptyList(), ConversationPreparation.IDLE,
+                        true, false, {}, {
+                            if (state.value.sessionActive) {
+                                stops++
+                                state.value = ConversationState(transcripts = state.value.transcripts)
+                            } else {
+                                starts++
+                                state.value = ConversationState(phase = ConversationPhase.LISTENING,
+                                    captureActive = true, sessionActive = true)
+                            }
+                        }, provider = TencentTranslationEngine.descriptor)
+                }
+            }
+        }
+        val action = compose.onNodeWithTag(ConversationTestTags.SESSION_ACTION)
+        val error = compose.onNodeWithTag(ConversationTestTags.SESSION_ERROR)
+        val capture = compose.onNodeWithTag(ConversationTestTags.CAPTURE_STATUS)
+        val incomplete = compose.onNodeWithTag(ConversationTestTags.INCOMPLETE, useUnmergedTree = true)
+        val original = transcriptField(ConversationTestTags.CURRENT_TURN, ConversationTestTags.ORIGINAL)
+        val content = compose.onNodeWithTag(ConversationTestTags.CONTENT)
+        val priorError = context.getString(R.string.translation_limit_error)
+        error.assertTextEquals(priorError)
+        original.performScrollTo().performScrollToIndex(1).assertIsDisplayed()
+        recordFrame(render, "normal-prior")
+
+        val recovered = ConversationTranscript(2, original = "First recovered words",
+            status = ConversationTranscriptStatus.INCOMPLETE, failure = ConversationFailure.SPEECH_TOO_LONG)
+        val draining = ConversationState(phase = ConversationPhase.DRAINING, sessionActive = true,
+            failure = recovered.failure, transcripts = listOf(prior, recovered))
+        compose.runOnIdle { state.value = draining }
+        assertEquals(0f, content.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value(), 1f)
+        capture.assertIsDisplayed().assertHasNoClickAction()
+            .assertTextContains(context.getString(R.string.conversation_capture_stopped))
+        compose.onNodeWithTag(ConversationTestTags.CAPTURE_REASON, useUnmergedTree = true)
+            .assertIsDisplayed().assertTextEquals(context.getString(R.string.conversation_draining))
+        error.performScrollTo().assertIsDisplayed()
+            .assertTextEquals(context.getString(R.string.conversation_failure_speech_too_long))
+        compose.onNode(hasText(priorError) and hasAnyAncestor(hasTestTag(ConversationTestTags.PREVIOUS_TURN)))
+            .assertExists()
+        compose.onAllNodesWithText(priorError).assertCountEquals(1)
+        incomplete.performScrollTo().assertIsDisplayed().assertTextEquals(context.getString(R.string.conversation_incomplete))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        original.performScrollTo().assertIsDisplayed().assertTextEquals(recovered.original)
+        transcriptField(ConversationTestTags.CURRENT_TURN, ConversationTestTags.TRANSLATION).assertDoesNotExist()
+        action.assertContentDescriptionEquals(context.getString(R.string.conversation_stop))
+            .assertIsEnabled().assertIsDisplayed()
+        recordFrame(render, "normal-draining")
+
+        val settled = recovered.copy(original = "First recovered words\nLast recovered words")
+        compose.runOnIdle { state.value = draining.copy(sessionActive = false, phase = ConversationPhase.ERROR,
+            transcripts = listOf(prior, settled)) }
+        compose.onNodeWithTag(ConversationTestTags.CAPTURE_REASON, useUnmergedTree = true).assertDoesNotExist()
+        error.performScrollTo().assertTextEquals(context.getString(R.string.conversation_failure_speech_too_long))
+        original.performScrollTo().assertIsDisplayed().assertTextEquals(settled.original)
+        incomplete.assertIsDisplayed()
+        action.assertContentDescriptionEquals(context.getString(R.string.conversation_start))
+            .assertIsEnabled().assertIsDisplayed()
+        recordFrame(render, "normal-stopped")
+        val layouts = mutableListOf<TextLayoutResult>()
+        original.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { assertTrue(it(layouts)) }
+        assertWordSelection(original, layouts.single())
+        action.performTouchInput { click() }
+        compose.runOnIdle { assertEquals(1, starts) }
+        error.assertDoesNotExist()
+        incomplete.assertDoesNotExist()
+        compose.onNodeWithTag(ConversationTestTags.CURRENT_TURN).assertDoesNotExist()
+        capture.assertTextContains(context.getString(R.string.conversation_capture_active))
+        recordFrame(render, "normal-restarted")
+
+        val rows = listOf(longTranscript(3), longTranscript(4))
+        compose.runOnIdle { state.value = state.value.copy(transcripts = rows) }
+        traverseTranscripts(rows, render, "normal")
+        compose.runOnIdle {
+            state.value = draining.copy(transcripts = listOf(rows.last(), recovered.copy(id = 5, original = "")))
+        }
+        incomplete.performScrollTo().assertIsDisplayed()
+        original.assertDoesNotExist()
+        transcriptField(ConversationTestTags.CURRENT_TURN, ConversationTestTags.TRANSLATION).assertDoesNotExist()
+        action.assertContentDescriptionEquals(context.getString(R.string.conversation_stop)).assertIsEnabled()
+        compose.runOnIdle { state.value = draining.copy(transcripts = listOf(rows.last(), recovered.copy(id = 5))) }
+        original.performScrollTo().assertTextEquals(recovered.original)
+        action.assertContentDescriptionEquals(context.getString(R.string.conversation_stop))
+            .assertIsEnabled().performTouchInput { click() }
+        compose.runOnIdle { assertEquals(1, stops) }
+        action.assertContentDescriptionEquals(context.getString(R.string.conversation_start)).assertIsEnabled()
+        original.performScrollTo().assertIsDisplayed().assertTextEquals(recovered.original)
+        incomplete.assertIsDisplayed()
+        recordFrame(render, "normal-stop-during-drain")
+    }
+
     @Test fun speakerExposesEffectiveStateActionAndTooltipWithoutBlockingStopOrImmediateMute() {
         val enabled = mutableStateOf(true)
         val changing = mutableStateOf(false)
@@ -369,9 +477,12 @@ class ConversationScreenTest {
         compose.onNodeWithTag(ConversationTestTags.SESSION_ACTION).assertIsNotEnabled()
     }
     @Test fun narrowFontTwoPanelKeepsSpeakerStopAttributionAndRecoveryTouchableWhileTextScrolls() {
-        val row = ConversationTranscript(1, original = "A long original. ".repeat(24),
-            translation = "Длинный перевод для чтения. ".repeat(24), status = ConversationTranscriptStatus.COMPLETE)
+        val rows = listOf(longTranscript(1), longTranscript(2))
         val state = mutableStateOf(ConversationState())
+        val speech = mutableStateOf(false)
+        val render = "conversation_compact_render"
+        var starts = 0
+        var stops = 0
         val pixelsPerDp = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
         compose.setContent {
             val configuration = Configuration(LocalConfiguration.current).apply {
@@ -385,11 +496,21 @@ class ConversationScreenTest {
             CompositionLocalProvider(LocalConfiguration provides configuration, LocalContext provides context,
                 LocalResources provides context.resources, LocalDensity provides Density(density.density, 2f)) {
                 MaterialTheme {
-                    Box(Modifier.width(320.dp).height(360.dp).testTag("conversation_compact_render")) {
-                        ConversationScreen(state.value, readyModels(), emptyList(), ConversationPreparation.IDLE, true, false, {}, {},
-                            provider = TencentTranslationEngine.descriptor, speechOutputEnabled = false,
-                            speechOutputUnavailable = state.value.sessionActive, systemOutput = true,
-                            outputReadiness = SpeechOutputReadiness.MISSING_LOCAL_VOICE, canInstallVoiceData = true)
+                    Box(Modifier.width(320.dp).height(360.dp).testTag(render)) {
+                        ConversationScreen(state.value, readyModels(), emptyList(), ConversationPreparation.IDLE, true, false, {}, {
+                            if (state.value.sessionActive) {
+                                stops++
+                                state.value = state.value.copy(phase = ConversationPhase.ERROR, sessionActive = false)
+                            } else {
+                                starts++
+                                state.value = ConversationState(phase = ConversationPhase.LISTENING,
+                                    sessionActive = true, captureActive = true)
+                            }
+                        }, provider = TencentTranslationEngine.descriptor, speechOutputEnabled = speech.value,
+                            onToggleSpeechOutput = { speech.value = !speech.value },
+                            speechOutputUnavailable = state.value.sessionActive && !speech.value, systemOutput = true,
+                            outputReadiness = if (speech.value) SpeechOutputReadiness.READY else SpeechOutputReadiness.MISSING_LOCAL_VOICE,
+                            canInstallVoiceData = true)
                     }
                 }
             }
@@ -397,7 +518,8 @@ class ConversationScreenTest {
         fun assertPanel() {
             compose.onNodeWithTag(ConversationTestTags.CAPTURE_STATUS).assertIsDisplayed().assertHasNoClickAction()
             compose.onNodeWithText(TencentTranslationEngine.descriptor.attribution).assertIsDisplayed()
-            val speaker = compose.onNodeWithTag(ConversationTestTags.SPEECH_OUTPUT).assertIsDisplayed().assertIsEnabled().assertIsOff()
+            val speaker = compose.onNodeWithTag(ConversationTestTags.SPEECH_OUTPUT).assertIsDisplayed().assertIsEnabled()
+            if (speech.value) speaker.assertIsOn() else speaker.assertIsOff()
             val stop = compose.onNodeWithTag(ConversationTestTags.SESSION_ACTION).assertIsDisplayed().assertIsEnabled()
             for (node in listOf(speaker, stop)) {
                 val bounds = node.assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp).fetchSemanticsNode().boundsInRoot
@@ -415,31 +537,163 @@ class ConversationScreenTest {
             assertTrue("The speaker must remain visually grouped with the primary action",
                 stopBounds.left - speakerBounds.right <= speakerBounds.width)
         }
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val evidence = File(context.filesDir, "conversation-compact-proof").apply { mkdirs() }
         fun record(name: String, status: String) {
             compose.onNodeWithTag(ConversationTestTags.CAPTURE_STATUS).assertIsDisplayed()
                 .assertHasNoClickAction().assertTextContains(status)
-            val bitmap = compose.onNodeWithTag("conversation_compact_render").captureToImage().asAndroidBitmap()
-            File(evidence, "$name.png").outputStream().use {
-                assertTrue(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
-            }
+            assertPanel()
+            recordFrame(render, name)
         }
         record("idle", "Микрофон выключен")
         compose.runOnIdle {
             state.value = ConversationState(sessionActive = true, captureActive = true, phase = ConversationPhase.LISTENING,
-                transcripts = listOf(row))
+                transcripts = rows)
         }
         record("active", "Можно говорить")
-        assertPanel()
         compose.runOnIdle { state.value = state.value.copy(captureActive = false, phase = ConversationPhase.TRANSLATING) }
-        compose.onNodeWithTag(ConversationTestTags.CAPTURE_REASON, useUnmergedTree = true).assertIsDisplayed()
+        val reason = compose.onNodeWithTag(ConversationTestTags.CAPTURE_REASON, useUnmergedTree = true)
+        reason.assertIsDisplayed()
         record("wait", "Подождите")
-        assertPanel()
         compose.onNodeWithTag(ConversationTestTags.INSTALL_VOICES).performScrollTo().assertIsDisplayed().assertIsNotEnabled()
-        compose.onNodeWithText(requireNotNull(state.value.transcripts.last().translation)).performScrollTo().assertIsDisplayed()
+        transcriptField(ConversationTestTags.CURRENT_TURN, ConversationTestTags.TRANSLATION)
+            .performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag(ConversationTestTags.CAPTURE_STATUS).assertTextContains("Подождите")
         assertPanel()
+        val speaker = compose.onNodeWithTag(ConversationTestTags.SPEECH_OUTPUT)
+        speaker.performTouchInput { click() }.assertIsOn()
+        compose.runOnIdle {
+            state.value = state.value.copy(phase = ConversationPhase.SPEAKING,
+                transcripts = listOf(rows.first(), rows.last().copy(status = ConversationTranscriptStatus.SPEAKING)))
+        }
+        reason.performScrollTo().assertIsDisplayed().assertTextEquals("Произносим перевод…")
+        record("speaking", "Подождите")
+        traverseTranscripts(rows, render, "compact")
+        speaker.performTouchInput { click() }.assertIsOff()
+
+        val recovered = ConversationTranscript(3, original = "First words", status = ConversationTranscriptStatus.INCOMPLETE,
+            failure = ConversationFailure.SPEECH_TOO_LONG)
+        compose.runOnIdle {
+            state.value = ConversationState(phase = ConversationPhase.DRAINING, sessionActive = true,
+                transcripts = listOf(rows.last(), recovered), failure = recovered.failure)
+        }
+        reason.performScrollTo().assertIsDisplayed().assertTextContains("Остановить", substring = true)
+        val action = compose.onNodeWithTag(ConversationTestTags.SESSION_ACTION)
+        action.assertContentDescriptionEquals("Остановить разговор")
+        compose.onNodeWithTag(ConversationTestTags.INCOMPLETE, useUnmergedTree = true)
+            .performScrollTo().assertIsDisplayed().assertTextEquals("Неполная реплика")
+        record("compact-draining", "Остановлено")
+        action.performTouchInput { click() }
+        compose.runOnIdle { assertEquals(1, stops) }
+        reason.assertDoesNotExist()
+        action.assertContentDescriptionEquals("Начать разговор").assertIsEnabled()
+        compose.onNodeWithText(recovered.original).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag(ConversationTestTags.SESSION_ERROR).performScrollTo().assertIsDisplayed()
+        record("compact-stopped", "Остановлено")
+        action.performTouchInput { click() }
+        compose.runOnIdle { assertEquals(1, starts) }
+        compose.onNodeWithTag(ConversationTestTags.INCOMPLETE, useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag(ConversationTestTags.SESSION_ERROR).assertDoesNotExist()
+        record("compact-restarted", "Можно говорить")
+    }
+
+    private fun recordFrame(render: String, name: String) {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val evidence = File(context.filesDir, "conversation-compact-proof").apply { mkdirs() }
+        val bitmap = compose.onNodeWithTag(render).captureToImage().asAndroidBitmap()
+        try {
+            File(evidence, "$name.png").outputStream().use {
+                assertTrue(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+            }
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    private fun transcriptField(card: String, field: String) = compose.onNode(
+        hasTestTag(field) and hasAnyAncestor(hasTestTag(card)), useUnmergedTree = true,
+    )
+
+    private fun longTranscript(id: Long): ConversationTranscript {
+        fun field(first: String, line: String, last: String) = buildString {
+            append("$first $id ")
+            repeat(511 - length) { append('x') }
+            append("\uD801\uDC00\n") // Supplementary letter across the first 512-unit boundary.
+            repeat(310) { append("$line $id: $it\n") }
+            append("$last $id")
+        }
+        return ConversationTranscript(id, direction = LanguagePair(LanguageCatalog.ENGLISH, LanguageCatalog.RUSSIAN),
+            original = field("First", "Map number", "Last"),
+            translation = field("Начало", "Карта №", "Конец"),
+            status = ConversationTranscriptStatus.COMPLETE)
+    }
+
+    private fun traverseTranscripts(rows: List<ConversationTranscript>, render: String, viewport: String) {
+        val action = compose.onNodeWithTag(ConversationTestTags.SESSION_ACTION)
+        val speaker = compose.onNodeWithTag(ConversationTestTags.SPEECH_OUTPUT)
+        val attribution = compose.onNodeWithText(TencentTranslationEngine.descriptor.attribution)
+        val pinned = listOf(action, speaker, attribution).map { it.assertIsDisplayed().fetchSemanticsNode().boundsInRoot }
+        assertTrue(pinned[1].right <= pinned[0].left)
+        assertTrue(maxOf(pinned[0].bottom, pinned[1].bottom) <= pinned[2].top + 1f)
+        for ((card, row) in listOf(ConversationTestTags.CURRENT_TURN to rows.last(),
+            ConversationTestTags.PREVIOUS_TURN to rows.first())) {
+            val turn = if (card == ConversationTestTags.CURRENT_TURN) "current" else "previous"
+            for ((tag, expected) in listOf(ConversationTestTags.ORIGINAL to row.original,
+                ConversationTestTags.TRANSLATION to requireNotNull(row.translation))) {
+                val name = if (tag == ConversationTestTags.ORIGINAL) "original" else "translation"
+                val field = transcriptField(card, tag).performScrollTo().assertIsDisplayed()
+                val count = field.fetchSemanticsNode().config[SemanticsProperties.CollectionInfo].rowCount
+                assertTrue("Long fields must have a distinct middle", count >= 3)
+                val actual = StringBuilder()
+                for (index in 0 until count) {
+                    field.performScrollToIndex(index)
+                    val block = compose.onNode(hasAnyAncestor(hasTestTag(card)) and hasAnyAncestor(hasTestTag(tag)) and
+                        SemanticsMatcher("block $index") {
+                            it.config.getOrNull(SemanticsProperties.CollectionItemInfo)?.rowIndex == index
+                        }, useUnmergedTree = true)
+                    val text = block.assertIsDisplayed().fetchSemanticsNode().config[SemanticsProperties.Text].single().text
+                    assertTrue(text.length in 1..512 && text.lines().size <= 32)
+                    assertTrue(!text.first().isLowSurrogate() && !text.last().isHighSurrogate())
+                    actual.append(text)
+                    val marker = when (index) {
+                        0 -> "begin"
+                        count / 2 -> "middle"
+                        count - 1 -> "end"
+                        else -> continue
+                    }
+                    val layouts = mutableListOf<TextLayoutResult>()
+                    block.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { assertTrue(it(layouts)) }
+                    val layout = layouts.single()
+                    assertTrue("No truncated layout", !layout.hasVisualOverflow)
+                    if (index == count - 1) {
+                        field.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, layout.size.height.toFloat()) }
+                    }
+                    val offset = if (index == count - 1) text.lastIndex else text.indexOfFirst { !it.isWhitespace() }
+                    val glyph = layout.getBoundingBox(offset).center + block.fetchSemanticsNode().positionInRoot
+                    val bounds = field.fetchSemanticsNode().boundsInRoot
+                    assertTrue("$turn $name $marker must be visible", bounds.contains(glyph))
+                    assertTrue(bounds.bottom <= compose.onNodeWithTag(ConversationTestTags.CAPTURE_STATUS)
+                        .fetchSemanticsNode().boundsInRoot.top + 1f)
+                    listOf(action, speaker).forEach {
+                        it.assertIsEnabled().assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
+                    }
+                    listOf(action, speaker, attribution).forEachIndexed { i, node ->
+                        assertBoundsUnchanged(pinned[i], node.assertIsDisplayed().fetchSemanticsNode().boundsInRoot)
+                    }
+                    recordFrame(render, "$viewport-$turn-$name-$marker")
+                    if (index == 0) assertWordSelection(block, layout)
+                }
+                assertEquals(expected, actual.toString())
+            }
+        }
+    }
+
+    private fun assertWordSelection(node: SemanticsNodeInteraction, layout: TextLayoutResult) {
+        val word = layout.getBoundingBox(2).center
+        val popups = compose.onAllNodes(isPopup(), useUnmergedTree = true)
+        val before = popups.fetchSemanticsNodes().size
+        node.performTouchInput { longClick(word) }
+        assertTrue("The selected word must show both selection handles",
+            popups.fetchSemanticsNodes().size >= before + 2)
+        node.performTouchInput { click(word) }
     }
 
     @Test fun phoneHomeControlsKeepEnglishModeLabelsOnOneLine() {
@@ -1297,8 +1551,12 @@ class ConversationScreenTest {
         compose.onNodeWithTag(ConversationTestTags.PERMISSION_ERROR).performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag(ConversationTestTags.SESSION_ERROR).performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag(ConversationTestTags.PREPARE).performScrollTo().assertIsDisplayed().assertIsEnabled()
-        compose.onNodeWithText(longOriginal).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText(longTranslation).performScrollTo().assertIsDisplayed()
+        transcriptField(ConversationTestTags.CURRENT_TURN, ConversationTestTags.ORIGINAL)
+            .performScrollTo().performScrollToIndex(1).assertIsDisplayed()
+        val translation = transcriptField(ConversationTestTags.CURRENT_TURN, ConversationTestTags.TRANSLATION)
+            .performScrollTo().performScrollToIndex(1).assertIsDisplayed()
+        val reading = translation.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+        assertTrue(reading > 0f)
         compose.onNodeWithTag(ConversationTestTags.SESSION_ACTION).assertIsDisplayed()
         attribution.assertIsDisplayed()
         val content = compose.onNodeWithTag(ConversationTestTags.CONTENT)
@@ -1310,9 +1568,12 @@ class ConversationScreenTest {
         compose.runOnIdle { state.value = state.value.copy(transcripts = listOf(row.copy(status = ConversationTranscriptStatus.COMPLETE))) }
         compose.waitForIdle()
         assertEquals(position, content.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value(), 1f)
+        assertEquals(reading, translation.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value(), 1f)
         compose.runOnIdle { state.value = state.value.copy(transcripts = listOf(row, ConversationTranscript(8))) }
         compose.waitForIdle()
         assertEquals(0f, content.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value(), 1f)
+        val previous = transcriptField(ConversationTestTags.PREVIOUS_TURN, ConversationTestTags.TRANSLATION)
+        assertTrue(previous.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value() > 0f)
         compose.runOnIdle { state.value = state.value.copy(sessionActive = true, phase = ConversationPhase.ERROR) }
         compose.onNodeWithTag(ConversationTestTags.SESSION_ACTION).assertIsDisplayed().assertIsEnabled().assertHeightIsAtLeast(48.dp)
         attribution.assertIsDisplayed()
@@ -1572,7 +1833,9 @@ class ConversationScreenTest {
             compose.onNodeWithTag(ConversationTestTags.EMPTY_STATE).assertDoesNotExist()
             assertFixedFooter()
             action.assertIsEnabled()
-            compose.onNodeWithText(row.translation ?: row.original).performScrollTo().assertIsDisplayed()
+            transcriptField(ConversationTestTags.CURRENT_TURN,
+                if (row.translation == null) ConversationTestTags.ORIGINAL else ConversationTestTags.TRANSLATION)
+                .performScrollTo().performScrollToIndex(1).assertIsDisplayed()
             assertFixedFooter()
             compose.onNodeWithText(requireNotNull(previous.translation)).performScrollTo().assertIsDisplayed()
             assertTrue("Long turns must scroll the workspace",

@@ -13,6 +13,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,6 +23,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -43,18 +46,26 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CollectionInfo
+import androidx.compose.ui.semantics.CollectionItemInfo
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.collectionInfo
+import androidx.compose.ui.semantics.collectionItemInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.ngoroth.offlinetranslator.R
 import io.github.ngoroth.offlinetranslator.core.ConversationFailure
@@ -87,6 +98,9 @@ object ConversationTestTags {
     const val CONTENT = "conversation_content"
     const val CURRENT_TURN = "conversation_current_turn"
     const val PREVIOUS_TURN = "conversation_previous_turn"
+    const val ORIGINAL = "conversation_original"
+    const val TRANSLATION = "conversation_translation"
+    const val INCOMPLETE = "conversation_incomplete"
     const val EMPTY_STATE = "conversation_empty_state"
     const val PREPARATION = "conversation_preparation"
     const val PREPARATION_PROGRESS = "conversation_preparation_progress"
@@ -201,7 +215,9 @@ fun ConversationScreen(
             (outputReadiness != null && outputReadiness != SpeechOutputReadiness.READY))) || recognitionInstallError
     val captureActive = state.captureActive && state.sessionActive && ownerAvailable &&
         !languageChanging && !languageBlocked
+    val draining = state.phase == ConversationPhase.DRAINING
     val captureStatus = when {
+        draining -> R.string.conversation_capture_stopped
         captureActive -> R.string.conversation_capture_active
         state.phase == ConversationPhase.ERROR || permissionDenied || languageBlocked ->
             R.string.conversation_capture_stopped
@@ -209,7 +225,9 @@ fun ConversationScreen(
         state.failure != null -> R.string.conversation_capture_stopped
         else -> R.string.conversation_capture_off
     }
-    val captureReason = if (captureStatus == R.string.conversation_capture_wait) when {
+    val captureReason = when {
+        draining -> R.string.conversation_draining
+        captureStatus != R.string.conversation_capture_wait -> null
         languageChanging -> R.string.conversation_languages_changing
         state.sessionActive && state.phase == ConversationPhase.SPEAKING -> R.string.conversation_speaking
         state.sessionActive && state.phase == ConversationPhase.PREPARING -> R.string.conversation_phase_preparing
@@ -222,7 +240,7 @@ fun ConversationScreen(
                 else -> R.string.status_downloading
             }
         else -> R.string.conversation_capture_paused
-    } else null
+    }
     val (backdrop, footer) = when (captureStatus) {
         R.string.conversation_capture_active -> Color(0xFFF1F6EE) to Color(0xFFDCE9D6)
         R.string.conversation_capture_wait -> Color(0xFFFAF5EA) to Color(0xFFF1E3C6)
@@ -233,9 +251,9 @@ fun ConversationScreen(
     val outputAction = stringResource(if (speechOutputEnabled) R.string.conversation_output_disable else R.string.conversation_output_enable)
     val sessionActionDescription = stringResource(if (state.sessionActive) R.string.conversation_stop else R.string.conversation_start)
     val current = state.transcripts.lastOrNull()
-    val previous = state.transcripts.getOrNull(state.transcripts.lastIndex - 1)
     val scroll = rememberScrollState()
-    LaunchedEffect(current?.id) { scroll.scrollTo(0) }
+    // A terminal error can end capture without adding a turn below the previous one.
+    LaunchedEffect(current?.id, draining, state.phase == ConversationPhase.ERROR) { scroll.scrollTo(0) }
 
     val compactHeightThreshold = 480.dp
     val insetPadding = if (homeControls != null) Modifier.statusBarsPadding() else Modifier
@@ -252,6 +270,7 @@ fun ConversationScreen(
     Column(Modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val emptyHeight = (maxHeight - 180.dp).coerceIn(0.dp, 320.dp)
+            val fieldHeight = minOf(320.dp, maxHeight * 0.85f)
             Column(
                 modifier = Modifier.fillMaxWidth().verticalScroll(scroll).testTag(ConversationTestTags.CONTENT),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -467,8 +486,11 @@ fun ConversationScreen(
                         onUpdateArtifact)
                 }
                 if (current != null) {
-                    TranscriptCard(current, primary = true)
-                    previous?.let { TranscriptCard(it, primary = false) }
+                    val last = state.transcripts.lastIndex
+                    for (index in last downTo maxOf(0, last - 1)) {
+                        val row = state.transcripts[index]
+                        key(row.id) { TranscriptCard(row, primary = index == last, fieldHeight = fieldHeight) }
+                    }
                 } else {
 
                     Column(
@@ -527,6 +549,8 @@ fun ConversationScreen(
                         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                             Button(
                                 onClick = onSessionAction,
+                                contentPadding = if (compactHeight) PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+                                    else androidx.compose.material3.ButtonDefaults.ContentPadding,
                                 enabled = state.sessionActive || (ownerAvailable && configurationProblem == null && ready && !preparing &&
                                     (!systemRecognition || recognitionReadiness == SpeechRecognitionReadiness.READY) &&
                                     !languageChanging && !controlsBlocked),
@@ -586,8 +610,9 @@ private fun ConversationCaptureReason(reason: Int) {
 
 
 @Composable
-private fun TranscriptCard(row: ConversationTranscript, primary: Boolean) {
+private fun TranscriptCard(row: ConversationTranscript, primary: Boolean, fieldHeight: Dp) {
     val translation = row.translation
+    val incomplete = row.status == ConversationTranscriptStatus.INCOMPLETE
     Card(
         modifier = Modifier.fillMaxWidth().testTag(
             if (primary) ConversationTestTags.CURRENT_TURN else ConversationTestTags.PREVIOUS_TURN,
@@ -600,6 +625,11 @@ private fun TranscriptCard(row: ConversationTranscript, primary: Boolean) {
                 stringResource(if (primary) R.string.conversation_current_turn else R.string.conversation_previous_turn),
                 style = MaterialTheme.typography.labelLarge,
             )
+            if (incomplete) {
+                Text(stringResource(transcriptLabel(row.status)), color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.testTag(ConversationTestTags.INCOMPLETE)
+                        .semantics { liveRegion = LiveRegionMode.Polite })
+            }
             row.direction?.let {
                 Text("${languageName(it.source)} → ${languageName(it.target)}",
                     style = MaterialTheme.typography.labelMedium)
@@ -607,18 +637,18 @@ private fun TranscriptCard(row: ConversationTranscript, primary: Boolean) {
             if (row.original.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(stringResource(R.string.conversation_original), style = MaterialTheme.typography.labelMedium)
-                    Text(row.original, style = if (primary) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium)
+                    TranscriptField(row.original, ConversationTestTags.ORIGINAL, fieldHeight,
+                        if (primary) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium)
                 }
             }
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(stringResource(R.string.conversation_translation), style = MaterialTheme.typography.labelMedium)
-                if (translation == null) {
-                    Text(stringResource(transcriptLabel(row.status)),
-                        style = if (primary) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium)
-                } else {
-                    SelectionContainer {
-                        Text(translation,
-                            style = if (primary) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium)
+            if (!incomplete) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(stringResource(R.string.conversation_translation), style = MaterialTheme.typography.labelMedium)
+                    val style = if (primary) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium
+                    if (translation == null) {
+                        Text(stringResource(transcriptLabel(row.status)), style = style)
+                    } else {
+                        TranscriptField(translation, ConversationTestTags.TRANSLATION, fieldHeight, style)
                     }
                 }
             }
@@ -632,6 +662,71 @@ private fun TranscriptCard(row: ConversationTranscript, primary: Boolean) {
     }
 }
 
+
+@Composable
+private fun TranscriptField(text: String, tag: String, fieldHeight: Dp, style: TextStyle) {
+    val ends = remember(text) { transcriptBlockEnds(text) }
+    if (ends.isEmpty()) {
+        SelectionContainer { Text(text, modifier = Modifier.testTag(tag), style = style) }
+        return
+    }
+
+    // The enclosing row key follows a turn from current to previous. Keep only offsets in memory.
+    val scroll = remember(tag) { LazyListState() }
+    LazyColumn(
+        state = scroll,
+        modifier = Modifier.fillMaxWidth().heightIn(max = fieldHeight).testTag(tag)
+            .semantics { collectionInfo = CollectionInfo(ends.size, 1) },
+    ) {
+        items(ends.size) { index ->
+            val start = if (index == 0) 0 else ends[index - 1]
+            val block = remember(text, index) { text.substring(start, ends[index]) }
+            // A selection must not depend on off-screen lazy items remaining composed.
+            SelectionContainer {
+                Text(block, style = style, modifier = Modifier.semantics {
+                    collectionItemInfo = CollectionItemInfo(index, 1, 0, 1)
+                })
+            }
+        }
+    }
+}
+
+private const val BLOCK_UNITS = 512
+private const val BLOCK_LINES = 32
+
+/** Exclusive UTF-16 ends. An empty index means the whole field fits in one Text. */
+private fun transcriptBlockEnds(text: String): List<Int> {
+    var start = 0
+    var ends: MutableList<Int>? = null
+    while (start < text.length) {
+        val limit = minOf(start + BLOCK_UNITS, text.length)
+        var end = start
+        var lines = 1
+        var wordEnd = start
+        while (end < limit) {
+            val char = text[end]
+            if (char == '\n' || char == '\r' || char == '\u0085' || char == '\u2028' || char == '\u2029') {
+                if (lines == BLOCK_LINES) break
+                lines++
+                if (char == '\r' && text.getOrNull(end + 1) == '\n') {
+                    if (end + 1 == limit) break
+                    end++
+                }
+            }
+            end++
+            if (char.isWhitespace()) wordEnd = end
+        }
+        if (end == text.length && ends == null) return emptyList()
+        if (end == limit && end < text.length) {
+            if (wordEnd - start >= BLOCK_UNITS / 2) end = wordEnd
+            else if (text[end - 1].isHighSurrogate()) end--
+        }
+        if (ends == null) ends = ArrayList(text.length / BLOCK_UNITS + 1)
+        ends.add(end)
+        start = end
+    }
+    return ends.orEmpty()
+}
 
 private fun preparationLabel(value: ConversationPreparation) = when (value) {
     ConversationPreparation.CHECKING -> R.string.conversation_checking
@@ -650,6 +745,7 @@ private fun transcriptLabel(value: ConversationTranscriptStatus) = when (value) 
     ConversationTranscriptStatus.COMPLETE -> R.string.conversation_complete
     ConversationTranscriptStatus.ERROR -> R.string.conversation_turn_error
     ConversationTranscriptStatus.INTERRUPTED -> R.string.conversation_interrupted
+    ConversationTranscriptStatus.INCOMPLETE -> R.string.conversation_incomplete
 }
 
 private fun failureLabel(value: ConversationFailure) = when (value) {
@@ -658,6 +754,7 @@ private fun failureLabel(value: ConversationFailure) = when (value) {
     ConversationFailure.PERMISSION_DENIED -> R.string.conversation_permission_denied
     ConversationFailure.MICROPHONE_UNAVAILABLE -> R.string.conversation_failure_microphone
     ConversationFailure.CAPTURE_FAILED -> R.string.conversation_failure_capture
+    ConversationFailure.SPEECH_TOO_LONG -> R.string.conversation_failure_speech_too_long
     ConversationFailure.UNSUPPORTED_LANGUAGE -> R.string.conversation_failure_language
     ConversationFailure.UNDETERMINED_LANGUAGE -> R.string.conversation_failure_undetermined_language
     ConversationFailure.RECOGNITION_FAILED -> R.string.conversation_failure_recognition

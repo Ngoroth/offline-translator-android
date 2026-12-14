@@ -80,7 +80,9 @@ class SherpaConversationSpeechOutput internal constructor(
     ) {
         require(language in languages) { "Language is not selected for speech output" }
         require(text.length in 1..MAXIMUM_TEXT_LENGTH && text.isNotBlank()) { "Speech text exceeds the text quota or is empty" }
-        require(text.any(Char::isLetterOrDigit)) { "Speech text contains no pronounceable characters" }
+        require(text.indices.any { Character.isLetterOrDigit(text.codePointAt(it)) }) {
+            "Speech text contains no pronounceable characters"
+        }
         // An interruption also invalidates requests already waiting for the serialization mutex.
         val generation = synchronized(lifecycleLock) {
             check(!closed) { "Speech output is closed" }

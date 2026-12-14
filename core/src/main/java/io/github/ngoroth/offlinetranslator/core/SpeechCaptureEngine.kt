@@ -7,8 +7,31 @@ interface SpeechCaptureListener {
     /** Additional terminal emissions delivered by stop(true), before its returned tail. */
     fun onFinalSegment(segment: SpeechSegment) = onSegment(segment)
 
-    /** A failed source must stop reading and release its microphone before reporting the error. */
+    /** Stop reading on failure. Conversation reports permission loss before potentially blocking release. */
     fun onFailure(reason: SpeechCaptureFailure)
+}
+
+enum class ConversationSpeechAdmission { ACCEPTED, EXHAUSTED, REVOKED }
+enum class ConversationSpeechCut { QUIET, FORCED }
+
+/** One opening. Positions are absolute sample offsets, including any retained outer context. */
+interface ConversationSpeechCaptureListener : SpeechCaptureListener {
+    val supportsJoinedRecognition: Boolean get() = false
+
+    /** Only ACCEPTED transfers ownership. On exhaustion seal the refused audio in the reserve. */
+    fun offerPart(startSample: Long, segment: SpeechSegment, cut: ConversationSpeechCut): ConversationSpeechAdmission
+
+    fun canRecognizePendingSegment(): Boolean = false
+    fun offerPendingSegment(startSample: Long, segment: SpeechSegment): Boolean = false
+    fun invalidatePendingSegment() {}
+
+    /** A normal pair is one decode; a recovery pair is two consecutive requests without timing. */
+    fun onTerminal(
+        startSample: Long,
+        first: SpeechSegment,
+        second: SpeechSegment? = null,
+        failure: ConversationFailure? = null,
+    )
 }
 
 /** Opt-in for the active Listening session. Snapshots and final callbacks are ordered on the reader. */

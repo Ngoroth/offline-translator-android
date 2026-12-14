@@ -467,6 +467,45 @@ class AndroidConversationRecognitionEngineTest {
             assertEquals(2, f.engine.errorCode)
         } finally { f.engine.closeAndJoin() }
     }
+    @Test fun queuedSystemRequestsEachGetThirtySecondsFromLeaseAcquisition() = runTest {
+        val f = Fixture(this, explicit = true)
+        try {
+            f.ready()
+            val source = ShortArray(240_001) { it.toShort() }
+            assertThrows(IllegalArgumentException::class.java) { SpeechSegment.fromPcm(source) }
+            val first = async { f.engine.recognize(SpeechSegment.fromPcm(source, sampleCount = 240_000)) }
+            val second = async { runCatching { f.engine.recognize(segment()) } }
+            runCurrent()
+            val original = f.platform.sessions.last()
+            original.listener.ready()
+            original.listener.language("en-US", 3, 0)
+            original.listener.segment("First.")
+            advanceTimeBy(29_999)
+            runCurrent()
+            assertFalse(first.isCompleted || second.isCompleted)
+            assertSame(original, f.platform.sessions.last())
+            original.listener.terminal()
+            runCurrent()
+            assertEquals("First.", first.await().text)
+            assertTrue(original.cancelled && original.destroyed)
+            val next = f.platform.sessions.last()
+            assertNotSame(original, next)
+            next.listener.ready()
+            next.listener.language("en-US", 3, 0)
+            next.listener.segment("No terminal.")
+            advanceTimeBy(29_999)
+            runCurrent()
+            assertTrue(f.platform.audio.last().finished)
+            assertFalse(next.destroyed || second.isCompleted)
+            advanceTimeBy(1)
+            runCurrent()
+            assertTrue(second.isCompleted)
+            assertTrue(second.await().exceptionOrNull() is IllegalStateException)
+            assertTrue(next.cancelled && next.destroyed)
+            assertTrue(f.platform.audio.all { it.closed })
+        } finally { f.engine.closeAndJoin() }
+    }
+
     @Test fun deadlineAndCancellationCloseUnblockWriterAndRejectLateCallbacksBeforeNewRequest() = runTest {
         val f = Fixture(this)
         try {

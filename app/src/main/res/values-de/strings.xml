@@ -74,6 +74,9 @@
     <string name="conversation_failure_preparation">Spracherkennung oder Sprachausgabe konnte nicht gestartet werden. Stoppe das Gespräch und versuche es erneut. Bereite die Sprachen vor, wenn der Fehler weiterhin auftritt.</string>
     <string name="conversation_failure_microphone">Das Mikrofon ist nicht verfügbar. Schließe andere Aufnahme-Apps und starte erneut.</string>
     <string name="conversation_failure_capture">Aufnahme fehlgeschlagen. Prüfe den Mikrofonzugriff und starte erneut.</string>
+    <string name="conversation_failure_speech_too_long">Verarbeitungslimit erreicht. Beim erneuten Start wird der Text gelöscht.</string>
+    <string name="conversation_draining">Die Erkennung läuft noch. Warte oder tippe auf „Stoppen“.</string>
+    <string name="conversation_incomplete">Unvollständiger Beitrag</string>
     <string name="conversation_failure_language">Diese Sprache ist nicht für das Gespräch ausgewählt. Wiederhole das Gesagte in einer ausgewählten Sprache.</string>
     <string name="conversation_failure_undetermined_language">Die Sprache konnte nicht bestimmt werden. Bitte wiederhole das Gesagte.</string>
     <string name="conversation_failure_recognition">Die Sprache konnte nicht erkannt werden. Wiederhole das Gesagte deutlich.</string>

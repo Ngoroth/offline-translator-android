@@ -74,6 +74,9 @@
     <string name="conversation_failure_preparation">Nie udało się uruchomić rozpoznawania lub odczytywania mowy. Zatrzymaj i spróbuj ponownie; jeśli błąd się powtarza, przygotuj języki.</string>
     <string name="conversation_failure_microphone">Mikrofon jest niedostępny. Zamknij inne aplikacje nagrywające i rozpocznij ponownie.</string>
     <string name="conversation_failure_capture">Nagrywanie nie powiodło się. Sprawdź dostęp do mikrofonu i rozpocznij ponownie.</string>
+    <string name="conversation_failure_speech_too_long">Osiągnięto limit przetwarzania. Ponowne rozpoczęcie rozmowy usunie tekst.</string>
+    <string name="conversation_draining">Rozpoznawanie trwa. Poczekaj lub dotknij „Zatrzymaj”.</string>
+    <string name="conversation_incomplete">Niepełna wypowiedź</string>
     <string name="conversation_failure_language">Ten język nie został wybrany do rozmowy. Powtórz w jednym z wybranych języków.</string>
     <string name="conversation_failure_undetermined_language">Nie udało się określić języka. Powtórz wypowiedź.</string>
     <string name="conversation_failure_recognition">Nie udało się rozpoznać mowy. Powtórz wyraźnie.</string>

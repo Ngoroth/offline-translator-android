@@ -74,6 +74,9 @@
     <string name="conversation_failure_preparation">Impossibile avviare il riconoscimento o le voci. Ferma la conversazione e riprova; prepara le lingue se l’errore persiste.</string>
     <string name="conversation_failure_microphone">Il microfono non è disponibile. Chiudi le altre app di registrazione, poi avvia di nuovo.</string>
     <string name="conversation_failure_capture">Registrazione non riuscita. Controlla l’accesso al microfono, poi avvia di nuovo.</string>
+    <string name="conversation_failure_speech_too_long">Limite di elaborazione raggiunto. Riavviando la conversazione il testo verrà cancellato.</string>
+    <string name="conversation_draining">Riconoscimento in corso. Attendi o tocca Ferma.</string>
+    <string name="conversation_incomplete">Intervento incompleto</string>
     <string name="conversation_failure_language">Questa lingua non è selezionata per la conversazione. Ripeti in una lingua selezionata.</string>
     <string name="conversation_failure_undetermined_language">Impossibile determinare la lingua. Ripeti, per favore.</string>
     <string name="conversation_failure_recognition">Impossibile riconoscere il parlato. Ripeti chiaramente.</string>

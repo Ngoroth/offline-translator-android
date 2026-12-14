@@ -74,6 +74,9 @@
     <string name="conversation_failure_preparation">No se ha podido iniciar el reconocimiento o la salida de voz. Detén la conversación y reinténtalo; prepara los idiomas si el error persiste.</string>
     <string name="conversation_failure_microphone">El micrófono no está disponible. Cierra otras aplicaciones de grabación y vuelve a iniciar.</string>
     <string name="conversation_failure_capture">La grabación ha fallado. Comprueba el acceso al micrófono y vuelve a iniciar.</string>
+    <string name="conversation_failure_speech_too_long">Se alcanzó el límite de procesamiento. Al volver a iniciar se borra el texto.</string>
+    <string name="conversation_draining">El reconocimiento continúa. Espera o pulsa «Detener».</string>
+    <string name="conversation_incomplete">Intervención incompleta</string>
     <string name="conversation_failure_language">Este idioma no está seleccionado para la conversación. Repite lo que has dicho en un idioma seleccionado.</string>
     <string name="conversation_failure_undetermined_language">No se ha podido determinar el idioma. Repite lo que has dicho.</string>
     <string name="conversation_failure_recognition">No se ha podido reconocer la voz. Repite lo que has dicho con claridad.</string>

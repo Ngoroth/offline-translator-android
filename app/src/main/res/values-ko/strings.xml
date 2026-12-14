@@ -74,6 +74,9 @@
     <string name="conversation_failure_preparation">음성 인식 또는 음성 출력을 시작하지 못했습니다. 중지하고 다시 시도하세요. 오류가 계속되면 언어 리소스를 준비하세요.</string>
     <string name="conversation_failure_microphone">마이크를 사용할 수 없습니다. 다른 녹음 앱을 닫고 다시 시작하세요.</string>
     <string name="conversation_failure_capture">녹음하지 못했습니다. 마이크 접근 권한을 확인한 후 다시 시작하세요.</string>
+    <string name="conversation_failure_speech_too_long">처리 한도에 도달했습니다. 다시 시작하면 텍스트가 지워집니다.</string>
+    <string name="conversation_draining">남은 음성을 인식 중입니다. 기다리거나 ‘중지’를 누르세요.</string>
+    <string name="conversation_incomplete">불완전한 발화</string>
     <string name="conversation_failure_language">이 언어는 대화용으로 선택되지 않았습니다. 선택한 언어로 다시 말해 주세요.</string>
     <string name="conversation_failure_undetermined_language">언어를 판단할 수 없습니다. 다시 말해 주세요.</string>
     <string name="conversation_failure_recognition">음성을 인식하지 못했습니다. 또렷하게 다시 말해 주세요.</string>

@@ -100,6 +100,8 @@ internal class AndroidMicrophoneSource private constructor(
         private var anchorFrame = 0L
         private var anchorNanos = 0L
         private var measuredAnchor = false
+        // Installed only by Conversation, before dispatching the single reader.
+        internal var onPermissionDenied: (() -> Unit)? = null
 
         suspend fun read(buffer: ShortArray, retainReadOnStop: Boolean = false): Int = try {
             withContext(Dispatchers.IO) {
@@ -123,6 +125,8 @@ internal class AndroidMicrophoneSource private constructor(
                             }
                         }
                 } catch (failure: SecurityException) {
+                    // Revoke queued audio on the detecting thread, before dispatch or recorder teardown.
+                    onPermissionDenied?.invoke()
                     throw SpeechCaptureException(SpeechCaptureFailure.PERMISSION_DENIED, failure)
                 } catch (failure: IllegalStateException) {
                     if (stopped.get()) return@withContext 0

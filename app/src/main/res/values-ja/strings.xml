@@ -74,6 +74,9 @@
     <string name="conversation_failure_preparation">音声認識または読み上げを開始できませんでした。停止して再試行してください。エラーが続く場合は言語データを準備してください。</string>
     <string name="conversation_failure_microphone">マイクを使用できません。他の録音アプリを閉じて、もう一度開始してください。</string>
     <string name="conversation_failure_capture">録音に失敗しました。マイクへのアクセスを確認して、もう一度開始してください。</string>
+    <string name="conversation_failure_speech_too_long">処理の上限に達しました。再開するとテキストが消去されます。</string>
+    <string name="conversation_draining">残りの音声を認識しています。待つか「停止」をタップしてください。</string>
+    <string name="conversation_incomplete">発話の一部のみ</string>
     <string name="conversation_failure_language">この言語は会話用に選択されていません。選択した言語でもう一度話してください。</string>
     <string name="conversation_failure_undetermined_language">言語を判別できませんでした。もう一度話してください。</string>
     <string name="conversation_failure_recognition">音声を認識できませんでした。はっきりともう一度話してください。</string>

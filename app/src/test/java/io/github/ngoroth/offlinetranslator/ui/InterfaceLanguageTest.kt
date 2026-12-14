@@ -60,6 +60,26 @@ class InterfaceLanguageTest {
         assertEquals(tags.sorted(), packs.sorted())
     }
 
+    @Test fun incompleteConversationDistinguishesFinishingRecognitionFromStoppedInEveryPack() {
+        val messages = listOf("conversation_draining", "conversation_incomplete", "conversation_failure_speech_too_long")
+        val english = elements(resources.resolve("values/strings.xml"), "string")
+            .associate { it.getAttribute("name") to it.textContent }
+        for (directory in requireNotNull(resources.listFiles()).filter { it.name.startsWith("values") }) {
+            val file = directory.resolve("strings.xml")
+            if (!file.isFile) continue
+            val strings = elements(file, "string").associate { it.getAttribute("name") to it.textContent }
+            val localized = messages.map { name ->
+                val text = strings.getValue(name)
+                assertTrue("${directory.name}: $name", text.isNotBlank())
+                if (directory.name != "values") assertNotEquals("${directory.name}: $name", english.getValue(name), text)
+                text
+            }
+            assertEquals(directory.name, messages.size, localized.distinct().size)
+            assertTrue(directory.name, strings.getValue("conversation_draining")
+                .contains(strings.getValue("conversation_stop_short")))
+        }
+    }
+
     @Test fun germanRemainsATranslatedTextChoiceWithoutAnInterfacePack() {
         val german = LanguageCatalog.GERMAN
         val packs = InterfaceLanguagePacks(InterfaceLanguage.choices.map { it.first }.filterNot { it == german })

@@ -25,6 +25,11 @@ data class UndeterminedLanguage(override val text: String) : ConversationRecogni
 
 class UnsupportedSpeechLanguageException : RuntimeException("Unsupported speech language")
 
+class SpeechTooLongException : IllegalArgumentException("Speech exceeds the conversation limit")
+
+class SpeechRecognitionPermissionException : IllegalStateException("Microphone permission is required")
+class SpeechRecognitionReleaseException(val failure: Throwable) : IllegalStateException(failure)
+
 /** Selected on-device recognition resources; checking never starts a download. */
 enum class SpeechRecognitionReadiness {
     READY, MISSING_LOCAL_MODEL, UNSUPPORTED, ENGINE_UNAVAILABLE, INCOMPATIBLE_SERVICE,
@@ -42,6 +47,16 @@ interface ConversationRecognitionEngine : AutoCloseable {
     suspend fun closeAndJoin() { close() }
 }
 
+/** Conversation only. A part has no artificial context; adjacent storage slices form one decode. */
+interface ConversationRecognitionEngineWithParts : ConversationRecognitionEngine {
+    suspend fun recognizePart(segment: SpeechSegment): ConversationRecognitionResult
+    suspend fun recognizeJoined(first: SpeechSegment, second: SpeechSegment): ConversationRecognitionResult
+
+    companion object {
+        const val MAX_JOINED_SAMPLES = 332_800 // 20 s of speech and up to 400 ms at each outer edge.
+    }
+}
+
 /** Null denotes a phase-only notification; a timestamp requires first non-silent presentation evidence. */
 data class SpeechPlaybackStart(
     val presentationTimeNanos: Long?,
@@ -54,6 +69,8 @@ enum class SpeechOutputReadiness { READY, MISSING_LOCAL_VOICE, ENGINE_UNAVAILABL
 interface ConversationSpeechOutput : AutoCloseable {
     suspend fun readiness(): SpeechOutputReadiness
     suspend fun prepare()
+    /** Maximum UTF-16 units in one request to the prepared output. */
+    suspend fun maximumInputLength(): Int = 4_096
     suspend fun speak(language: LanguageId, text: String, onPlaybackStarted: (SpeechPlaybackStart) -> Unit)
     fun interruptCurrent()
     /** Throw the retained actual audio/focus release fault after interrupted work has settled. */

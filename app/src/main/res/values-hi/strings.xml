@@ -74,6 +74,9 @@
     <string name="conversation_failure_preparation">वाक् पहचान या आवाज़ शुरू नहीं हो सकी। रोकें और फिर कोशिश करें; त्रुटि बनी रहे तो भाषाएँ तैयार करें।</string>
     <string name="conversation_failure_microphone">माइक्रोफ़ोन उपलब्ध नहीं है। रिकॉर्ड करने वाले दूसरे ऐप बंद करें, फिर दोबारा शुरू करें।</string>
     <string name="conversation_failure_capture">रिकॉर्डिंग विफल हुई। माइक्रोफ़ोन की पहुँच जाँचें, फिर दोबारा शुरू करें।</string>
+    <string name="conversation_failure_speech_too_long">प्रोसेसिंग की सीमा पूरी हो गई। दोबारा शुरू करने पर टेक्स्ट मिट जाएगा।</string>
+    <string name="conversation_draining">बाकी आवाज़ पहचानी जा रही है। इंतज़ार करें या “रोकें” पर टैप करें।</string>
+    <string name="conversation_incomplete">अधूरी बात</string>
     <string name="conversation_failure_language">यह भाषा बातचीत के लिए चुनी नहीं गई है। कृपया किसी चुनी हुई भाषा में दोहराएँ।</string>
     <string name="conversation_failure_undetermined_language">भाषा का पता नहीं चल सका। कृपया दोहराएँ।</string>
     <string name="conversation_failure_recognition">बोले गए शब्द पहचाने नहीं जा सके। कृपया साफ़ बोलकर दोहराएँ।</string>

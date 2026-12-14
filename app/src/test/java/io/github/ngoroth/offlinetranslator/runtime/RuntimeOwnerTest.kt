@@ -1330,6 +1330,50 @@ class RuntimeOwnerTest {
         }
     }
 
+    @Test fun failedRecognitionReleaseAfterReadFailureDrainPermanentlyBlocksSuccessorConstruction() = runTest {
+        val controller = RuntimeOwnerController(backgroundScope)
+        val native = NativeResources().apply { ready = true }
+        val capture = SelectedCapture()
+        val failure = IllegalStateException("Recognition release failed")
+        val recognition = SelectedRecognition().apply {
+            readinessState.value = SpeechRecognitionReadiness.READY
+            recognitionGate = CompletableDeferred()
+            releaseFailure = failure
+            utterance = RecognizedUtterance(LanguagePair(LanguageCatalog.ENGLISH, LanguageCatalog.RUSSIAN), "late")
+        }
+        val owner = controller.replace {
+            conversationOwner(native, recognition, CoroutineScope(coroutineContext + SupervisorJob()), capture)
+        }
+        try {
+            owner.pipeline.start()
+            runCurrent()
+            capture.failWithTail()
+            runCurrent()
+            assertEquals(ConversationPhase.DRAINING, owner.pipeline.state.value.phase)
+            assertTrue(recognition.recognitionStarted.isCompleted)
+            assertFalse(controller.saveIfIdle({ true }) { error("Drain admitted settings") })
+            var built = false
+            val replacement = async { runCatching { controller.replace { built = true; TestOwner(2) } }.exceptionOrNull() }
+            runCurrent()
+            assertFalse(replacement.isCompleted)
+            assertFalse(recognition.releaseStarted.isCompleted)
+            recognition.recognitionGate!!.complete(Unit)
+            assertSame(failure, replacement.await())
+            assertFalse(built)
+            assertTrue(owner.pipeline.state.value.transcripts.isEmpty())
+            assertTrue(controller.teardownFailed.value)
+            assertTrue(controller.busy.value)
+            assertSame(failure, owner.closeAndJoin().exceptionOrNull())
+            assertSame(failure, runCatching { controller.replace { built = true; TestOwner(3) } }.exceptionOrNull())
+            assertFalse(built)
+            assertEquals(1, recognition.closes)
+            assertEquals(1, native.closes)
+        } finally {
+            recognition.recognitionGate!!.complete(Unit)
+            owner.closeAndJoin()
+        }
+    }
+
     private class NativeResources : ConversationModelRepository {
         var ready = false
         var installations = 0
@@ -1349,6 +1393,9 @@ class RuntimeOwnerTest {
         var releaseGate: CompletableDeferred<Unit>? = null
         var installFailure: Throwable? = null
         var utterance: RecognizedUtterance? = null
+        var recognitionGate: CompletableDeferred<Unit>? = null
+        val recognitionStarted = CompletableDeferred<Unit>()
+        var releaseFailure: Throwable? = null
         val releaseStarted = CompletableDeferred<Unit>()
         override suspend fun readiness(): SpeechRecognitionReadiness { checkGate?.await(); return readinessState.value }
         override suspend fun install() {
@@ -1357,10 +1404,18 @@ class RuntimeOwnerTest {
             readinessState.value = SpeechRecognitionReadiness.READY
         }
         override suspend fun prepare() { check(readiness() == SpeechRecognitionReadiness.READY) }
-        override suspend fun recognize(segment: SpeechSegment): RecognizedUtterance =
-            utterance ?: error("No segment in readiness tests")
+        override suspend fun recognize(segment: SpeechSegment): RecognizedUtterance {
+            recognitionStarted.complete(Unit)
+            withContext(NonCancellable) { recognitionGate?.await() }
+            return utterance ?: error("No segment in readiness tests")
+        }
         override fun close() = error("Owner must await release")
-        override suspend fun closeAndJoin() { releaseStarted.complete(Unit); releaseGate?.await(); closes++ }
+        override suspend fun closeAndJoin() {
+            releaseStarted.complete(Unit)
+            releaseGate?.await()
+            closes++
+            releaseFailure?.let { throw it }
+        }
     }
 
     private class SelectedCapture : SpeechCaptureEngine {
@@ -1368,6 +1423,9 @@ class RuntimeOwnerTest {
         private lateinit var listener: SpeechCaptureListener
         override suspend fun start(listener: SpeechCaptureListener) { starts++; this.listener = listener }
         fun emit() = listener.onSegment(SpeechSegment.fromPcm(shortArrayOf(1)))
+        fun failWithTail() = (listener as ConversationSpeechCaptureListener).onTerminal(
+            0, SpeechSegment.fromPcm(shortArrayOf(1)), failure = ConversationFailure.CAPTURE_FAILED,
+        )
         override fun interruptCurrent() = Unit
         override suspend fun stop(flush: Boolean): SpeechSegment? = null
         override fun close() = Unit

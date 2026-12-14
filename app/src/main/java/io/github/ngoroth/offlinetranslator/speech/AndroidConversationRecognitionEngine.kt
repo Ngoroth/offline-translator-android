@@ -6,7 +6,9 @@ import io.github.ngoroth.offlinetranslator.core.ConversationRecognitionEngine
 import io.github.ngoroth.offlinetranslator.core.LanguageId
 import io.github.ngoroth.offlinetranslator.core.LanguagePair
 import io.github.ngoroth.offlinetranslator.core.RecognizedUtterance
+import io.github.ngoroth.offlinetranslator.core.SpeechRecognitionPermissionException
 import io.github.ngoroth.offlinetranslator.core.SpeechRecognitionReadiness
+import io.github.ngoroth.offlinetranslator.core.SpeechRecognitionReleaseException
 import io.github.ngoroth.offlinetranslator.core.SpeechSegment
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -244,7 +246,7 @@ class AndroidConversationRecognitionEngine internal constructor(
     override suspend fun recognize(segment: SpeechSegment): RecognizedUtterance = mutex.withLock {
         ensureOpen()
         val result = withTimeoutOrNull(REQUEST_TIMEOUT_MILLIS) {
-            check(withContext(main) { platform.permissionGranted() }) { "Microphone permission is required" }
+            if (!withContext(main) { platform.permissionGranted() }) throw SpeechRecognitionPermissionException()
             check(mutableReadiness.value == SpeechRecognitionReadiness.READY) { "Selected on-device recognition is not prepared" }
             coroutineScope {
                 val resolver = Resolution(pair)
@@ -312,7 +314,12 @@ class AndroidConversationRecognitionEngine internal constructor(
             override fun terminal() { if (request.accepting.get()) listener.terminal() }
             override fun error(code: Int) {
                 if (request.accepting.get()) {
-                    if (request.identity != null) request.ready.completeExceptionally(IllegalStateException("Speech recognition failed"))
+                    if (request.identity != null && !request.ready.isCompleted) {
+                        request.ready.completeExceptionally(
+                            if (code == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) SpeechRecognitionPermissionException()
+                            else IllegalStateException("Speech recognition failed")
+                        )
+                    }
                     listener.error(code)
                 }
             }
@@ -332,7 +339,7 @@ class AndroidConversationRecognitionEngine internal constructor(
             request.accepting.set(false)
             if (listener is Resolution.Listener) listener.deactivate()
             withContext(NonCancellable) {
-                var failure: Throwable? = null
+                var failure = releaseFailure
                 fun record(caught: Throwable) {
                     if (failure == null) failure = caught else if (failure !== caught) failure?.addSuppressed(caught)
                 }
@@ -344,7 +351,11 @@ class AndroidConversationRecognitionEngine internal constructor(
                 request.writer?.cancelAndJoin()
                 operation = null
                 activeRequest = null
-                failure?.let { releaseFailure = it; throw it }
+                failure?.let {
+                    releaseFailure = it
+                    if (listener is Resolution.Listener) throw SpeechRecognitionReleaseException(it)
+                    throw it
+                }
             }
         }
     }
@@ -355,7 +366,7 @@ class AndroidConversationRecognitionEngine internal constructor(
     override suspend fun closeAndJoin() {
         close()
         try {
-            withContext(NonCancellable) { mutex.withLock { releaseFailure?.let { throw it } } }
+            withContext(NonCancellable) { mutex.withLock { releaseFailure } }?.let { throw it }
         } finally {
             withContext(NonCancellable + main) { platform.stopObservingPackage(); observingPackage = false }
         }
@@ -419,7 +430,14 @@ class AndroidConversationRecognitionEngine internal constructor(
             }
             override fun terminal() = synchronized(this@Resolution) { if (active) terminal.complete(Unit); Unit }
             override fun error(code: Int) = synchronized(this@Resolution) {
-                if (active && !terminal.isCompleted) { failed = true; terminal.complete(Unit) }
+                if (active && !terminal.isCompleted) {
+                    if (code == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
+                        terminal.completeExceptionally(SpeechRecognitionPermissionException())
+                    } else {
+                        failed = true
+                        terminal.complete(Unit)
+                    }
+                }
                 Unit
             }
         }

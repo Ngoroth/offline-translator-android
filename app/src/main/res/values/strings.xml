@@ -74,6 +74,9 @@
     <string name="conversation_failure_preparation">Speech or voices could not start. Stop and try again; prepare languages if the error persists.</string>
     <string name="conversation_failure_microphone">The microphone is unavailable. Close other recording apps, then start again.</string>
     <string name="conversation_failure_capture">Recording failed. Check microphone access, then start again.</string>
+    <string name="conversation_failure_speech_too_long">Processing limit reached. Starting again clears the text.</string>
+    <string name="conversation_draining">Finishing recognition. Wait or tap Stop.</string>
+    <string name="conversation_incomplete">Incomplete turn</string>
     <string name="conversation_failure_language">This language is not selected for conversation. Please repeat in a selected language.</string>
     <string name="conversation_failure_undetermined_language">Could not determine the language. Please repeat.</string>
     <string name="conversation_failure_recognition">Speech could not be recognized. Please repeat clearly.</string>

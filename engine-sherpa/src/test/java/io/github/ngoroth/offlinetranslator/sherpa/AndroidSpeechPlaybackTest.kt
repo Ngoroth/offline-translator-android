@@ -350,6 +350,7 @@ internal class TestSpeechAudioTrack(private val now: () -> Long = System::nanoTi
     var writeError: Int? = null
     var failPause = false
     var failFlush = false
+    var onRelease: (() -> Unit)? = null
     var advanceOnWrite = false
     @Volatile var timestampAvailable = false
     @Volatile var timestampNanos = 0L
@@ -386,7 +387,10 @@ internal class TestSpeechAudioTrack(private val now: () -> Long = System::nanoTi
         flushCalls.incrementAndGet()
         if (failFlush) throw IllegalStateException("Audio flush failed")
     }
-    override fun release() { releaseCalls.incrementAndGet() }
+    override fun release() {
+        releaseCalls.incrementAndGet()
+        onRelease?.invoke()
+    }
 }
 
 internal class TestSpeechAudioFocus : SpeechAudioFocus {

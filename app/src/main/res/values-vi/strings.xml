@@ -74,6 +74,9 @@
     <string name="conversation_failure_preparation">Không thể khởi động nhận dạng hoặc phát giọng nói. Dừng và thử lại; hãy chuẩn bị ngôn ngữ nếu lỗi vẫn tiếp diễn.</string>
     <string name="conversation_failure_microphone">Không thể sử dụng micrô. Đóng các ứng dụng ghi âm khác rồi bắt đầu lại.</string>
     <string name="conversation_failure_capture">Ghi âm thất bại. Kiểm tra quyền truy cập micrô rồi bắt đầu lại.</string>
+    <string name="conversation_failure_speech_too_long">Đã đạt giới hạn xử lý. Bắt đầu lại sẽ xóa văn bản.</string>
+    <string name="conversation_draining">Đang nhận dạng phần còn lại. Hãy chờ hoặc nhấn Dừng.</string>
+    <string name="conversation_incomplete">Lời nói chưa đầy đủ</string>
     <string name="conversation_failure_language">Ngôn ngữ này không được chọn cho cuộc trò chuyện. Vui lòng nói lại bằng một ngôn ngữ đã chọn.</string>
     <string name="conversation_failure_undetermined_language">Không xác định được ngôn ngữ. Vui lòng nói lại.</string>
     <string name="conversation_failure_recognition">Không thể nhận dạng lời nói. Vui lòng nói lại rõ ràng.</string>

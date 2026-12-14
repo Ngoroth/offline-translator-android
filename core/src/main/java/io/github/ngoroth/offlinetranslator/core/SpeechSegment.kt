@@ -13,6 +13,16 @@ class SpeechSegment private constructor(
     val sampleCount: Int get() = samples.size
     val durationMillis: Long get() = sampleCount * 1_000L / SAMPLE_RATE_HZ
 
+    /** True only for views of the very same immutable recording, not equal sample values. */
+    fun sharesPcmWith(other: SpeechSegment): Boolean = samples === other.samples
+
+    /** Attach timing resolved at the endpoint without recopying the pending recording. */
+    fun withSpeechEndTime(speechEndNanos: Long?, speechEndMeasured: Boolean): SpeechSegment {
+        require(speechEndNanos == null || speechEndNanos > 0)
+        require(!speechEndMeasured || speechEndNanos != null)
+        return SpeechSegment(samples, speechEndNanos, speechEndMeasured)
+    }
+
     /** Returns a copy so a recognizer cannot mutate data retained by another stage. */
     fun copyPcm(): ShortArray = samples.copyOf()
 

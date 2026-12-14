@@ -74,6 +74,9 @@
     <string name="conversation_failure_preparation">La reconnaissance ou les voix n’ont pas pu démarrer. Arrêtez et réessayez ; préparez les langues si l’erreur persiste.</string>
     <string name="conversation_failure_microphone">Le microphone est indisponible. Fermez les autres applications d’enregistrement, puis redémarrez la conversation.</string>
     <string name="conversation_failure_capture">Échec de l’enregistrement. Vérifiez l’accès au microphone, puis redémarrez la conversation.</string>
+    <string name="conversation_failure_speech_too_long">Limite de traitement atteinte. Redémarrer la conversation efface le texte.</string>
+    <string name="conversation_draining">La reconnaissance continue. Patientez ou appuyez sur « Arrêter ».</string>
+    <string name="conversation_incomplete">Intervention incomplète</string>
     <string name="conversation_failure_language">Cette langue n’est pas sélectionnée pour la conversation. Répétez dans une langue sélectionnée.</string>
     <string name="conversation_failure_undetermined_language">Impossible de déterminer la langue. Veuillez répéter.</string>
     <string name="conversation_failure_recognition">La parole n’a pas pu être reconnue. Répétez clairement.</string>

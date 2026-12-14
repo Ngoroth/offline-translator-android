@@ -45,6 +45,8 @@ class SpeechPcmBufferTest {
     @Test fun aggregateQuotaIncludesEveryCallbackAndRejectsOnlyOverflow() {
         val pcm = SpeechPcmBuffer(maximumFrames = 3)
         pcm.accept(floatArrayOf(0f, 1f))
+        assertThrows(IllegalArgumentException::class.java) { pcm.accept(floatArrayOf(-1f, 1f)) }
+        assertEquals(2, pcm.acceptedFrames)
         pcm.accept(floatArrayOf(-1f))
         pcm.accept(floatArrayOf())
         assertEquals(3, pcm.acceptedFrames)
