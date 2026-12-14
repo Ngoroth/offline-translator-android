@@ -4,6 +4,13 @@ Notable capability, behavior and developer-facing compatibility changes. Entries
 
 ## Unreleased
 
+### 0.3.0 release candidate
+
+- Prepare Android 0.3.0 (versionCode 10) for closed testing.
+- Listening translates speech without reading it aloud and remembers its own language direction. Stop releases the microphone and finishes processing speech already captured.
+- Conversation supports longer turns and scrollable originals and translations. Whisper repeats short phrases less often.
+- Text uses a static progress message to reduce CPU contention during translation. App-managed speech downloads require Wi-Fi.
+
 ### Listening
 
 - Added a silent, one-way Listening tab with progressive translations, a separately remembered direction and Stop that releases the microphone and finishes accepted speech. Conversation and Text keep their shared pair and defaults.
