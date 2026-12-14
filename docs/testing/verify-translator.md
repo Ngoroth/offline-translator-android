@@ -349,6 +349,34 @@ pwsh -NoProfile -File tools/android/run-device-gate.ps1 `
   -EvidenceDir "$env:TEMP/runtime-owner-fixture-$([Guid]::NewGuid().ToString('N'))"
 ```
 
+#### Offline emulator UI scenarios
+
+Use a dedicated, idle English-UI emulator. The ordinary app must be stopped,
+with RU→EN selected for Conversation and Text, RU/EN in either order for
+Listening, prepared translation and Whisper models, and microphone permission.
+Require airplane mode, Wi-Fi off, no active network, host microphone disabled,
+`ANDROID_HOME`, `grpcio-tools` and an active token-authenticated emulator gRPC
+endpoint. Do not start a second instance or use an active user session.
+
+```powershell
+python tools/android/test_listening_emulator.py emulator-5554 --scenario all
+```
+
+Select `conversation`, `text` or `listening` (default) to isolate failures.
+Text alone does not require gRPC or microphone permission. The runner uses UI
+Automator and the emulator microphone, not an app PCM hook. It swaps pairs via
+UI and restores them in cleanup, discards the Settings draft and stops the
+ordinary app. Verify the original pairs and foreground task after handoff,
+especially if interrupted. It never installs an APK or prepares resources.
+
+Conversation checks two directions, meaning, renewed capture and Stop. Text
+mutates the observed result in memory to check negation, bus number, time and
+ticket count. Listening requires two ordered translations before and after
+Stop, retained history across Settings and background, independent pairs and
+idle restart. A wrong instruction fails even if the lifecycle checks pass.
+Keep setup failures separate from assertion failures; investigate UI timeouts
+before assigning a product regression. These checks do not assess acoustics.
+
 #### Listening: prepared offline route and capture
 
 Use one explicitly handed-off serial, verified backup and matching debug app/test APKs built from final sources. Record their SHA-256, installed identities, native distributions and model pins. Do not clear shared data or remove installed reverse packs. Restore the backed-up state and verify handoff afterward.
@@ -692,6 +720,34 @@ earlier selector directories in cumulative archives as new evidence.
   capture, one natural closure after all active speech, one directed row,
   complete translation then enabled speech, and exactly one fresh message
   about the train tomorrow at seven.
+
+Run the offline controls, then check the retained `fiveMinutes/events.jsonl`:
+
+```powershell
+python -B -m unittest discover -s tools/android -p test_verify_conversation_facts.py -v
+python -B tools/android/verify_conversation_facts.py $events
+```
+
+The checker compares contiguous displayed blocks with the completed `on-en300`
+row. Require **both** Original and Translation to pass **30/30 and 6-left**
+(exit 0). Each numbered section protects direction (D), quantity/time (Q) and
+prohibition (N). `6-left` is a separate mandatory check between the 240 m
+instruction and the shortcut: the garden **and** the old stone wall must be on
+the walker's left, not the walker on their left. It never changes either score.
+
+Exit 1 requires manual review. Use the field and section ID to compare the
+passage with `test-data/corpus/listening-latency/en.txt`. For 7N check the ban
+on reserving the front bench; for 8N check the ban on **refilling glass**
+bottles. Missing, repeated, reordered or unfamiliar wording is not a pass.
+Exit 2 means invalid evidence or a failed control; do not use the score.
+
+The offline tests include independent distortions of all 30 facts, accepted
+paraphrases, reversed and incomplete spatial relations and incomplete evidence.
+For the archived run3 wording only, append `--controls` for five additional
+in-memory substitutions. Expect Original 30/30, Translation 28/30 (7N, 8N)
+and a separate Translation 6-left review, even when all controls succeed.
+Pattern matches do not certify unrestricted meaning, raw ASR quality or audible
+output. Keep the independent ledger and listening assessment below.
 
 For each opening build an independent ledger, using zero-based, end-exclusive
 coordinates. Do not derive starts from total size, assume a fixed onset, use

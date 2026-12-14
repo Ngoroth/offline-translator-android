@@ -1,5 +1,7 @@
 package io.github.ngoroth.offlinetranslator.conversation
 
+import androidx.activity.compose.LocalActivity
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -750,6 +752,13 @@ class ConversationScreenTest {
         lateinit var view: View
         compose.setContent {
             view = LocalView.current
+            // Match MainActivity's transparent navigation bar, including three-button navigation.
+            val host = requireNotNull(LocalActivity.current).window
+            DisposableEffect(host) {
+                val contrast = host.isNavigationBarContrastEnforced
+                host.isNavigationBarContrastEnforced = false
+                onDispose { host.isNavigationBarContrastEnforced = contrast }
+            }
             Box(Modifier.testTag("conversation_window")) {
                 Screen(state.value, ConversationPreparation.IDLE, true)
             }

@@ -4,6 +4,12 @@ Start with [README](README.md), [the application vision](docs/APP_VISION.md) and
 
 Small focused pull requests are welcome. Explain the problem, behavior changed, tests exercised and known limitations. Discuss changes to product scope, new engines, model downloads or third-party distribution before implementing them. Outside contributors do not need to follow the repository's historical multi-session planning/review process.
 
+## Branch history
+
+Preserve branch history with `git merge --no-ff`. Do not squash, rebase or
+otherwise rewrite history. Name the source branch in the merge commit message
+and include the source worktree if known.
+
 ## Development environment
 
 - JDK **17**, configured through `JAVA_HOME`.
@@ -78,7 +84,13 @@ Inspect module `build/test-results/` and `build/reports/`, plus `app/build/repor
 
 ## Behavioral tests and device scope
 
-Add deterministic behavioral tests at the existing contract boundary for the behavior changed. Cover errors, cancellation and awaited cleanup when relevant, not just a success return or implementation detail. Reuse the current fake SDK/native boundaries and bounded fixtures; unit tests should not rely on network access, installed speech services, live microphones, timing sleeps or downloaded production weights. Preserve the real Android dependency/runtime path when testing host-specific behavior.
+Choose coverage in this order: **E2E → integration → unit**. Start with a failure a user could notice. Extend existing coverage rather than adding a test at every level.
+
+1. **End-to-end (E2E):** drive the app as a user would and verify the visible or audible outcome. For example, feed a known instruction through the emulator microphone and check that the displayed translation preserves its direction and negation. A nonempty result alone does not prove correctness.
+2. **Integration:** cover interactions that the E2E scenario cannot reliably exercise or isolate, such as stopping capture while recognition is pending. State which boundaries are substituted. Injecting audio after the microphone does not test microphone capture.
+3. **Unit:** cover remaining risks that are impractical to reproduce at higher levels, such as an exact sample limit. Test observable behavior, not implementation details.
+
+Cover errors, cancellation and awaited cleanup where relevant. Reuse the current fake SDK/native boundaries and bounded fixtures; unit tests should not rely on network access, installed speech services, live microphones, timing sleeps or downloaded production weights. Preserve the real Android dependency/runtime path when testing host-specific behavior.
 
 Changes touching JNI, model inference, Android speech services, microphone/speaker behavior, translation quality or latency also need the relevant opt-in device checks. Record the APK identity, resources, device/service versions and actual result. An offline check requires prepared resources and verified connectivity absence. Arrange device use and downloads with its owner.
 
