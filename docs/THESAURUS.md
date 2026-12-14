@@ -40,6 +40,8 @@ skill: ubiquitous-language
 - **Interface language** `InterfaceLanguage` kind:concept
 - **Language identifier** `LanguageId` kind:value
 - **Language pair** `LanguagePair` kind:value
+- **Listening** `Listening` kind:process
+- **Listening Draft** `ListeningDraft` kind:value
 - **Pivot translation** `Pivot` kind:value
 - **Playback start** `SpeechPlaybackStart` kind:value
 - **Prepare** `Prepare` kind:command
@@ -102,9 +104,9 @@ skill: ubiquitous-language
 - **Evidence**: `app/src/main/java/io/github/ngoroth/offlinetranslator/conversation/ConversationUiState.kt:3-4`, `app/src/main/res/values-ru/strings.xml:44-52`.
 
 ### Conversation state
-- **Definition**: The current snapshot of the conversation phase, session and capture activity, utterance records, general failure and bounded segment queue.
+- **Definition**: The current snapshot of the conversation phase, session and capture activity, recent utterance records, and failure.
 - **NOT**: Conversation phase or Utterance status alone; an active session does not necessarily mean that the microphone is running.
-- **Evidence**: `core/src/main/java/io/github/ngoroth/offlinetranslator/core/ConversationPipeline.kt:41-49`.
+- **Evidence**: `core/src/main/java/io/github/ngoroth/offlinetranslator/core/ConversationPipeline.kt:46-53`.
 
 ### Conversation utterance
 - **Definition**: An identifiable processing record for one utterance, containing the original text, optional direction and translation, status, failure and latency data.
@@ -139,9 +141,20 @@ skill: ubiquitous-language
 - **Evidence**: `core/src/main/java/io/github/ngoroth/offlinetranslator/core/LanguageId.kt:5-15`.
 
 ### Language pair
-- **Definition**: An ordered pair of distinct languages with source and target positions, shared by text and conversation modes.
+- **Definition**: An ordered pair of distinct languages with source and target positions. Text and Conversation share one pair; Listening remembers its own.
 - **NOT**: An unordered set: order determines text translation direction, while each recognized conversation language selects the forward or reverse pair without changing the persisted order.
 - **Evidence**: `core/src/main/java/io/github/ngoroth/offlinetranslator/core/LanguagePair.kt:3-6`, `RuntimeConfiguration.kt:44-49` in the same directory; `app/src/main/res/values-ru/strings.xml:118-125,138`.
+
+### Listening
+- **Definition**: Foreground, one-way speech translation that shows completed translations progressively while capture continues and never plays speech output.
+- **NOT**: Conversation, saved transcripts, or background capture.
+- **Related**: Language pair, Speech segment, Utterance recognition.
+
+### Listening Draft
+- **Definition**: The provisional Listening feed slot for the current passage. It can show the active request's translation so far, a preliminary translation, or a pending status.
+- **NOT**: A finalized history row or confirmation of a speech boundary; a pending status is not a translation.
+- **Related**: Listening, Recognized utterance.
+- **Evidence**: `docs/workflow/archive/2026-12-09-2030-listening-travel/plans/2026-12-09-2030-listening-travel.md`.
 
 ### Pivot translation
 - **Definition**: A translation path for which the engine reports an intermediate language, `via`.

@@ -50,7 +50,6 @@
     <string name="conversation_preparation_missing">選択した言語の準備ができていません。</string>
     <string name="conversation_resource_ready">準備完了</string>
     <string name="conversation_permission_denied">マイクの権限が必要です。「会話を開始」をタップして再試行するか、アプリの設定で権限を有効にしてください。</string>
-    <string name="conversation_dropped">スキップされた音声：%1$d。現在の発言の処理が終わるまで待ってから、もう一度話してください。</string>
     <string name="conversation_phase_preparing">音声リソースを起動中…</string>
     <string name="conversation_capture_stopped">停止しました</string>
     <string name="conversation_capture_active">話してください</string>
@@ -75,6 +74,9 @@
     <string name="conversation_failure_preparation">音声認識または読み上げを開始できませんでした。停止して再試行してください。エラーが続く場合は言語データを準備してください。</string>
     <string name="conversation_failure_microphone">マイクを使用できません。他の録音アプリを閉じて、もう一度開始してください。</string>
     <string name="conversation_failure_capture">録音に失敗しました。マイクへのアクセスを確認して、もう一度開始してください。</string>
+    <string name="conversation_failure_speech_too_long">処理の上限に達しました。再開するとテキストが消去されます。</string>
+    <string name="conversation_draining">残りの音声を認識しています。待つか「停止」をタップしてください。</string>
+    <string name="conversation_incomplete">発話の一部のみ</string>
     <string name="conversation_failure_language">この言語は会話用に選択されていません。選択した言語でもう一度話してください。</string>
     <string name="conversation_failure_undetermined_language">言語を判別できませんでした。もう一度話してください。</string>
     <string name="conversation_failure_recognition">音声を認識できませんでした。はっきりともう一度話してください。</string>
@@ -203,4 +205,16 @@
     <string name="conversation_recognition_install_error">選択した認識サービスの言語インストール画面を開けませんでした。</string>
     <string name="conversation_recognition_install_hint">不足している言語をインストールしてから戻り、準備状態を再確認してください。</string>
     <string name="conversation_recognition_service_unavailable">選択した認識サービスは利用できません。詳細設定でインストール済みのサービスを選択してください。</string>
+    <string name="mode_listening">聞く</string>
+    <string name="listening_source">話される言語</string>
+    <string name="listening_target">翻訳先の言語</string>
+    <string name="listening_stop">停止</string>
+    <string name="listening_draft">下書き</string>
+    <string name="listening_clarifying">確認中…</string>
+    <string name="listening_microphone">マイクはオンです</string>
+    <string name="listening_latest">最新へ</string>
+    <string name="listening_gap">一部の発話をスキップしました。</string>
+    <string name="listening_permission">開始するにはマイクの使用を許可してください。</string>
+    <string name="listening_interrupted">聞き取りが中断されました。もう一度開始してください。</string>
+    <string name="listening_help">話が続いている間に翻訳を読めます。停止後も受け取った音声は最後まで翻訳します。最近の翻訳のみを表示し、保存や読み上げはしません。</string>
 </resources>

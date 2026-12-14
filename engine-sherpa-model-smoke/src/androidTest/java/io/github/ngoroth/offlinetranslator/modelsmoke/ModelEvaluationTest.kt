@@ -19,8 +19,13 @@ class ModelEvaluationTest {
     @Test fun evaluatesSelectedCandidateWithFixedGates(): Unit = runBlocking<Unit>(Dispatchers.Default) {
         InputVerifier.verify()
         val selected = EvaluationSession.selected()
+        // Dedicated captures use one pre-staged runId per candidate. Never replace prior evidence.
+        val audioDirectory = if (EvaluationSession.args.getString("retainSpeechEvidence") == "true") {
+            File(EvaluationSession.root,"speech-evidence").also { check(it.mkdir()) { "Evidence directory is not fresh" } }
+        } else null
         val result = JSONObject().put("candidate",selected.id).put("verdict","FAIL").put("reasons",JSONArray())
             .put("standalone",JSONArray()).put("full",JSONArray()).put("unmeasured",JSONArray())
+        result.put("runId",EvaluationSession.args.getString("runId"))
         val network=EvaluationSession.context.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
         result.put("offline",network.activeNetwork==null)
         EvaluationSession.writeResult(result)
@@ -34,7 +39,7 @@ class ModelEvaluationTest {
             try {
                 result.put("coldStoreLoadMs",millisSince(load))
                 if(selected.role == EvaluationModelRole.TTS) {
-                    TtsEvaluationTest.measure(cases.filter { it.language == selected.language },result)
+                    TtsEvaluationTest.measure(cases.filter { it.language == selected.language },result,audioDirectory)
                 } else {
                     for(language in if(selected.language == "both") listOf("ru","en") else listOf(selected.language)) {
                         val group = cases.filter { it.language == language }
@@ -67,10 +72,10 @@ class ModelEvaluationTest {
             result.put("phase","full");EvaluationSession.writeResult(result)
             // Standalone failures do not suppress complete-path measurements.
             val beforeFull=reasons.length()
-            FullPipelineEvaluationTest.measure(cases,result)
+            FullPipelineEvaluationTest.measure(cases,result,retainSamples = audioDirectory == null)
             result.put("fullVerdict",if(reasons.length()==beforeFull) "PASS" else "FAIL")
             result.put("phase","stress");EvaluationSession.writeResult(result)
-            ControlledSpeechStressTest.measure(result)
+            ControlledSpeechStressTest.measure(result,audioDirectory)
         } catch(failure: Exception) { reasons.put("scenarioFailure: $failure") }
         finally {
             val measured = result.getJSONArray("standalone")

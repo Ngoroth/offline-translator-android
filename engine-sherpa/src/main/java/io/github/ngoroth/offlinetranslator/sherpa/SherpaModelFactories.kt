@@ -4,6 +4,8 @@ import android.content.Context
 import io.github.ngoroth.offlinetranslator.core.SpeechModelRole
 import io.github.ngoroth.offlinetranslator.core.LanguagePair
 import io.github.ngoroth.offlinetranslator.core.SpeechSegment
+import io.github.ngoroth.offlinetranslator.core.TTS_SPEED_PERCENT_RANGE
+import io.github.ngoroth.offlinetranslator.core.VAD_MIN_SILENCE_MS_RANGE
 import io.github.ngoroth.offlinetranslator.speechmodels.SpeechModelDefinition
 import io.github.ngoroth.offlinetranslator.speechmodels.SpeechModelRef
 import io.github.ngoroth.offlinetranslator.speechmodels.SpeechModelStore
@@ -30,7 +32,8 @@ import java.io.File
 
 /** Native implementations are compiled and CPU-only; metadata cannot select code or provider paths. */
 object SherpaModelFactories {
-    fun offlineConfig(definition: SpeechModelDefinition, paths: (SpeechModelRef) -> String): OfflineRecognizerConfig {
+    fun offlineConfig(definition: SpeechModelDefinition, paths: (SpeechModelRef) -> String,
+                      overlapListeningStages: Boolean = false): OfflineRecognizerConfig {
         require(definition.role == SpeechModelRole.ASR && definition.sampleRateHz == SpeechSegment.SAMPLE_RATE_HZ)
         val featureDim: Int
         val model = when (val adapter = definition.adapter) {
@@ -60,7 +63,7 @@ object SherpaModelFactories {
                         language = "", task = "transcribe", tailPaddings = adapter.tailPaddings,
                         enableTokenTimestamps = false, enableSegmentTimestamps = false,
                     ),
-                    tokens = paths(adapter.tokens), numThreads = adapter.numThreads, provider = "cpu",
+                    tokens = paths(adapter.tokens), numThreads = if (overlapListeningStages) 2 else adapter.numThreads, provider = "cpu",
                 )
             }
             else -> error("Model is not an offline ASR")
@@ -103,7 +106,7 @@ object SherpaModelFactories {
 
     fun vadConfig(definition: SpeechModelDefinition, paths: (SpeechModelRef) -> String, vadMinSilenceMs: Int): VadModelConfig {
         require(definition.role == SpeechModelRole.VAD && definition.sampleRateHz == SpeechSegment.SAMPLE_RATE_HZ)
-        require(vadMinSilenceMs in 300..1500)
+        require(vadMinSilenceMs in VAD_MIN_SILENCE_MS_RANGE)
         val adapter = definition.adapter as? SherpaSpeechModelAdapter.Silero ?: error("Model is not a VAD")
         require(adapter.windowSize == SherpaSpeechSegmenter.FRAME_SAMPLES)
         return VadModelConfig(
@@ -155,14 +158,32 @@ object SherpaModelFactories {
         store: SpeechModelStore,
         definition: SpeechModelDefinition,
         pair: LanguagePair,
+        listening: Boolean,
+        overlapListeningStages: Boolean,
     ): NativeWhisperRecognizer {
         require(definition.adapter is SherpaSpeechModelAdapter.WhisperMultilingual) {
             "Model is not a multilingual Whisper ASR"
         }
-        require(pair.source in definition.languages && pair.target in definition.languages)
+        definition.requireWhisperCoverage(pair, sourceOnly = listening)
         val paths = resolveFiles(store, definition)
         currentCoroutineContext().ensureActive()
-        return PairedWhisperAsr(OfflineRecognizer(config = offlineConfig(definition, paths::getValue)), pair)
+        val config = offlineConfig(definition, paths::getValue, overlapListeningStages)
+        return PairedWhisperAsr(OfflineRecognizer(config = config), pair, listening)
+    }
+
+    internal suspend fun createWhisperWindowRecognizer(
+        store: SpeechModelStore,
+        definition: SpeechModelDefinition,
+        pair: LanguagePair,
+    ): WhisperWindowRecognizer {
+        val adapter = definition.adapter as? SherpaSpeechModelAdapter.WhisperMultilingual
+            ?: error("Model is not a multilingual Whisper ASR")
+        require(definition.sampleRateHz == SpeechSegment.SAMPLE_RATE_HZ && adapter.featureDim == 80 &&
+            adapter.numThreads == 4 && adapter.tailPaddings == 300)
+        definition.requireWhisperCoverage(pair, sourceOnly = false)
+        val paths = resolveFiles(store, definition)
+        currentCoroutineContext().ensureActive()
+        return WhisperWindowRecognizer(paths.getValue(adapter.encoder), paths.getValue(adapter.decoder), paths.getValue(adapter.tokens), pair)
     }
 
     suspend fun createPiperVoice(
@@ -207,7 +228,7 @@ object SherpaModelFactories {
     }
 
     internal fun synthesisSpeed(speedPercent: Int): Float {
-        require(speedPercent in 75..125)
+        require(speedPercent in TTS_SPEED_PERCENT_RANGE)
         return speedPercent / 100f
     }
 
@@ -219,6 +240,12 @@ object SherpaModelFactories {
         val paths = HashMap<SpeechModelRef, String>(refs.size)
         for (ref in refs) paths[ref] = store.modelFile(ref.packageId, ref.path).absolutePath
         return paths
+    }
+}
+
+internal fun SpeechModelDefinition.requireWhisperCoverage(pair: LanguagePair, sourceOnly: Boolean) {
+    require(pair.source in languages && (sourceOnly || pair.target in languages)) {
+        "Selected Whisper model does not support the session"
     }
 }
 
@@ -242,14 +269,18 @@ private class OfflineAsr(private val native: OfflineRecognizer) : NativeSpeechRe
 private class PairedWhisperAsr(
     private val native: OfflineRecognizer,
     pair: LanguagePair,
+    private val listening: Boolean,
 ) : NativeWhisperRecognizer {
-    private val languageCandidates = "${pair.source.value},${pair.target.value}"
+    private val languageOption = if (listening) "language" else "language_candidates"
+    private val languages = if (listening) pair.source.value else "${pair.source.value},${pair.target.value}"
 
     override suspend fun recognize(samples: FloatArray, ensureActive: suspend () -> Unit): NativeWhisperResult {
         ensureActive()
         val stream = native.createStream()
         return try {
-            stream.setOption("language_candidates", languageCandidates)
+            stream.setOption(languageOption, languages)
+            // Six tokens/s truncates ordinary fast speech in some scripts before Whisper emits EOT.
+            if (listening) stream.setOption("max_tokens_per_second", "12")
             stream.acceptWaveform(samples, sampleRate = SpeechSegment.SAMPLE_RATE_HZ)
             ensureActive()
             native.decode(stream)

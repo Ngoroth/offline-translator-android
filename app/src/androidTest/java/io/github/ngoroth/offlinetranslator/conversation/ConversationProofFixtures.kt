@@ -11,6 +11,8 @@ import org.junit.Assert.assertTrue
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.nio.file.Files
+import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.security.MessageDigest
 
 object ConversationProofFixtures {
@@ -111,6 +113,89 @@ object ConversationProofFixtures {
         ),
         "en-4" to listOf("\\b(?:пятнадцать|15)\\b", "минут", "(?:перезвон|позвон)"),
     ).mapValues { (_, patterns) -> patterns.map { Regex(it, RegexOption.IGNORE_CASE) } }
+
+    /** Separate from the short WAV reader: no conversion, optional chunks or resampling. */
+    internal fun readLecture(folder: File): Pair<ShortArray, JSONArray> {
+        val wav = File(folder, "listening-latency.wav")
+        val manifest = File(folder, "fixture.json")
+        check(Files.isDirectory(folder.toPath(), NOFOLLOW_LINKS) &&
+            folder.list()?.toSet() == setOf(wav.name, manifest.name))
+        check(Files.isRegularFile(manifest.toPath(), NOFOLLOW_LINKS) && manifest.length() in 1..65_536L &&
+            sha256(manifest) == "60c598a62ae97e011f2bfcc179fe86ba79af857f14e16a37c22e32968dd4062c")
+        val spec = JSONObject(manifest.readText())
+        check(spec.getString("scriptSha256") == "181436ddf5206053bb8a4a7c6d3080d83e6911a46a6bcedc77380c2892911f74")
+        val windows = spec.getJSONArray("windows")
+        val joins = spec.getJSONArray("joinSamples")
+        check(windows.length() == 10 && joins.length() == 10)
+        var start = 0
+        repeat(windows.length()) { index ->
+            val window = windows.getJSONObject(index)
+            val cues = window.getJSONObject("cues")
+            val end = window.getInt("endSample")
+            check(window.getInt("startSample") == start && end > start && window.getString("source").isNotBlank())
+            check(cues.length() == 3 && listOf("direction", "number", "negation").all { cues.getString(it).isNotBlank() })
+            start = end + joins.getInt(index)
+        }
+        check(start == 4_800_000 && spec.getInt("samples") == start && spec.getInt("sampleRateHz") == 16_000 &&
+            windows.getJSONObject(0).getInt("endSample") == 474_047)
+        check(Files.isRegularFile(wav.toPath(), NOFOLLOW_LINKS) && wav.length() == 44L + start * 2 &&
+            sha256(wav) == "70b1d95e10417d084bfd9eee06efcd760bf3cd49d7b01f0ffd416c3edeb27075")
+        val pcm = ShortArray(start)
+        wav.inputStream().buffered().use { input ->
+            val bytes = ByteArray(64 * 1024)
+            val stream = java.io.DataInputStream(input)
+            stream.readFully(bytes, 0, 44)
+            val header = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+            check(String(bytes, 0, 4) == "RIFF" && header.getInt(4) == 36 + start * 2 &&
+                String(bytes, 8, 8) == "WAVEfmt " && header.getInt(16) == 16 &&
+                header.getShort(20).toInt() == 1 && header.getShort(22).toInt() == 1 &&
+                header.getInt(24) == 16_000 && header.getInt(28) == 32_000 &&
+                header.getShort(32).toInt() == 2 && header.getShort(34).toInt() == 16 &&
+                String(bytes, 36, 4) == "data" && header.getInt(40) == start * 2)
+            val buffer = header.asShortBuffer()
+            var offset = 0
+            while (offset < pcm.size) {
+                val count = minOf(buffer.capacity(), pcm.size - offset)
+                stream.readFully(bytes, 0, count * 2)
+                buffer.rewind()
+                buffer.get(pcm, offset, count)
+                offset += count
+            }
+            check(stream.read() == -1)
+        }
+        return pcm to windows
+    }
+
+    /** Linear interpolation on the complete first window, with exact signed half-up rounding. */
+    internal fun firstThirtySeconds(lecture: ShortArray): ShortArray = ShortArray(480_000) { index ->
+        val position = index * 474_046L
+        val left = (position / 479_999).toInt()
+        val remainder = position % 479_999
+        val weighted = lecture[left] * (479_999 - remainder) + lecture[minOf(left + 1, 474_046)] * remainder
+        Math.floorDiv(weighted + 239_999L, 479_999L).toShort()
+    }
+
+    internal fun writeClip(file: File, rate: Int, pcm: ByteBuffer) {
+        val size = pcm.position()
+        val header = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN).apply {
+            put("RIFF".toByteArray())
+            putInt(36 + size)
+            put("WAVEfmt ".toByteArray())
+            putInt(16)
+            putShort(1)
+            putShort(1)
+            putInt(rate)
+            putInt(2 * rate)
+            putShort(2)
+            putShort(16)
+            put("data".toByteArray())
+            putInt(size)
+        }
+        file.outputStream().use {
+            it.write(header.array())
+            it.write(pcm.array(), 0, size)
+        }
+    }
 
     fun readPcm(file: File): ShortArray {
         val bytes = file.readBytes()
@@ -219,7 +304,6 @@ object ConversationProofFixtures {
         .put("nativeAllocatedBytes", android.os.Debug.getNativeHeapAllocatedSize())
 
     class RetentionObservation {
-        @Volatile var peakQueue = 0
         @Volatile var peakTranscripts = 0
     }
 
@@ -252,9 +336,9 @@ object ConversationProofFixtures {
             .put("outputThroughDrainMillis", interval(outputStarted, outputFinished))
     }
 
-    class FramePacing(capacity: Int) {
-        private val scheduled = LongArray(capacity)
-        private val delivered = LongArray(capacity)
+    class FramePacing(val plannedFrames: Int) {
+        private val scheduled = LongArray(plannedFrames)
+        private val delivered = LongArray(plannedFrames)
         @Volatile var frames = 0
             private set
         @Volatile var catchUpFrames = 0
@@ -273,11 +357,18 @@ object ConversationProofFixtures {
             maximumLatenessNanos = maxOf(maximumLatenessNanos, lateness)
             frames++
         }
+        internal fun covers(samples: Int, frameSamples: Int, sampleNanos: Long): Boolean {
+            if (frames != (samples + frameSamples - 1) / frameSamples) return false
+            return (0 until frames).all { index ->
+                scheduled[index] == minOf(samples, (index + 1) * frameSamples) * sampleNanos &&
+                    (index == 0 || delivered[index] >= delivered[index - 1])
+            }
+        }
         fun toJson(): JSONObject {
             val deadlines = JSONArray()
             val deliveries = JSONArray()
             repeat(frames) { index -> deadlines.put(scheduled[index]); deliveries.put(delivered[index]) }
-            return JSONObject().put("frames", frames).put("catchUpFrames", catchUpFrames)
+            return JSONObject().put("frames", frames).put("plannedFrames", plannedFrames).put("catchUpFrames", catchUpFrames)
                 .put("lateFramesOver5ms", lateFrames).put("maximumLatenessNanos", maximumLatenessNanos)
                 .put("scheduledOffsetsNanos", deadlines).put("deliveredOffsetsNanos", deliveries)
         }
@@ -293,20 +384,23 @@ object ConversationProofFixtures {
             private set
         @Volatile var running = false
             private set
+        @Volatile var openings = 0
+            private set
         private var listener: SpeechCaptureListener? = null
-        private var replay: Job? = null
+        @Volatile private var replay: Job? = null
 
         override suspend fun start(listener: SpeechCaptureListener) {
             check(!running)
             this.listener = listener
+            openings++
             running = true
         }
 
         suspend fun replay(pcm: ShortArray) {
             require(pcm.isNotEmpty()) { "A replay must contain PCM samples" }
-            check(running && replay?.isActive != true)
+            check(running && replay?.isCompleted != false)
             val observer = requireNotNull(listener)
-            replay = scope.launch(Dispatchers.Default) {
+            val producer = scope.launch(Dispatchers.Default, start = CoroutineStart.LAZY) {
                 val lead = 8_000
                 val frames = ShortArray(lead + pcm.size + 24_000)
                 pcm.copyInto(frames, lead)
@@ -335,6 +429,8 @@ object ConversationProofFixtures {
                     }
                 }
             }
+            replay = producer
+            producer.start()
         }
 
         suspend fun awaitReplay() {

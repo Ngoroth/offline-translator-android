@@ -1,6 +1,9 @@
 package io.github.ngoroth.offlinetranslator.settings
 
 import io.github.ngoroth.offlinetranslator.core.*
+import io.github.ngoroth.offlinetranslator.runtime.SettingsValidator
+import io.github.ngoroth.offlinetranslator.sherpa.SherpaSpeechModelCatalog
+import io.github.ngoroth.offlinetranslator.tencent.TencentTranslationEngine
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.CompletableDeferred
@@ -53,25 +56,42 @@ class SettingsViewModelTest {
         Dispatchers.setMain(dispatcher)
         val repo = AppSettingsRepository(File(temp.root, "validation.json"), dispatcher)
         val editable = MutableStateFlow(true)
-        val vm = SettingsViewModel(repo, editable, { if (it.vadMinSilenceMs !in 300..1500) listOf(ConfigurationProblem.INVALID_SILENCE) else emptyList() },
+        val catalog = File("../engine-sherpa/src/main/assets/speech-models.json").inputStream().use(SherpaSpeechModelCatalog::parse)
+        val validator = SettingsValidator(catalog, setOf("tencent"), { _, pair -> TencentTranslationEngine.capability(pair) })
+        val vm = SettingsViewModel(repo, editable, validator::problems,
             { repo.save(it.copy(languagePair = repo.current().languagePair)); true }, MutableStateFlow(false),
             completeSetup = { error("Unexpected setup action") })
         try {
             runCurrent()
             vm.beginEditing()
-            vm.updateDraft(vm.state.value.draft.copy(vadMinSilenceMs = 2000))
-            assertFalse(vm.state.value.canApply)
+            val original = vm.state.value.draft
+            for ((draft, problem) in listOf(
+                original.copy(vadMinSilenceMs = 299) to ConfigurationProblem.INVALID_SILENCE,
+                original.copy(vadMinSilenceMs = 1501) to ConfigurationProblem.INVALID_SILENCE,
+                original.copy(ttsSpeedPercent = 74) to ConfigurationProblem.INVALID_SPEED,
+                original.copy(ttsSpeedPercent = 126) to ConfigurationProblem.INVALID_SPEED,
+            )) {
+                vm.updateDraft(draft)
+                assertEquals(listOf(problem), vm.state.value.problems)
+                assertFalse(vm.state.value.canApply)
+                vm.apply()
+                runCurrent()
+                assertEquals(original, repo.current())
+            }
+            val offStep = original.copy(vadMinSilenceMs = 731, ttsSpeedPercent = 103)
+            vm.updateDraft(offStep)
+            assertTrue(vm.state.value.canApply)
             vm.apply()
             runCurrent()
-            assertEquals(AppSettings(), repo.current())
-            vm.updateDraft(vm.state.value.draft.copy(vadMinSilenceMs = 900))
+            assertEquals(offStep, repo.current())
+            vm.updateDraft(offStep.copy(vadMinSilenceMs = 900))
             editable.value = false
             runCurrent()
             vm.apply()
             vm.reset()
             runCurrent()
-            assertEquals(AppSettings(), repo.current())
-        } finally { repo.closeAndJoin(); Dispatchers.resetMain() }
+            assertEquals(offStep, repo.current())
+        } finally { vm.viewModelScope.cancel(); repo.closeAndJoin(); Dispatchers.resetMain() }
     }
 
     @Test fun pairCommitPreservesAdvancedDraftCloseApplyAndAdvancedReset() = runTest {

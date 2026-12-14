@@ -61,10 +61,22 @@ configurations.configureEach {
 android {
     namespace = "io.github.ngoroth.offlinetranslator.sherpa"
     compileSdk = 37
+    ndkVersion = "28.2.13676358"
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
 
     defaultConfig {
         minSdk = 23
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        consumerProguardFiles("consumer-rules.pro")
+        ndk { abiFilters += setOf("arm64-v8a", "x86_64") }
+        externalNativeBuild {
+            cmake { arguments += "-DANDROID_STL=c++_static" }
+        }
     }
 
     compileOptions {

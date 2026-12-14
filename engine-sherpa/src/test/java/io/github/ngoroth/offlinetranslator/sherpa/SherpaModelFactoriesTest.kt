@@ -33,6 +33,16 @@ class SherpaModelFactoriesTest {
         assertTrue(baseline.modelConfig.tokens.contains("tiny.en-tokens"))
     }
 
+    @Test fun sharedCpuBudgetOnlyChangesParallelMultilingualWhisper() {
+        val selected = catalog().model(WhisperConversationRecognitionEngine.MODEL_ID)
+        val ordinary = SherpaModelFactories.offlineConfig(selected, ::path)
+        val overlapped = SherpaModelFactories.offlineConfig(selected, ::path, overlapListeningStages = true)
+        assertEquals(4, ordinary.modelConfig.numThreads)
+        assertEquals(2, overlapped.modelConfig.numThreads)
+        assertEquals(ordinary.modelConfig.whisper.encoder, overlapped.modelConfig.whisper.encoder)
+        assertEquals(ordinary.modelConfig.whisper.decoder, overlapped.modelConfig.whisper.decoder)
+    }
+
     @Test fun nemoAndBothRealOnlineFamiliesKeepTheirActualNativeDecodingFields() {
         val nemo = SherpaModelFactories.offlineConfig(catalog().model("asr-ru-gigaam-v1"), ::path)
         assertEquals("nemo_ctc", nemo.modelConfig.modelType)
@@ -65,7 +75,7 @@ class SherpaModelFactoriesTest {
 
     @Test fun selectedSilenceChangesActualVadDurationWithoutChangingOtherNativeParameters() {
         val definition = catalog().model("vad-silero-6.2.2")
-        for (silence in listOf(300, 700, 1500)) {
+        for (silence in listOf(300, 700, 731, 1500)) {
             val config = SherpaModelFactories.vadConfig(definition, ::path, silence)
             assertEquals(silence / 1000f, config.sileroVadModelConfig.minSilenceDuration, 0f)
             assertEquals(.5f, config.sileroVadModelConfig.threshold, 0f)
@@ -100,6 +110,7 @@ class SherpaModelFactoriesTest {
         }
         assertEquals(.75f, SherpaModelFactories.synthesisSpeed(75), 0f)
         assertEquals(1f, SherpaModelFactories.synthesisSpeed(100), 0f)
+        assertEquals(1.03f, SherpaModelFactories.synthesisSpeed(103), 0f)
         assertEquals(1.25f, SherpaModelFactories.synthesisSpeed(125), 0f)
         assertThrows(IllegalArgumentException::class.java) { SherpaModelFactories.synthesisSpeed(74) }
         assertThrows(IllegalArgumentException::class.java) { SherpaModelFactories.synthesisSpeed(126) }

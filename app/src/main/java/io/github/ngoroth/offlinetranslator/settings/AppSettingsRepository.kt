@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.core.Serializer
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import io.github.ngoroth.offlinetranslator.core.AppSettings
+import io.github.ngoroth.offlinetranslator.core.LanguagePair
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -12,6 +13,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -94,6 +97,59 @@ class AppSettingsRepository internal constructor(
             if (!isFresh()) latest else {
                 applied = true
                 latest.copy(speechOutputEnabled = enabled)
+            }
+        }
+        if (applied) {
+            mutableState.value = SettingsLoadState(settings = saved, loading = false)
+            notice.value = false
+        }
+        return applied
+    }
+
+    /** Validate and invalidate against the document that will receive the pair, never a route snapshot. */
+    internal suspend fun updateLanguagePair(
+        expected: LanguagePair,
+        selected: LanguagePair,
+        isFresh: () -> Boolean,
+        beforeSave: suspend (AppSettings) -> Unit,
+    ): Boolean {
+        current()
+        check(!closed)
+        var applied = false
+        val saved = store.updateData { latest ->
+            if (latest.languagePair != expected || !isFresh()) return@updateData latest
+            if (expected == selected) {
+                applied = true
+                return@updateData latest
+            }
+            val changed = latest.copy(languagePair = selected)
+            beforeSave(changed)
+            currentCoroutineContext().ensureActive()
+            if (!isFresh()) return@updateData latest
+            applied = true
+            changed
+        }
+        if (applied && expected != selected) {
+            mutableState.value = SettingsLoadState(settings = saved, loading = false)
+            notice.value = false
+        }
+        return applied
+    }
+
+    /** A null expected pair seeds from the same document that receives the patch. */
+    internal suspend fun updateListeningLanguagePair(
+        expectedPair: LanguagePair?,
+        selectedPair: LanguagePair?,
+        isFresh: () -> Boolean,
+    ): Boolean {
+        require((expectedPair == null) == (selectedPair == null))
+        current()
+        check(!closed)
+        var applied = false
+        val saved = store.updateData { latest ->
+            if (latest.listeningLanguagePair != expectedPair || !isFresh()) latest else {
+                applied = true
+                latest.copy(listeningLanguagePair = selectedPair ?: latest.languagePair)
             }
         }
         if (applied) {

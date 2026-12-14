@@ -56,7 +56,8 @@ class MozillaConversationQualificationTest {
                 val selectedStore = SpeechModelStore(context, SherpaSpeechModelCatalog.fromAssets(context)).also { store = it }
                 val selectedModels = SelectedSpeechResources.forConversation(selectedStore, config,
                     setOf(WhisperConversationRecognitionEngine.MODEL_ID)).also { models = it }
-                val selectedRecognition = WhisperConversationRecognitionEngine(selectedStore, config).also { recognition = it }
+                val selectedRecognition = WhisperConversationRecognitionEngine(selectedStore,
+                    config.pairFor(config.languages.first())).also { recognition = it }
                 run.event(resourceDescription(config, selectedStore).put("kind", "speech_preparation_start").put("memory", run.memory()))
                 val started = SystemClock.elapsedRealtimeNanos()
                 withTimeout(1_200_000) {
@@ -121,7 +122,8 @@ class MozillaConversationQualificationTest {
                 val selectedModels = SelectedSpeechResources.forConversation(store, config,
                     setOf(WhisperConversationRecognitionEngine.MODEL_ID)).also { models = it }
                 val selectedCapture = QualifiedCapture(run, ownerScope, store, config, observation).also { capture = it }
-                val selectedRecognition = WhisperConversationRecognitionEngine(store, config).also { recognition = it }
+                val selectedRecognition = WhisperConversationRecognitionEngine(store,
+                    config.pairFor(config.languages.first())).also { recognition = it }
                 val selectedTranslation = MozillaTranslationEngine(config.pairs, MozillaTranslationPreparation(context)).also { translation = it }
                 val selectedOutput = SherpaConversationSpeechOutput(context, store, config).also { output = it }
                 val created = controller.replace {
@@ -171,14 +173,14 @@ class MozillaConversationQualificationTest {
                     admitted = true
                     run.admitted++
                     withTimeout(180_000) {
-                        // Join the entire producer (including half-duplex cancellation and native VAD close) FIRST.
+                        // Join the entire producer, including turn-boundary cancellation and native VAD close.
                         startedReplay.awaitFinished()
                         val state = current.pipeline.state.first { !it.sessionActive || invocation.settled(it) }
                         if (!state.sessionActive) current.pipeline.stop().getOrThrow()
                         current.translation.awaitIdle()
                     }
                     drained = true
-                    // Never validate a snapshot taken before the producer or its queued work completed.
+                    // Validate only after the producer and the accepted turn have both settled.
                     val state = current.pipeline.state.value
                     val transcripts = state.transcripts.filter { it.id > previous }
                     val problems = validateInvocation(run, invocation, transcripts, state, startedReplay, config, fixture, observation, enabled)
@@ -253,15 +255,16 @@ class MozillaConversationQualificationTest {
         fun requireProof(condition: Boolean, message: String) { if (!condition) problems += message }
         val forwarded = invocation.forwarded()
         requireProof(forwarded.isNotEmpty(), "No source utterance was delivered to the real pipeline")
-        requireProof(state.sessionActive && state.captureActive && state.queuedSegments == 0 && state.phase == ConversationPhase.LISTENING,
-            "Pipeline did not return to idle listening after all delivered utterances")
-        requireProof(state.failure == null && state.droppedSegments == 0, "Pipeline reported failure or dropped an utterance")
+        requireProof(forwarded.size <= 1, "A retired capture opening forwarded a second utterance")
+        requireProof(state.sessionActive && state.captureActive && state.phase == ConversationPhase.LISTENING,
+            "Pipeline did not return to fresh capture after the turn")
+        requireProof(state.failure == null, "Pipeline reported a failure")
         requireProof(producer.failure == null, "PCM producer failed: ${producer.failure?.javaClass?.name}")
         requireProof(producer.sourceDelivered() > 0, "No source PCM was consumed by native VAD")
-        if (!enabled) requireProof(producer.accepted.get() == producer.plannedSamples.toLong(), "Disabled capture did not consume the complete fixed replay")
-        else if (producer.accepted.get() < producer.plannedSamples) {
-            requireProof(producer.interruptReason == "half_duplex_capture_pause", "Partial PCM delivery lacks actual half-duplex pause evidence")
-        }
+        val firstAcceptedOrdinal = forwarded.firstOrNull()?.takeIf { it.transcriptId != null }?.ordinal
+        requireProof(mozillaReplayDeliveryIsValid(
+            producer.plannedSamples, producer.accepted.get(), firstAcceptedOrdinal, producer.captureClosedAfterOrdinal,
+        ), "Partial PCM delivery lacks capture closure attributable to the first accepted segment")
         if (!enabled) requireProof(observation.noOutputAdmissions(), "Disabled output admitted readiness/preparation/synthesis")
         val observedIds = forwarded.mapNotNull { it.transcriptId }
         requireProof(observedIds.toSet().size == observedIds.size && transcripts.map { it.id }.toSet() == observedIds.toSet(),
@@ -454,7 +457,7 @@ class MozillaConversationQualificationTest {
         @Synchronized fun forTranscript(id: Long) = segments.single { it.transcriptId == id }
         @Synchronized fun snapshot() = segments.toList()
         fun forwarded() = snapshot().filter { it.forwarded }
-        fun settled(state: ConversationState): Boolean = state.queuedSegments == 0 && state.phase == ConversationPhase.LISTENING &&
+        fun settled(state: ConversationState): Boolean = state.phase == ConversationPhase.LISTENING &&
             state.captureActive && forwarded().all { segment ->
                 segment.transcriptId?.let { id -> state.transcripts.any { it.id == id && it.status in terminal } } == true
             }
@@ -488,6 +491,7 @@ class MozillaConversationQualificationTest {
         val interruptions: MutableList<JSONObject> = Collections.synchronizedList(mutableListOf())
         lateinit var job: Job
         @Volatile var startedNanos = 0L
+        @Volatile var captureClosedAfterOrdinal: Int? = null
         @Volatile var interruptReason: String? = null
         @Volatile var failure: Throwable? = null
         @Volatile var closeFailure: Throwable? = null
@@ -497,6 +501,7 @@ class MozillaConversationQualificationTest {
             .put("acceptedSampleEvidence", "Native acceptedSampleCount after producer join; pacing frames count scheduled attempts, not pipeline admission")
             .put("sourceSamples", sourceSamples).put("sourceSamplesDelivered", sourceDelivered())
             .put("sourceSamplesNotDelivered", sourceSamples - sourceDelivered()).put("fullReplayConsumed", accepted.get() == plannedSamples.toLong())
+            .put("captureClosedAfterSegmentOrdinal", captureClosedAfterOrdinal ?: JSONObject.NULL)
             .put("interruptReason", interruptReason ?: JSONObject.NULL).put("producerFinished", finished.isCompleted)
             .put("error", failure?.let { JSONObject().put("type", it.javaClass.name).put("message", it.message ?: JSONObject.NULL) } ?: JSONObject.NULL)
             .put("captureInterruptions", synchronized(interruptions) { JSONArray(interruptions.toList()) }).put("pacing", pacing.toJson())
@@ -507,17 +512,18 @@ class MozillaConversationQualificationTest {
         private val run: Evidence, private val scope: CoroutineScope, private val store: SpeechModelStore,
         private val config: ConversationSessionConfig, private val observation: Observation,
     ) : SpeechCaptureEngine {
-        @Volatile var running = false
-            private set
+        private val captureOpen = AtomicBoolean()
+        val running: Boolean get() = captureOpen.get()
         private var listener: SpeechCaptureListener? = null
         @Volatile private var replay: Replay? = null
         override suspend fun start(listener: SpeechCaptureListener) {
-            check(!running && replay?.job?.isActive != true)
+            check(!running && replay?.job?.isCompleted != false)
+            replay = null
             this.listener = listener
-            running = true
+            captureOpen.set(true)
         }
         fun replay(pcm: ShortArray, invocation: Invocation): Replay {
-            check(running && replay?.job?.isActive != true)
+            check(running && replay?.job?.isCompleted != false)
             val sink = requireNotNull(listener)
             val selected = Replay(invocation, pcm.size)
             selected.job = scope.launch(Dispatchers.Default, start = CoroutineStart.LAZY) {
@@ -570,17 +576,20 @@ class MozillaConversationQualificationTest {
             return selected
         }
         override fun interruptCurrent() {
-            running = false
+            if (!captureOpen.getAndSet(false)) return
             val selected = replay ?: return
+            val state = requireNotNull(observation.pipeline).state.value
+            val first = selected.invocation.forwarded().firstOrNull()
+            val turnClosure = first != null && state.sessionActive && !state.captureActive &&
+                state.phase == ConversationPhase.UNDERSTANDING
+            if (turnClosure) selected.captureClosedAfterOrdinal = first?.ordinal
+            val reason = if (turnClosure) "accepted_turn_capture_closed" else "pipeline_interrupt"
+            selected.interruptReason = reason
+            selected.interruptions += JSONObject().put("reason", reason).put("phase", state.phase.name)
+                .put("afterSegmentOrdinal", selected.captureClosedAfterOrdinal ?: JSONObject.NULL)
+                .put("elapsedRealtimeNs", SystemClock.elapsedRealtimeNanos()).put("lastCompletedAcceptedSamplesAtInterrupt", selected.accepted.get())
             if (!selected.finished.isCompleted) {
-                val pipeline = requireNotNull(observation.pipeline)
-                val state = pipeline.state.value
-                val reason = if (state.sessionActive && !state.captureActive && pipeline.speechOutputEnabled.value &&
-                    state.phase in setOf(ConversationPhase.TRANSLATING, ConversationPhase.SPEAKING)) "half_duplex_capture_pause" else "pipeline_interrupt"
-                if (selected.interruptReason == null) selected.interruptReason = reason
                 selected.interrupted.set(true)
-                selected.interruptions += JSONObject().put("reason", reason).put("phase", state.phase.name)
-                    .put("elapsedRealtimeNs", SystemClock.elapsedRealtimeNanos()).put("lastCompletedAcceptedSamplesAtInterrupt", selected.accepted.get())
                 selected.job.cancel()
             }
         }
@@ -709,7 +718,8 @@ class MozillaConversationQualificationTest {
 
     private fun assertOffline() {
         val connectivity = context.getSystemService(ConnectivityManager::class.java)
-        check(connectivity.activeNetwork == null && connectivity.allNetworks.isEmpty()) { "Disconnect every network before offline execution" }
+        check(connectivity.activeNetwork == null) { "Disconnect every network before offline execution" }
+        connectivity.requireNoNetworks { IllegalStateException("Disconnect every network before offline execution") }
     }
 
     private fun configuration() = ConversationSessionConfig(
@@ -737,7 +747,7 @@ class MozillaConversationQualificationTest {
         .put("translationFailure", row.translationFailure?.let(::error) ?: JSONObject.NULL).put("latencyMillis", row.latencyMillis ?: JSONObject.NULL)
         .put("latencyMeasured", row.latencyMeasured)
     private fun stateJson(state: ConversationState) = JSONObject().put("phase", state.phase.name).put("sessionActive", state.sessionActive)
-        .put("captureActive", state.captureActive).put("queuedSegments", state.queuedSegments).put("droppedSegments", state.droppedSegments)
+        .put("captureActive", state.captureActive)
         .put("failure", state.failure?.name ?: JSONObject.NULL).put("translationFailure", state.translationFailure?.let(::error) ?: JSONObject.NULL)
         .put("transcripts", JSONArray(state.transcripts.map(::transcriptJson)))
 
@@ -754,3 +764,12 @@ class MozillaConversationQualificationTest {
         })
     }
 }
+
+internal fun mozillaReplayDeliveryIsValid(
+    plannedSamples: Int,
+    acceptedSamples: Long,
+    firstAcceptedOrdinal: Int?,
+    captureClosedAfterOrdinal: Int?,
+): Boolean = acceptedSamples == plannedSamples.toLong() ||
+    (acceptedSamples in 1L until plannedSamples.toLong() &&
+        firstAcceptedOrdinal != null && captureClosedAfterOrdinal == firstAcceptedOrdinal)

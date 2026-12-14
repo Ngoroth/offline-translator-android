@@ -25,6 +25,21 @@ to increase the number of classes, interfaces, or layers:
 Prefer the simplest design that satisfies the requirements.
 Every new abstraction must solve a concrete problem.
 
+## Branch history
+
+Preserve branch history with `git merge --no-ff`. Do not squash, rebase or
+otherwise rewrite history. Name the source branch in the merge commit message
+and include the source worktree if known.
+
+## Test selection
+
+Prefer **E2E → integration → unit** when choosing coverage, not as a test run order.
+Start with the user action and the observable result. Extend an existing scenario
+first. Use integration tests for gaps between components and unit tests only for
+remaining risks that are impractical to cover reliably at a higher level.
+Do not duplicate the same assertion across layers. Follow the device and fixture
+requirements in [CONTRIBUTING.md](CONTRIBUTING.md#behavioral-tests-and-device-scope).
+
 ## Repository Android Skills
 
 Android-specific skills may be installed locally under `.agents/skills/`, which
@@ -60,6 +75,12 @@ Write new repository files, documentation, comments and identifiers in English,
 regardless of the conversation language. Preserve intentional localized UI text
 and language-specific test inputs. Do not rewrite the thesaurus outside its
 dedicated maintenance skill.
+
+## Replies to the user
+
+Reply in Russian. Use [GOST R 58049-2017, section 8.2](https://meganorm.ru/mega_doc/norm/gost-r_gosudarstvennyj-standart/12/gost_r_58049-2017_natsionalnyy_standart_rossiyskoy.html#Par234) as the style guide for Simplified Technical Russian. This rule applies to chat, not to repository files.
+
+Give the answer or result first. Use short sentences and one term per concept. Give one action per instruction. Omit repeated summaries and background unless the user asks. Keep necessary warnings.
 
 ## UI Copy
 

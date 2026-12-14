@@ -207,7 +207,7 @@ class AndroidConversationRecognitionNativeTest {
     ) {
         val config = selected(pair, service).copy(translationEngineId = engineId).conversationConfig()
         val store = SpeechModelStore(context, SherpaSpeechModelCatalog.fromAssets(context))
-        val recognition = AndroidConversationRecognitionEngine(context, config)
+        val recognition = AndroidConversationRecognitionEngine(context, pair, config.speechRecognitionService)
         val translation = AppRuntime.get(context).registry.create(engineId, config.pairs)
         val models = SelectedSpeechResources.forConversation(store, config, emptySet())
         val output = ObservedOutput(config)
@@ -449,7 +449,7 @@ class AndroidConversationRecognitionNativeTest {
         assertEquals(0, Settings.Global.getInt(context.contentResolver, "wifi_on"))
         val connectivity = context.getSystemService(ConnectivityManager::class.java)
         assertNull("Radio flags alone are not offline proof", connectivity.activeNetwork)
-        assertTrue("No current networks may remain", connectivity.allNetworks.isEmpty())
+        connectivity.requireNoNetworks { AssertionError("No current networks may remain") }
     }
 
     private companion object {

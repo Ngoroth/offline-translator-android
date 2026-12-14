@@ -39,7 +39,8 @@ class AppSettingsSerializer : Serializer<AppSettings> {
             val recognitionBackend = SpeechRecognitionBackend.entries.firstOrNull { it.persistedId == recognitionId }
                 ?: throw IllegalArgumentException("Unknown speech recognition backend")
             return AppSettings(
-                languagePair = languagePair(root),
+                languagePair = languagePair(root, "languagePair"),
+                listeningLanguagePair = if (root.has("listeningLanguagePair")) languagePair(root, "listeningLanguagePair") else null,
                 speechOutputBackend = backend,
                 speechOutputEnabled = if (root.has("speechOutputEnabled")) {
                     root.get("speechOutputEnabled").let { require(it is Boolean); it }
@@ -73,13 +74,16 @@ class AppSettingsSerializer : Serializer<AppSettings> {
             .put("vadModelId", t.vadModelId)
             .put("vadMinSilenceMs", t.vadMinSilenceMs)
             .put("ttsSpeedPercent", t.ttsSpeedPercent)
+        t.listeningLanguagePair?.let {
+            root.put("listeningLanguagePair", JSONObject().put("source", it.source.value).put("target", it.target.value))
+        }
         val bytes = root.toString().toByteArray(Charsets.UTF_8)
         require(bytes.size <= MAX_BYTES)
         output.write(bytes)
     }
 
-    private fun languagePair(root: JSONObject): LanguagePair {
-        val pair = root.getJSONObject("languagePair")
+    private fun languagePair(root: JSONObject, key: String): LanguagePair {
+        val pair = root.getJSONObject(key)
         require(pair.keys().asSequence().all { it == "source" || it == "target" }) {
             "Unknown language pair field"
         }
@@ -112,7 +116,7 @@ class AppSettingsSerializer : Serializer<AppSettings> {
         private val FIELDS = setOf(
             "schemaVersion", "languagePair", "speechOutputBackend", "speechOutputEnabled", "speechRecognitionBackend",
             "speechRecognitionService", "translationEngineId", "translationSetupComplete",
-            "vadModelId", "vadMinSilenceMs", "ttsSpeedPercent",
+            "vadModelId", "vadMinSilenceMs", "ttsSpeedPercent", "listeningLanguagePair",
         )
         private val COMPONENT = Regex("[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)*/\\.?[A-Za-z_\\$][A-Za-z0-9_\\$]*(?:\\.[A-Za-z_\\$][A-Za-z0-9_\\$]*)*")
         private val ID = Regex("[a-z0-9][a-z0-9._-]{0,127}")

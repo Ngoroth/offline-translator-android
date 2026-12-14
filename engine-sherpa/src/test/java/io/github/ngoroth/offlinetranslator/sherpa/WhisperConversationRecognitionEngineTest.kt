@@ -3,8 +3,10 @@ package io.github.ngoroth.offlinetranslator.sherpa
 import io.github.ngoroth.offlinetranslator.core.ConversationPipeline
 import io.github.ngoroth.offlinetranslator.core.LanguageId
 import io.github.ngoroth.offlinetranslator.core.LanguagePair
+import io.github.ngoroth.offlinetranslator.core.RecognizedUtterance
 import io.github.ngoroth.offlinetranslator.core.SpeechRecognitionReadiness
 import io.github.ngoroth.offlinetranslator.core.SpeechSegment
+import io.github.ngoroth.offlinetranslator.core.SpeechTooLongException
 import io.github.ngoroth.offlinetranslator.core.UnsupportedSpeechLanguageException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -43,7 +45,14 @@ class WhisperConversationRecognitionEngineTest {
         } finally { release.complete(Unit); installation.cancelAndJoin(); engine.closeAndJoin() }
     }
 
-    @Test fun closeAloneRevokesValidNativeResultWithoutFreeingAnActiveCall(): Unit = runBlocking {
+    @Test fun closeAloneRevokesValidNativeResultWithoutFreeingAnActiveCall() {
+        assertCloseDuringDecode { it.recognize(segment()) }
+        assertCloseDuringDecode { it.recognizeJoined(segment(), segment()) }
+    }
+
+    private fun assertCloseDuringDecode(
+        decode: suspend (WhisperConversationRecognitionEngine) -> RecognizedUtterance,
+    ): Unit = runBlocking {
         val entered = CountDownLatch(1)
         val release = CountDownLatch(1)
         val native = Recognizer()
@@ -51,7 +60,7 @@ class WhisperConversationRecognitionEngineTest {
         engine.prepare()
         native.result = NativeWhisperResult("Late but readable", "nl")
         native.block = { entered.countDown(); check(release.await(5, TimeUnit.SECONDS)) }
-        val recognition = async(Dispatchers.Default) { runCatching { engine.recognize(segment()) } }
+        val recognition = async(Dispatchers.Default) { runCatching { decode(engine) } }
         try {
             assertTrue(entered.await(5, TimeUnit.SECONDS))
             val closing = async(start = CoroutineStart.UNDISPATCHED) { engine.closeAndJoin() }
@@ -77,12 +86,16 @@ class WhisperConversationRecognitionEngineTest {
             engine.prepare()
             assertEquals(1, creates)
             assertEquals(1, native.calls)
+            assertArrayEquals(FloatArray(16_000), native.samples, 0f)
             assertEquals(1, checks)
             native.result = NativeWhisperResult("  Go! Go!  ", "en")
             val first = engine.recognize(segment())
             assertEquals(pair, first.direction)
             assertEquals("  Go! Go!  ", first.text)
-            assertArrayEquals(floatArrayOf(-1f, 0f, 32767f / 32768), native.samples, 0f)
+            val expected = FloatArray(3 + 6_400)
+            expected[0] = -1f
+            expected[2] = 32767f / 32768
+            assertArrayEquals(expected, native.samples, 0f)
             native.result = NativeWhisperResult("Kom hier!", "nl")
             assertEquals(pair.reverse(), engine.recognize(segment()).direction)
             native.result = NativeWhisperResult("Come here!", "en")
@@ -92,6 +105,79 @@ class WhisperConversationRecognitionEngineTest {
             assertEquals(1, checks)
         } finally { engine.closeAndJoin() }
         assertEquals(1, native.closes.get())
+    }
+
+    @Test fun standalonePaddingUsesCapturedSampleCountWithoutMillisecondRounding(): Unit = runBlocking {
+        val native = Recognizer()
+        val engine = WhisperConversationRecognitionEngine(pair, { true }, {}, { native })
+        try {
+            engine.prepare()
+            native.result = NativeWhisperResult("One", "en")
+            var calls = 1
+            for ((count, size) in listOf(
+                1 to 6_401, 39_999 to 46_399, 40_000 to 46_400, 40_001 to 40_001, 240_000 to 240_000,
+            )) {
+                val pcm = ShortArray(count) { (it + 1).toShort() }
+                engine.recognize(SpeechSegment.fromPcm(pcm))
+                val expected = FloatArray(size) { if (it < count) pcm[it] / 32_768f else 0f }
+                assertArrayEquals("Captured samples: $count", expected, native.samples, 0f)
+                assertEquals(++calls, native.calls)
+            }
+        } finally { engine.closeAndJoin() }
+    }
+
+    @Test fun shortSuffixAndSegmentedListeningKeepOnlyCapturedSamples(): Unit = runBlocking {
+        for (listening in listOf(false, true)) {
+            val native = Recognizer()
+            val engine = WhisperConversationRecognitionEngine(pair, { true }, {}, { native }, listening = listening)
+            try {
+                engine.prepare()
+                assertArrayEquals(FloatArray(16_000), native.samples, 0f)
+                native.result = NativeWhisperResult("  Go! Go!  ", "en")
+                val result = if (listening) engine.recognize(segment()) else engine.recognizePart(segment())
+                assertEquals(RecognizedUtterance(pair, "  Go! Go!  "), result)
+                assertArrayEquals(floatArrayOf(-1f, 0f, 32767f / 32768), native.samples, 0f)
+                assertEquals(2, native.calls)
+            } finally { engine.closeAndJoin() }
+        }
+    }
+
+    @Test fun joinedStoragePreservesTheSeamInOneDecodeAndRejectsOneSampleOverBeforeInference(): Unit = runBlocking {
+        val native = Recognizer()
+        val engine = WhisperConversationRecognitionEngine(pair, { true }, {}, { native })
+        try {
+            engine.prepare()
+            native.result = NativeWhisperResult("  Kom, kom!  ", "nl")
+            val first = ShortArray(166_400) { it.toShort() }
+            val second = ShortArray(166_400) { (first.size + it).toShort() }
+            first[first.lastIndex] = Short.MIN_VALUE
+            second[0] = Short.MAX_VALUE
+            val start = SpeechSegment.fromPcm(first)
+            val result = engine.recognizeJoined(start, SpeechSegment.fromPcm(second))
+            assertEquals(RecognizedUtterance(pair.reverse(), "  Kom, kom!  "), result)
+            val expected = FloatArray(332_800) {
+                val sample = if (it < first.size) first[it] else second[it - first.size]
+                sample / 32_768f
+            }
+            assertArrayEquals(expected, native.samples, 0f)
+            assertEquals(2, native.calls)
+            val over = SpeechSegment.fromPcm(ShortArray(166_401))
+            assertThrows(SpeechTooLongException::class.java) { runBlocking { engine.recognizeJoined(start, over) } }
+            assertEquals(2, native.calls)
+        } finally { engine.closeAndJoin() }
+    }
+
+    @Test fun reversedSelectionRoutesTheSameTranscriptByDetectedLanguage(): Unit = runBlocking {
+        val native = Recognizer()
+        val selected = pair.reverse()
+        val engine = WhisperConversationRecognitionEngine(selected, { true }, {}, { native })
+        try {
+            engine.prepare()
+            native.result = NativeWhisperResult("OK", selected.source.value)
+            assertEquals(selected, engine.recognize(segment()).direction)
+            native.result = NativeWhisperResult("OK", selected.target.value)
+            assertEquals(pair, engine.recognize(segment()).direction)
+        } finally { engine.closeAndJoin() }
     }
 
     @Test fun missingOrForeignLanguageAndBlankTurnFailClosedWithoutDiscardingTheOwner(): Unit = runBlocking {
@@ -112,7 +198,9 @@ class WhisperConversationRecognitionEngineTest {
                 assertThrows(IllegalStateException::class.java) { runBlocking { engine.recognize(segment()) } }
             }
             native.result = NativeWhisperResult("x".repeat(ConversationPipeline.MAX_TEXT_CHARACTERS + 1), "en")
-            assertThrows(IllegalArgumentException::class.java) { runBlocking { engine.recognize(segment()) } }
+            assertThrows(SpeechTooLongException::class.java) { runBlocking { engine.recognize(segment()) } }
+            assertThrows(SpeechTooLongException::class.java) { runBlocking { engine.recognizePart(segment()) } }
+            assertThrows(SpeechTooLongException::class.java) { runBlocking { engine.recognizeJoined(segment(), segment()) } }
             native.result = NativeWhisperResult("x".repeat(ConversationPipeline.MAX_TEXT_CHARACTERS), "nl")
             assertEquals(pair.reverse(), engine.recognize(segment()).direction)
             assertEquals(0, native.closes.get())
@@ -244,7 +332,15 @@ class WhisperConversationRecognitionEngineTest {
         } finally { release.countDown(); preparation.cancelAndJoin(); engine.closeAndJoin() }
     }
 
-    @Test fun cancelledActiveDecodeKeepsLeaseUntilReturnAndQueuedTurnCannotPublishAfterClose(): Unit = runBlocking {
+    @Test fun cancelledActiveDecodeKeepsLeaseUntilReturnAndQueuedTurnCannotPublishAfterClose() {
+        assertCancelledDecodeKeepsLease({ it.recognize(segment()) }, { it.recognize(segment()) })
+        assertCancelledDecodeKeepsLease({ it.recognizePart(segment()) }, { it.recognizeJoined(segment(), segment()) })
+    }
+
+    private fun assertCancelledDecodeKeepsLease(
+        decode: suspend (WhisperConversationRecognitionEngine) -> RecognizedUtterance,
+        queuedDecode: suspend (WhisperConversationRecognitionEngine) -> RecognizedUtterance,
+    ): Unit = runBlocking {
         val entered = CountDownLatch(1)
         val release = CountDownLatch(1)
         val native = Recognizer()
@@ -252,11 +348,11 @@ class WhisperConversationRecognitionEngineTest {
         engine.prepare()
         native.result = NativeWhisperResult("Late result", "en")
         native.block = { entered.countDown(); check(release.await(5, TimeUnit.SECONDS)) }
-        val recognition = async(Dispatchers.Default) { engine.recognize(segment()) }
+        val recognition = async(Dispatchers.Default) { decode(engine) }
         var queued: kotlinx.coroutines.Deferred<Result<*>>? = null
         try {
             assertTrue(entered.await(5, TimeUnit.SECONDS))
-            queued = async(start = CoroutineStart.UNDISPATCHED) { runCatching { engine.recognize(segment()) } }
+            queued = async(start = CoroutineStart.UNDISPATCHED) { runCatching { queuedDecode(engine) } }
             recognition.cancel()
             val closing = async(start = CoroutineStart.UNDISPATCHED) { engine.closeAndJoin() }
             assertFalse(closing.isCompleted)

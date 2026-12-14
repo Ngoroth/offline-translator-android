@@ -4,5 +4,12 @@
 *.jar binary
 *.png binary
 
+# Native receipts hash file bytes; keep their inputs identical across Windows and Linux.
+/engine-tencent/** text=auto eol=lf
+/engine-mozilla/** text=auto eol=lf
+/tools/android/*.py text eol=lf
+/tools/android/*.ps1 text eol=lf
+/tools/android/*.json text eol=lf
+
 /LICENSES/Tencent-Hy-MT2-Apache-2.0.txt -text
 /LICENSES/Tencent-Hy-MT3-Apache-2.0.txt -text

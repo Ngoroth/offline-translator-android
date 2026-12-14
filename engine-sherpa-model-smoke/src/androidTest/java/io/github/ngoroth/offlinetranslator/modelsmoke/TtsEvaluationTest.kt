@@ -7,7 +7,8 @@ import java.io.File
 
 /** The reverse recognizer is always the fixed production baseline, including custom voice runs. */
 object TtsEvaluationTest {
-    suspend fun measure(cases: List<CorpusCase>,result: JSONObject) {
+    suspend fun measure(cases: List<CorpusCase>,result: JSONObject,audioDirectory: File?) {
+        require(cases.size == 24)
         val store = EvaluationSession.store(useCandidate = false)
         val oracle = EvaluationSession.recognizer(store)
         try {
@@ -21,14 +22,21 @@ object TtsEvaluationTest {
                     if(!warmup.getBoolean("valid") || warmText.isBlank()) result.getJSONArray("reasons").put("invalidTtsWarmup")
                     for((index,case) in cases.withIndex()) {
                         EvaluationSession.faultCheckpoint(result.getJSONArray("standalone").length())
-                        val row = try {
-                            val signal = voice.synthesize(case.reference,temp)
-                            val reverse = oracle.recognize(direction,SpeechSegment.fromPcm(AudioResampler.resample(WaveReader.read(temp,22050).samples,22050)))
-                            if(index < 2) retainSample(temp,"own-${case.id}.wav")
-                            JSONObject().put("id",case.id).put("reference",case.reference).put("language",case.language)
-                                .put("reverse",reverse).put("signal",signal).put("missingPhrases",org.json.JSONArray(SemanticChecks.missing(reverse,case.phrases)))
-                                .put("validOutput",signal.getBoolean("valid") && reverse.isNotBlank())
-                        } catch(failure: Exception) { JSONObject().put("id",case.id).put("reverse","").put("validOutput",false).put("notMeasured",failure.toString()) }
+                        val destination = audioDirectory?.let { File(it,"own-${case.id}.wav") } ?: temp
+                        val row = JSONObject().put("id",case.id).put("reference",case.reference).put("language",case.language)
+                            .put("requiredPhrases",org.json.JSONArray(case.phrases)).put("validOutput",false).put("stage","synthesis")
+                        try {
+                            val signal = voice.synthesize(case.reference,destination)
+                            row.put("signal",signal).put("stage","reverse")
+                            val reverse = oracle.recognize(direction,SpeechSegment.fromPcm(AudioResampler.resample(WaveReader.read(destination,22050).samples,22050)))
+                            row.put("reverse",reverse).put("missingPhrases",org.json.JSONArray(SemanticChecks.missing(reverse,case.phrases)))
+                                .put("validOutput",signal.getBoolean("valid") && reverse.isNotBlank()).put("stage","scored")
+                            if(audioDirectory == null && index < 2) retainSample(temp,"own-${case.id}.wav")
+                        } catch(failure: Exception) {
+                            if (failure is EvaluationSynthesisFailure) row.put("synthesisFailure", failure.reason)
+                            row.put("notMeasured",failure.toString())
+                        }
+                        if(audioDirectory != null) row.recordAudio(destination)
                         result.getJSONArray("standalone").put(row)
                         if(!row.getBoolean("validOutput")) result.getJSONArray("reasons").put("TTS/output/${case.id}")
                         EvaluationSession.writeResult(result)
@@ -44,4 +52,9 @@ object TtsEvaluationTest {
         require((directory.listFiles()?.sumOf(File::length) ?: 0) + file.length() <= 32L*1024*1024)
         file.copyTo(File(directory,name),overwrite = true)
     }
+}
+
+internal fun JSONObject.recordAudio(file: File) {
+    put("audio",if(file.isFile) file.name else JSONObject.NULL)
+    put("audioBytes",if(file.isFile) file.length() else JSONObject.NULL)
 }

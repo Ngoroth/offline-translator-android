@@ -14,8 +14,11 @@ import stat
 import struct
 import subprocess
 import tarfile
+import tempfile
 import urllib.request
 import zipfile
+
+from native_debug_symbols import TENCENT_MEMBERS, verify_elf_pair, verify_symbol_sidecar, write_symbol_sidecar
 
 ROOT = Path(__file__).resolve().parents[2]
 ARTIFACT = "tencent-native-b1b770d9-r2"
@@ -41,6 +44,7 @@ def native_inputs(root: Path) -> dict[str, str]:
         "engine-tencent/src/main/java/io/github/ngoroth/offlinetranslator/tencent/TencentNativeRuntime.kt",
         "engine-tencent/THIRD_PARTY.md", "tools/android/prepare-tencent-native.py",
         "tools/android/prepare-tencent-native.ps1", "tools/android/tencent-native-tools.json")]
+    paths.append(root / "tools/android/native_debug_symbols.py")
     return {path.relative_to(root).as_posix(): sha256(path)
             for path in sorted(paths) if path.is_file()}
 
@@ -108,7 +112,7 @@ def verify(root: Path = ROOT) -> dict[str, str]:
             expected_libraries = sorted(
                 f"jni/{abi}/lib{target}.so"
                 for abi in manifest["settings"]["abis"]
-                for target in BASELINE_TARGETS + ((SIMD_TARGET,) if abi == "arm64-v8a" else ())
+                for target in (*BASELINE_TARGETS, SIMD_TARGET)
             )
             if libraries != expected_libraries:
                 raise ValueError("Unexpected native library inventory")
@@ -116,6 +120,7 @@ def verify(root: Path = ROOT) -> dict[str, str]:
                 raise ValueError("Missing runtime license")
             for name in libraries:
                 elf_inventory(zipped.read(name), name.split("/")[1])
+        verify_symbol_sidecar(archive.with_suffix(".symbols.zip"), TENCENT_MEMBERS, saved)
         return saved
     except (OSError, KeyError, ValueError, zipfile.BadZipFile, struct.error) as error:
         raise RuntimeError(f"Tencent native artifact verification failed: {error}. {INSTRUCTIONS}") from error
@@ -256,7 +261,7 @@ def prepare(args: argparse.Namespace) -> None:
     cache.mkdir(parents=True, exist_ok=True)
     # Concurrent preparation must not replace tool/source/build/output state.
     import fcntl
-    with (cache / "prepare.lock").open("w") as lock:
+    with (cache / "prepare.lock").open("w") as lock, tempfile.TemporaryDirectory(dir=cache) as temporary:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         source = source_snapshot(manifest, cache, args.source_repository)
         ndk = tool(manifest["ndk"], cache, args.ndk_archive)
@@ -276,8 +281,13 @@ def prepare(args: argparse.Namespace) -> None:
             receipt[f"tool.{name}.archive.sha256"] = manifest[name]["sha256"]
         abis = manifest["settings"]["abis"]
         builds = [(abi, abi, BASELINE_TARGETS, "OFF") for abi in abis]
-        builds.append(("arm64-v8a", "arm64-v8a-simd", (SIMD_TARGET,), "ON"))
+        builds.extend((abi, f"{abi}-simd", (SIMD_TARGET,), "ON") for abi in abis)
         llvm_bin = ndk / "toolchains/llvm/prebuilt/linux-x86_64/bin"
+        scratch = Path(temporary)
+        symbol_root = scratch / "symbols"
+        for abi in abis:
+            (symbol_root / abi).mkdir(parents=True)
+        stripped = scratch / "runtime.so"
         for abi, variant, targets, simd in builds:
             build = cache / f"build-{variant}"
             command = [str(cmake), "-S", str(ROOT / "engine-tencent/src/main/cpp"), "-B", str(build),
@@ -285,7 +295,7 @@ def prepare(args: argparse.Namespace) -> None:
                        f"-DTENCENT_LLAMA_SOURCE={source}",
                        f"-DCMAKE_TOOLCHAIN_FILE={ndk}/build/cmake/android.toolchain.cmake",
                        f"-DANDROID_ABI={abi}", "-DANDROID_PLATFORM=android-26", "-DANDROID_STL=c++_static",
-                       f"-DTENCENT_ARM_SIMD={simd}"]
+                       f"-DTENCENT_SIMD={simd}"]
             run(command, cache / f"{variant}-configure.log")
             run([str(cmake), "--build", str(build), "--target", *targets, "-j", "2"],
                 cache / f"{variant}-build.log")
@@ -293,12 +303,17 @@ def prepare(args: argparse.Namespace) -> None:
                 filename = f"lib{target}.so"
                 library = build / "jni" / filename
                 member = f"jni/{abi}/{filename}"
-                run([str(llvm_bin / "llvm-strip"), "--strip-unneeded", str(library)])
-                data = library.read_bytes()
+                symbols = symbol_root / abi / filename
+                run([str(llvm_bin / "llvm-objcopy"), "--strip-debug", str(library), str(symbols)])
+                # Keep the linker output reusable by subsequent preparations.
+                shutil.copyfile(library, stripped)
+                run([str(llvm_bin / "llvm-strip"), "--strip-unneeded", str(stripped)])
+                verify_elf_pair(llvm_bin, abi, stripped, symbols, scratch)
+                data = stripped.read_bytes()
                 for key, value in elf_inventory(data, abi).items():
                     receipt[f"elf.{member}.{key}"] = value
                 libraries[member] = data
-                dynamic = run([str(llvm_bin / "llvm-readelf"), "-d", str(library)])
+                dynamic = run([str(llvm_bin / "llvm-readelf"), "-d", str(stripped)])
                 needed = sorted(line.split("[", 1)[1].split("]", 1)[0]
                                 for line in dynamic.splitlines() if "(NEEDED)" in line)
                 if not set(needed) <= {"libm.so", "libdl.so", "libc.so", "liblog.so", "libandroid.so"}:
@@ -335,6 +350,10 @@ def prepare(args: argparse.Namespace) -> None:
         with zipfile.ZipFile(partial, "w") as packed:
             for name, data in sorted(members.items()):
                 zip_member(packed, name, data)
+        sidecar = archive.with_suffix(".symbols.zip")
+        partial_symbols = sidecar.with_suffix(".zip.partial")
+        write_symbol_sidecar(partial_symbols, symbol_root, TENCENT_MEMBERS)
+        receipt.update({"symbols.sha256": sha256(partial_symbols), "symbols.bytes": str(partial_symbols.stat().st_size)})
         receipt.update({"aar.sha256": sha256(partial), "aar.bytes": str(partial.stat().st_size),
                         "inputs.sha256": inventory_digest(initial_inputs)})
         receipt.update({"input." + name: value for name, value in initial_inputs.items()})
@@ -342,6 +361,7 @@ def prepare(args: argparse.Namespace) -> None:
         partial_receipt = output / f"{ARTIFACT}.receipt.properties.partial"
         partial_receipt.write_text("".join(f"{key}={value}\n" for key, value in sorted(receipt.items())), encoding="ascii")
         partial.replace(archive)
+        partial_symbols.replace(sidecar)
         partial_receipt.replace(output / f"{ARTIFACT}.receipt.properties")
         verify()
         print(json.dumps({"aar": str(archive), **receipt}, indent=2), flush=True)

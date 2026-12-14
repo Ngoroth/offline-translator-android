@@ -44,6 +44,7 @@ fun LanguagePairControls(
     swapTag: String,
     onPairSelected: (LanguagePair) -> Unit,
     conversationCoverage: Set<LanguageId>? = null,
+    showLabels: Boolean = false,
 ) {
     var choosing by rememberSaveable { mutableStateOf<Int?>(null) }
     LaunchedEffect(enabled) { if (!enabled) choosing = null }
@@ -51,10 +52,10 @@ fun LanguagePairControls(
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val stacked = maxWidth < 360.dp || LocalDensity.current.fontScale > 1.5f
         val first: @Composable (Modifier) -> Unit = { modifier ->
-            LanguageButton(firstLabel, pair.source, enabled, firstTag, modifier) { choosing = 0 }
+            LanguageButton(firstLabel, pair.source, enabled, firstTag, modifier, showLabels) { choosing = 0 }
         }
         val second: @Composable (Modifier) -> Unit = { modifier ->
-            LanguageButton(secondLabel, pair.target, enabled, secondTag, modifier) { choosing = 1 }
+            LanguageButton(secondLabel, pair.target, enabled, secondTag, modifier, showLabels) { choosing = 1 }
         }
         val swap: @Composable () -> Unit = {
             IconButton(
@@ -99,8 +100,7 @@ fun LanguagePairControls(
                     LocalDensity provides density, LocalResources provides resources,
                 ) {
                     Column(
-                        Modifier.heightIn(max = (LocalConfiguration.current.screenHeightDp.dp * 0.55f))
-                            .verticalScroll(rememberScrollState()).selectableGroup(),
+                        Modifier.verticalScroll(rememberScrollState()).selectableGroup(),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         if (conversationCoverage != null) Text(stringResource(R.string.language_conversation_coverage_explanation))
@@ -144,10 +144,10 @@ fun LanguagePairControls(
 }
 
 @Composable
-private fun LanguageButton(label: String, language: LanguageId, enabled: Boolean, tag: String, modifier: Modifier, onClick: () -> Unit) {
+private fun LanguageButton(label: String, language: LanguageId, enabled: Boolean, tag: String, modifier: Modifier, showLabel: Boolean, onClick: () -> Unit) {
     val name = languageName(language)
     OutlinedButton(onClick, enabled = enabled, modifier = modifier.heightIn(min = 48.dp).testTag(tag)
         .semantics { contentDescription = "$label: $name" }) {
-        Text(name)
+        Text(if (showLabel) "$label: $name" else name)
     }
 }

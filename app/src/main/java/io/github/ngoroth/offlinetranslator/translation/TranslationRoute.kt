@@ -9,7 +9,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ngoroth.offlinetranslator.core.*
 import io.github.ngoroth.offlinetranslator.runtime.AppRuntime
 import kotlinx.coroutines.*
-import kotlin.coroutines.coroutineContext
+import io.github.ngoroth.offlinetranslator.runtime.RuntimeOwnerTransition
 import io.github.ngoroth.offlinetranslator.ui.ScreenAwake
 
 @Composable
@@ -17,7 +17,8 @@ fun TranslationRoute(
     homeControls: @Composable () -> Unit,
     onLanguageTransitionChanged: (Boolean) -> Unit = {},
     screenAwake: ScreenAwake? = null,
-    isArtifactUpdateAllowed: () -> Boolean = { true },
+    isActiveSurface: () -> Boolean = { true },
+    surfaceVersion: () -> Long = { 0L },
 ) {
     val context = LocalContext.current
     val runtime = remember(context.applicationContext) { AppRuntime.get(context.applicationContext) }
@@ -34,20 +35,29 @@ fun TranslationRoute(
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     val transitionCallback by rememberUpdatedState(onLanguageTransitionChanged)
-    val updateAllowed by rememberUpdatedState(isArtifactUpdateAllowed)
+    val activeSurface by rememberUpdatedState(isActiveSurface)
+    val currentVersion by rememberUpdatedState(surfaceVersion)
+    val generation = currentVersion()
+    var foregroundGeneration by remember { mutableLongStateOf(0L) }
+    val openingGeneration = foregroundGeneration
+    val transition = remember(runtime) { RuntimeOwnerTransition(runtime.owners) }
     var viewModel by remember { mutableStateOf<TranslationViewModel?>(null) }
     var input by remember { mutableStateOf("") }
     var inputTooLong by remember { mutableStateOf(false) }
     var changing by remember { mutableStateOf(false) }
-    var guardedCreation by remember { mutableStateOf(false) }
     var languageError by remember { mutableStateOf<TranslationLanguageChangeError?>(null) }
     var failedOpenConfig by remember { mutableStateOf<TextRuntimeConfig?>(null) }
     var transitionJob by remember { mutableStateOf<Job?>(null) }
     var mounted by remember { mutableStateOf(true) }
     var foreground by remember { mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) }
 
-    LaunchedEffect(config, problem, loaded, changing, teardownFailed, foreground, ownershipVersion) {
-        if (changing || !foreground) return@LaunchedEffect
+    fun active() = mounted && foreground && lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) &&
+        activeSurface() && currentVersion() == generation && openingGeneration == foregroundGeneration
+    fun current() = runtime.isFresh(::active) { it.textConfig() == config }
+
+    LaunchedEffect(config, problem, loaded, changing, teardownFailed, foreground, ownershipVersion, activeSurface(),
+        generation, openingGeneration) {
+        if (changing || !active()) return@LaunchedEffect
         if (!loaded || problem != null || teardownFailed) {
             val old = viewModel
             viewModel = null
@@ -63,29 +73,17 @@ fun TranslationRoute(
         if (languageError == TranslationLanguageChangeError.OPEN && failedOpenConfig == config) return@LaunchedEffect
         if (viewModel?.let { it.config == config && it.hasCurrentOwner } == true) return@LaunchedEffect
         val old = viewModel
-        viewModel = null
-        try {
-            old?.disposeAndJoin()
-            coroutineContext.ensureActive()
-            val owner = if (guardedCreation) runtime.createTextOwnerIfUnowned(config) else runtime.createTextOwner(config)
-            if (owner != null) {
-                guardedCreation = true
-                viewModel = TranslationViewModel(
-                    owner, runtime.owners, descriptor,
-                    initialInput = input, initialInputTooLong = inputTooLong,
-                    screenAwake = screenAwake,
-                )
+        transition.open(
+            isFresh = ::current,
+            dispose = { viewModel = null; old?.disposeAndJoin() },
+            create = { observed -> runtime.openTextOwner(config, observed, ::active) },
+            publish = { owner ->
+                viewModel = TranslationViewModel(owner, runtime.owners, descriptor,
+                    initialInput = input, initialInputTooLong = inputTooLong, screenAwake = screenAwake)
                 if (languageError == TranslationLanguageChangeError.OPEN) languageError = null
-            } else {
-                failedOpenConfig = config
-                languageError = TranslationLanguageChangeError.OPEN
-            }
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            languageError = if (runtime.owners.teardownFailed.value) TranslationLanguageChangeError.TEARDOWN else TranslationLanguageChangeError.OPEN
-            if (languageError == TranslationLanguageChangeError.OPEN) failedOpenConfig = config
-        }
+            },
+            unavailable = { failedOpenConfig = config; languageError = TranslationLanguageChangeError.OPEN },
+        )
     }
     DisposableEffect(Unit) {
         onDispose {
@@ -104,6 +102,7 @@ fun TranslationRoute(
                 Lifecycle.Event.ON_START -> { foreground = true; currentVm?.enterForeground() }
                 Lifecycle.Event.ON_STOP -> {
                     foreground = false
+                    foregroundGeneration++
                     transitionJob?.cancel()
                     currentVm?.leaveForeground()
                 }
@@ -114,32 +113,24 @@ fun TranslationRoute(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer); currentVm?.leaveForeground() }
     }
     val selectPair: (LanguagePair) -> Unit = select@{ selected ->
-        val latest = runtime.settings.state.value.settings ?: return@select
         val vm = viewModel
-        if (!mounted || !loaded || !foreground || changing || teardownFailed || runtime.owners.artifactUpdateReserved.value ||
-            latest.languagePair != settings.languagePair ||
-            selected == latest.languagePair || selected.source == selected.target ||
-            LanguageCatalog.find(selected.source) == null || LanguageCatalog.find(selected.target) == null ||
-            (vm != null && (!vm.hasCurrentOwner || vm.config != latest.textConfig() ||
+        if (!current() || changing || !runtime.canSelectPair(config.pair, selected) ||
+            (vm != null && (!vm.hasCurrentOwner || vm.config != config ||
                 vm.state.value.isPreparing || vm.state.value.modelStatus in setOf(ModelUiStatus.DOWNLOADING,
                     ModelUiStatus.VERIFYING, ModelUiStatus.LOADING, ModelUiStatus.CHECKING)))) return@select
         input = vm?.state?.value?.input ?: input
         inputTooLong = vm?.state?.value?.inputTooLong ?: inputTooLong
-        guardedCreation = true
         changing = true
         languageError = null
         transitionCallback(true)
         transitionJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
-                withContext(NonCancellable) { vm?.disposeAndJoin() }
-                if (viewModel === vm) viewModel = null
-                coroutineContext.ensureActive()
-                if (!mounted || !foreground) return@launch
-                if (!runtime.updateLanguagePair(latest.languagePair, selected)) languageError = TranslationLanguageChangeError.SAVE
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                if (mounted) languageError = if (runtime.owners.teardownFailed.value) TranslationLanguageChangeError.TEARDOWN else TranslationLanguageChangeError.SAVE
+                transition.changeLanguagePair(
+                    isFresh = ::current,
+                    dispose = { vm?.disposeAndJoin() },
+                    save = { runtime.updateLanguagePair(config.pair, selected, ::current) },
+                    saveFailed = { languageError = TranslationLanguageChangeError.SAVE },
+                )
             } finally {
                 if (viewModel === vm) viewModel = null
                 if (mounted) { changing = false; transitionCallback(false) }
@@ -147,12 +138,7 @@ fun TranslationRoute(
         }
     }
     val shown = currentVm?.takeIf { it.config == config && it.hasCurrentOwner }
-    fun isFresh(vm: TranslationViewModel): Boolean {
-        val latest = runtime.settings.state.value
-        return mounted && foreground && lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) &&
-            !changing && !runtime.owners.teardownFailed.value && viewModel === vm && vm.hasCurrentOwner &&
-            !latest.loading && !latest.loadError && latest.settings?.textConfig() == vm.config
-    }
+    fun isFresh(vm: TranslationViewModel) = !changing && viewModel === vm && vm.hasCurrentOwner && current()
     val artifactUpdate = if (descriptor?.let { runtime.registry.supportsArtifactUpdate(it.id) } == true) {
         shown?.takeIf { foreground }?.artifactUpdate?.collectAsStateWithLifecycle()?.value ?: TranslationArtifactUpdateState()
     } else null
@@ -187,9 +173,9 @@ fun TranslationRoute(
         languageChangeError = if (teardownFailed) TranslationLanguageChangeError.TEARDOWN else languageError,
         artifactUpdate = artifactUpdate,
         artifactUpdating = artifactUpdating,
-        artifactUpdateEnabled = !ownerBusy && foreground && updateAllowed(),
+        artifactUpdateEnabled = !ownerBusy && active() && !changing,
         onUpdateArtifact = {
-            if (shown != null) shown.updateArtifact { isFresh(shown) && updateAllowed() }
+            if (shown != null) shown.updateArtifact { isFresh(shown) }
         },
     )
 }

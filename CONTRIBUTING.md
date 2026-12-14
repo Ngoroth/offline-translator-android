@@ -4,6 +4,12 @@ Start with [README](README.md), [the application vision](docs/APP_VISION.md) and
 
 Small focused pull requests are welcome. Explain the problem, behavior changed, tests exercised and known limitations. Discuss changes to product scope, new engines, model downloads or third-party distribution before implementing them. Outside contributors do not need to follow the repository's historical multi-session planning/review process.
 
+## Branch history
+
+Preserve branch history with `git merge --no-ff`. Do not squash, rebase or
+otherwise rewrite history. Name the source branch in the merge commit message
+and include the source worktree if known.
+
 ## Development environment
 
 - JDK **17**, configured through `JAVA_HOME`.
@@ -12,11 +18,17 @@ Small focused pull requests are welcome. Explain the problem, behavior changed, 
 - Python **3.12+** to prepare Tencent and Mozilla native distributions; see [README preparation](README.md#build-and-run). The official Sherpa and Piper Phonemize AARs need no local toolchain.
 - The checked-in Gradle wrapper supplies Gradle. Run commands from the repository root. Tencent and Mozilla preparation supports Linux x86_64; Windows uses PowerShell 7 and an existing WSL Ubuntu with Python 3 and Git. macOS needs separately prepared verified Linux artifacts for those two engines, not automatic toolchain substitution.
 
-The [host workflow](.github/workflows/host-checks.yml) provisions official Android command-line tools archive revision **16111833** (CLI 23.0), JDK 17, platform 37.0 and Build Tools 36.0.0 on Ubuntu 24.04. Locally, install the named packages with the official SDK Manager and review/accept its licenses; the project's Apache license does not grant SDK or third-party rights.
+The [host workflow](.github/workflows/host-checks.yml) provisions the SDK noninteractively on hosted Ubuntu 24.04 with JDK 17. The pinned [setup-android v3 implementation](https://github.com/android-actions/setup-android/blob/9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407/src/main.ts) uses official command-line tools archive revision **16111833** (CLI 23.0), with `accept-android-sdk-licenses: true` and the exact package list `platform-tools`, `platforms;android-37.0`, and `build-tools;36.0.0`. [Host checks run 45130158283](https://github.com/Ngoroth/offline-translator-android/actions/runs/45130158283) is historical evidence for this path.
+
+Both the pinned implementation and [setup-android v4.0.4](https://github.com/android-actions/setup-android/blob/v4.0.4/src/main.ts) invoke the deprecated `sdkmanager` wrapper for license acceptance and package installation. An action version upgrade alone is not a migration off the wrapper. The [Android CLI documents package installation](https://developer.android.com/tools/agents/android-cli/commands/sdk_install), while [official headless license guidance](https://developer.android.com/tools/sdkmanager#accept-licenses) still uses `sdkmanager --licenses`. Migrate only when Android documents a supported noninteractive license path and a clean hosted runner verifies licenses and installs all three exact packages without the wrapper. No shim-free CI run is claimed here.
+
+Locally, install the named packages with the official SDK Manager and review and accept its licenses; the project's Apache license does not grant SDK or third-party rights.
 
 Host checks run for branch pushes, pull requests and manual dispatch. Tag-only pushes do not start this workflow; publish release tags only after checking their branch commit.
 
 The app compiles against API 37, targets API 36, requires API 34 (Android 14), and packages `arm64-v8a` and `x86_64`. Explicit native preparation and build/dependency downloads require network access on a clean checkout; host checks need neither translation/speech model weights nor an emulator.
+
+After the host checks, CI runs three layout checks on a separate API 35 emulator. They check the spacing between mode buttons and Settings, large-font wrapping and the Conversation footer behind system navigation. To run these checks locally on a prepared emulator, install both debug APKs and run `ConversationScreenTest` with `androidx.test.runner.AndroidJUnitRunner`. No speech or translation models are required.
 
 ## Baseline host checks
 
@@ -58,7 +70,7 @@ Using `bash ./gradlew` works even when the wrapper is not executable. Run the se
 
 Prepare the native dependencies explicitly before the application host gate. The Sherpa task acquires two unmodified official release assets in `engine-sherpa/libs/`: `sherpa-onnx-2.0.2.aar` and `piper-phonemize-1.5.9.aar`. It checks size and SHA-256 and reuses valid copies offline. Ordinary builds verify both archives locally and fail on missing or altered input without downloading, repairing or recompiling it. Do not submit the AARs or generated caches. See [Sherpa and Piper Phonemize provenance and redistribution conditions](engine-sherpa/THIRD_PARTY.md).
 
-Tencent preparation builds CPU-only JNI from llama.cpp v1.0.0 (`b1b770d90d94cad9e9ea5b993bdbc383a522fb28`) using isolated NDK `29.0.13113456-beta1`, CMake `4.2.3` and Ninja `1.13.2`. It explicitly obtains/verifies pinned sources/tools under ignored `engine-tencent/.native-cache` and publishes the baseline runtimes for both ABIs, small feature probes, and the optional ARM64 SIMD runtime in `engine-tencent/libs/tencent-native-b1b770d9-r2.aar` plus its receipt. It does not mutate the host Android SDK or download model weights. The Windows wrapper translates absolute paths and forwards to that same Linux recipe in WSL Ubuntu.
+Tencent preparation builds CPU-only JNI from llama.cpp v1.0.0 (`b1b770d90d94cad9e9ea5b993bdbc383a522fb28`) using isolated NDK `29.0.13113456-beta1`, CMake `4.2.3` and Ninja `1.13.2`. It explicitly obtains/verifies pinned sources/tools under ignored `engine-tencent/.native-cache` and publishes baseline and SIMD runtimes plus a small feature probe for each ABI in `engine-tencent/libs/tencent-native-b1b770d9-r2.aar` plus its receipt. It does not mutate the host Android SDK or download model weights. The Windows wrapper translates absolute paths and forwards to that same Linux recipe in WSL Ubuntu.
 
 Ordinary Gradle builds only verify the prepared AAR, its content/ABI inventory and the receipt against current native sources, recipe, manifest/notice inputs and effective settings. Changing those inputs requires explicit re-preparation even if an older AAR still matches its own checksum. Missing/stale/altered artifacts fail rather than silently rebuilding/downloading. See [Tencent native provenance](engine-tencent/THIRD_PARTY.md). After dependencies are seeded, verify prepared consumption with `bash ./gradlew :engine-tencent:testDebugUnitTest :app:assembleDebug --offline --console=plain` (Windows: `.\gradlew.bat`).
 
@@ -72,7 +84,13 @@ Inspect module `build/test-results/` and `build/reports/`, plus `app/build/repor
 
 ## Behavioral tests and device scope
 
-Add deterministic behavioral tests at the existing contract boundary for the behavior changed. Cover errors, cancellation and awaited cleanup when relevant, not just a success return or implementation detail. Reuse the current fake SDK/native boundaries and bounded fixtures; unit tests should not rely on network access, installed speech services, live microphones, timing sleeps or downloaded production weights. Preserve the real Android dependency/runtime path when testing host-specific behavior.
+Choose coverage in this order: **E2E → integration → unit**. Start with a failure a user could notice. Extend existing coverage rather than adding a test at every level.
+
+1. **End-to-end (E2E):** drive the app as a user would and verify the visible or audible outcome. For example, feed a known instruction through the emulator microphone and check that the displayed translation preserves its direction and negation. A nonempty result alone does not prove correctness.
+2. **Integration:** cover interactions that the E2E scenario cannot reliably exercise or isolate, such as stopping capture while recognition is pending. State which boundaries are substituted. Injecting audio after the microphone does not test microphone capture.
+3. **Unit:** cover remaining risks that are impractical to reproduce at higher levels, such as an exact sample limit. Test observable behavior, not implementation details.
+
+Cover errors, cancellation and awaited cleanup where relevant. Reuse the current fake SDK/native boundaries and bounded fixtures; unit tests should not rely on network access, installed speech services, live microphones, timing sleeps or downloaded production weights. Preserve the real Android dependency/runtime path when testing host-specific behavior.
 
 Changes touching JNI, model inference, Android speech services, microphone/speaker behavior, translation quality or latency also need the relevant opt-in device checks. Record the APK identity, resources, device/service versions and actual result. An offline check requires prepared resources and verified connectivity absence. Arrange device use and downloads with its owner.
 

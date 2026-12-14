@@ -32,13 +32,18 @@ class ConversationViewModel(
     val recognitionReadiness = owner.recognition.readinessState
     private val mutablePreparation = MutableStateFlow(ConversationPreparation.CHECKING)
     val preparation = mutablePreparation.asStateFlow()
-    val translationPreparation = owner.translation.preparation
+    private val leasePreparation = owner.translation.preparation
+    private val visibleTranslationPreparation = MutableStateFlow(leasePreparation.value)
+    val translationPreparation = visibleTranslationPreparation.asStateFlow()
+    private var translationRecovered = false
+    private val translationRecoveryRequired: Boolean
+        get() = state.value.translationRecoveryRequired && !translationRecovered
     private val updateCapability = owner.translation.artifactUpdate
     internal val artifactUpdate = updateCapability?.state
     private var artifactUpdateJob: Job? = null
     private var startPermissionPending = false
     internal val canUpdateArtifact: Boolean get() =
-        !disposed && foreground && hasCurrentOwner && !startPermissionPending && !state.value.sessionActive &&
+        !disposed && foreground && hasCurrentOwner && !startPermissionPending && !state.value.sessionActive && !pipeline.releaseFailed &&
             !readinessJob.isActive && preparationJob?.isCompleted != false && sessionAction?.isCompleted != false &&
             !speechOutputChanging.value && artifactUpdate?.value?.offerAvailable == true
 
@@ -216,9 +221,9 @@ class ConversationViewModel(
             }
         } catch (cancelled: CancellationException) {
             if (!disposed && foreground && hasCurrentOwner && readinessJob === currentCoroutineContext()[Job] &&
-                preparationJob?.isActive != true && translationPreparation.value.phase == TranslationPreparationPhase.MISSING) {
+                preparationJob?.isActive != true && leasePreparation.value.phase == TranslationPreparationPhase.MISSING) {
                 mutableReady.value = false
-                mutablePreparationFailure.value = translationPreparation.value.lastFailure
+                mutablePreparationFailure.value = leasePreparation.value.lastFailure
                 mutablePreparation.value = ConversationPreparation.IDLE
             }
             throw cancelled
@@ -244,7 +249,7 @@ class ConversationViewModel(
 
     private fun refreshReadiness(recheckSystem: Boolean = false) {
         if (disposed || !foreground || !hasCurrentOwner || owners.artifactUpdateReserved.value || state.value.sessionActive ||
-            preparationJob?.isActive == true || readinessJob.isActive) return
+            preparationJob?.isActive == true || readinessJob.isActive || translationRecoveryRequired) return
         mutableReady.value = false
         mutablePreparation.value = ConversationPreparation.CHECKING
         readinessJob = checkReadiness(recheckSystem)
@@ -257,9 +262,17 @@ class ConversationViewModel(
                 sessionDemand?.close()
                 sessionDemand = null
             }
-            if (current.failure == ConversationFailure.MODELS_MISSING || current.failure == ConversationFailure.PLAYBACK_FAILED) {
+            if (pipeline.releaseFailed) {
                 mutableReady.value = false
-                if (pipeline.releaseFailed) cleanup() else refreshReadiness()
+                if (current.failure == ConversationFailure.PLAYBACK_FAILED || current.failure == ConversationFailure.MODELS_MISSING) cleanup()
+            } else if (translationRecoveryRequired && !disposed && foreground && hasCurrentOwner) {
+                // Local preparation may fail without changing the lease's last published phase.
+                mutableReady.value = false
+                mutablePreparationFailure.value = leasePreparation.value.lastFailure ?: current.translationFailure
+                mutablePreparation.value = ConversationPreparation.ERROR
+            } else if (current.failure == ConversationFailure.MODELS_MISSING || current.failure == ConversationFailure.PLAYBACK_FAILED) {
+                mutableReady.value = false
+                refreshReadiness()
             }
         }
     }
@@ -273,13 +286,18 @@ class ConversationViewModel(
     }
 
     private val translationObservation = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
-        var previous = translationPreparation.value
-        translationPreparation.collect { current ->
-            if (current == previous) return@collect
-            previous = current
-            if (disposed || !foreground || !hasCurrentOwner) return@collect
+        combine(leasePreparation, pipeline.translationInProgress) { _, _ -> Unit }.collect {
+            // A queued failure can already have recovered. Read both live values, not the emissions.
+            val current = leasePreparation.value
+            val failure = current.lastFailure
+            if (current.phase == TranslationPreparationPhase.FAILED && pipeline.translationInProgress.value &&
+                (failure is TranslationFailure.InputLimit || failure is TranslationFailure.TokenLimit ||
+                    failure is TranslationFailure.OutputLimit)) return@collect
+            if (disposed || !hasCurrentOwner || current != leasePreparation.value) return@collect
+            visibleTranslationPreparation.value = current
+            if (!foreground) return@collect
             // Preparation progress is not an eviction signal.
-            if (current.phase in setOf(TranslationPreparationPhase.MISSING, TranslationPreparationPhase.FAILED) &&
+            if ((current.phase == TranslationPreparationPhase.MISSING || current.phase == TranslationPreparationPhase.FAILED) &&
                 (mutableReady.value || state.value.sessionActive ||
                     (current.phase == TranslationPreparationPhase.FAILED && !readinessJob.isActive &&
                         preparationJob?.isActive != true))) {
@@ -297,7 +315,7 @@ class ConversationViewModel(
     /** Explicit recovery may prepare output resources without enabling them or blocking silent Start. */
     fun prepareLanguages() {
         if (disposed || !foreground || !hasCurrentOwner || owners.artifactUpdateReserved.value || preparationJob?.isActive == true ||
-            speechOutputChanging.value || state.value.sessionActive) return
+            speechOutputChanging.value || state.value.sessionActive || pipeline.releaseFailed) return
         val recoveringSpeechOutput = config.speechOutputBackend == SpeechOutputBackend.PIPER &&
             !speechOutputEnabled.value && speechOutputUnavailable.value &&
             speechOutputConfigurationProblem.value == null
@@ -329,14 +347,15 @@ class ConversationViewModel(
                 } } ?: return@launch
                 currentCoroutineContext().ensureActive()
                 if (disposed || !foreground || !hasCurrentOwner) return@launch
+                if (ready) translationRecovered = state.value.translationRecoveryRequired
                 mutableReady.value = ready
                 mutablePreparation.value = if (ready && (!recoveringSpeechOutput || !speechOutputUnavailable.value))
                     ConversationPreparation.IDLE else ConversationPreparation.ERROR
             } catch (cancelled: CancellationException) {
                 if (!disposed && foreground && hasCurrentOwner && preparationJob === currentCoroutineContext()[Job] &&
-                    !readinessJob.isActive && translationPreparation.value.phase == TranslationPreparationPhase.MISSING) {
+                    !readinessJob.isActive && leasePreparation.value.phase == TranslationPreparationPhase.MISSING) {
                     mutableReady.value = false
-                    mutablePreparationFailure.value = translationPreparation.value.lastFailure
+                    mutablePreparationFailure.value = leasePreparation.value.lastFailure
                     mutablePreparation.value = ConversationPreparation.IDLE
                 }
                 throw cancelled
@@ -347,7 +366,7 @@ class ConversationViewModel(
                     cleanup()
                     return@launch
                 }
-                mutableReady.value = if (recoveringSpeechOutput) {
+                mutableReady.value = if (recoveringSpeechOutput && !translationRecoveryRequired) {
                     try {
                         owners.use(owner) { resourcesReady() } == true
                     } catch (cancelled: CancellationException) {
@@ -371,10 +390,13 @@ class ConversationViewModel(
         stop()
     }
 
+    private val startResourcesReady: Boolean get() =
+        ready.value && !pipeline.releaseFailed && !translationRecoveryRequired && leasePreparation.value.phase == TranslationPreparationPhase.READY &&
+            recognitionReadiness.value == SpeechRecognitionReadiness.READY
+
     internal val canStart: Boolean get() =
         !disposed && foreground && hasCurrentOwner && !startPermissionPending &&
-            !owners.artifactUpdateReserved.value && ready.value &&
-            recognitionReadiness.value == SpeechRecognitionReadiness.READY &&
+            !owners.artifactUpdateReserved.value && startResourcesReady &&
             preparationJob?.isActive != true && sessionAction?.isActive != true && !state.value.sessionActive
 
     internal fun beginStartPermissionRequest(): Boolean {
@@ -396,6 +418,8 @@ class ConversationViewModel(
         sessionAction = viewModelScope.launch {
             try {
                 owners.use(owner) {
+                    if (!startResourcesReady) return@use
+                    translationRecovered = false
                     sessionDemand?.close()
                     sessionDemand = awakeOwner?.acquire()
                     try { pipeline.start() } finally {
@@ -500,7 +524,8 @@ class ConversationViewModel(
         if (localTranslation != null) return localTranslation.getOrThrow() && speechReady
         if (!speechReady) return false
         if (prepareLocal) return prepareLocalTranslation()
-        return owner.translation.modelAvailability() == ModelAvailability.READY
+        return owner.translation.modelAvailability() == ModelAvailability.READY &&
+            leasePreparation.value.phase == TranslationPreparationPhase.READY
     }
 
     private suspend fun prepareLocalTranslation(): Boolean {

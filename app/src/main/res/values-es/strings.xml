@@ -50,7 +50,6 @@
     <string name="conversation_preparation_missing">Los idiomas seleccionados no están listos.</string>
     <string name="conversation_resource_ready">Listo</string>
     <string name="conversation_permission_denied">Se necesita permiso para usar el micrófono. Pulsa Iniciar conversación para reintentarlo o concede el permiso en los ajustes de la aplicación.</string>
-    <string name="conversation_dropped">Intervenciones omitidas: %1$d. Espera a que termine el turno actual y repite lo que has dicho.</string>
     <string name="conversation_phase_preparing">Iniciando recursos de voz…</string>
     <string name="conversation_capture_stopped">Detenido</string>
     <string name="conversation_capture_active">Puedes hablar</string>
@@ -75,6 +74,9 @@
     <string name="conversation_failure_preparation">No se ha podido iniciar el reconocimiento o la salida de voz. Detén la conversación y reinténtalo; prepara los idiomas si el error persiste.</string>
     <string name="conversation_failure_microphone">El micrófono no está disponible. Cierra otras aplicaciones de grabación y vuelve a iniciar.</string>
     <string name="conversation_failure_capture">La grabación ha fallado. Comprueba el acceso al micrófono y vuelve a iniciar.</string>
+    <string name="conversation_failure_speech_too_long">Se alcanzó el límite de procesamiento. Al volver a iniciar se borra el texto.</string>
+    <string name="conversation_draining">El reconocimiento continúa. Espera o pulsa «Detener».</string>
+    <string name="conversation_incomplete">Intervención incompleta</string>
     <string name="conversation_failure_language">Este idioma no está seleccionado para la conversación. Repite lo que has dicho en un idioma seleccionado.</string>
     <string name="conversation_failure_undetermined_language">No se ha podido determinar el idioma. Repite lo que has dicho.</string>
     <string name="conversation_failure_recognition">No se ha podido reconocer la voz. Repite lo que has dicho con claridad.</string>
@@ -203,4 +205,16 @@
     <string name="conversation_recognition_install_error">No se pudo abrir el instalador de idiomas del servicio de reconocimiento seleccionado.</string>
     <string name="conversation_recognition_install_hint">Instala el idioma que falta y vuelve para comprobar si está listo.</string>
     <string name="conversation_recognition_service_unavailable">El servicio de reconocimiento seleccionado no está disponible. Elige un servicio instalado en los ajustes avanzados.</string>
+    <string name="mode_listening">Escuchar</string>
+    <string name="listening_source">Idioma del habla</string>
+    <string name="listening_target">Idioma de traducción</string>
+    <string name="listening_stop">Parar</string>
+    <string name="listening_draft">Borrador</string>
+    <string name="listening_clarifying">Aclarando…</string>
+    <string name="listening_microphone">Micrófono encendido</string>
+    <string name="listening_latest">Ir al último</string>
+    <string name="listening_gap">Se omitió parte del discurso.</string>
+    <string name="listening_permission">Permite el acceso al micrófono para empezar.</string>
+    <string name="listening_interrupted">Escucha interrumpida. Vuelve a empezar.</string>
+    <string name="listening_help">Lee la traducción mientras la persona sigue hablando. Al parar se termina de traducir lo recibido. Solo quedan aquí las traducciones recientes; no se guardan ni se leen en voz alta.</string>
 </resources>

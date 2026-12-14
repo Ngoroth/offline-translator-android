@@ -111,6 +111,31 @@ class AndroidMicrophoneSourceTest {
         assertEquals(1, record.releaseCalls)
     }
 
+    @Test fun stopPreservesAlreadyReadListeningPcmButDoesNotStartAnotherRead() = runTest {
+        val entered = CountDownLatch(1)
+        val stoppedDuringRead = CountDownLatch(1)
+        val record = FakeAudioRecord {
+            entered.countDown()
+            check(stoppedDuringRead.await(2, TimeUnit.SECONDS))
+            17
+        }
+        val session = source(record).open()
+        val buffer = ShortArray(64)
+        var count = 0
+        val reader = launch { count = session.read(buffer, retainReadOnStop = true) }
+        try {
+            assertTrue(withContext(Dispatchers.IO) { entered.await(2, TimeUnit.SECONDS) })
+            session.stop()
+            stoppedDuringRead.countDown()
+            reader.join()
+            assertEquals(17, count)
+            assertEquals(0, session.read(buffer, retainReadOnStop = true))
+        } finally {
+            stoppedDuringRead.countDown()
+            session.release()
+        }
+    }
+
     @Test fun vadEndSampleUsesMeasuredAudioRecordMonotonicClock() = runTest {
         val record = FakeAudioRecord { 1_600 }
         record.timestampFrame = 2_000
@@ -167,17 +192,19 @@ class AndroidMicrophoneSourceTest {
         var releaseCalls = 0
             private set
         override val isInitialized: Boolean = true
+        override var isRecording = false
+            private set
         var timestampFrame: Long? = null
         var timestampNanos: Long = 0
 
-        override fun startRecording() { startCalls++ }
+        override fun startRecording() { startCalls++; isRecording = true }
         override fun read(buffer: ShortArray): Int = readAction()
         override fun captureTimestamp(timestamp: CaptureAudioTimestamp): Boolean {
             timestamp.framePosition = timestampFrame ?: return false
             timestamp.nanoTime = timestampNanos
             return true
         }
-        override fun stop() { stopCalls++ }
+        override fun stop() { stopCalls++; isRecording = false }
         override fun release() { releaseCalls++ }
     }
 }

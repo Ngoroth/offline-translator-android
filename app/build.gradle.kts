@@ -83,6 +83,7 @@ tasks.matching { it.name == "preDebugAndroidTestBuild" || it.name == "mergeDebug
 android {
     namespace = "io.github.ngoroth.offlinetranslator"
     compileSdk = 37
+    ndkVersion = "28.2.13676358"
 
     defaultConfig {
         applicationId = "io.github.ngoroth.offlinetranslator"
@@ -96,9 +97,13 @@ android {
 
     buildTypes.getByName("debug") {
         versionNameSuffix = "-debug"
+        if (providers.gradleProperty("qaInstall").orNull?.toBooleanStrict() == true) {
+            applicationIdSuffix = ".qa"
+        }
     }
 
     buildTypes.getByName("release") {
+        ndk.debugSymbolLevel = "SYMBOL_TABLE"
         optimization {
             enable = true
         }
@@ -112,7 +117,10 @@ android {
     }
 
     packaging.resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
-    sourceSets.getByName("androidTest").assets.setSrcDirs(listOf(fixtureAliases))
+    sourceSets.getByName("androidTest").assets.directories.apply {
+        clear()
+        add(fixtureAliases.get().asFile.absolutePath)
+    }
     sourceSets.getByName("main").assets.directories.add(licenseAssets.get().asFile.absolutePath)
 }
 

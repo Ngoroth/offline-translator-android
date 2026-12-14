@@ -39,6 +39,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 
 /** Real composition and prepared providers; synthetic input only, no model downloads. */
@@ -63,6 +64,7 @@ class RuntimeSettingsRouteTest {
         runtime = AppRuntime.get(context)
         original = runtime.settings.current()
         commitNativeSettings(runtime, AppSettings(translationEngineId = "tencent", translationSetupComplete = true,
+            listeningLanguagePair = original.listeningLanguagePair,
             speechOutputBackend = SpeechOutputBackend.PIPER, speechRecognitionBackend = SpeechRecognitionBackend.WHISPER))
         val pair = AppSettings().languagePair
         if (runtime.settings.current().languagePair != pair) assertTrue(runtime.updateLanguagePair(runtime.settings.current().languagePair, pair))
@@ -93,6 +95,24 @@ class RuntimeSettingsRouteTest {
                 restoring.closeAndJoin()
             }
         }
+    }
+
+    @Test fun compatibleTextOwnerSurvivesSpeedChange() {
+        showText()
+        compose.onNodeWithTag(TranslationTestTags.SWAP).performScrollTo().assertIsEnabled().performClick()
+        compose.waitUntil(30_000) { runBlocking { runtime.settings.current().languagePair == enRu && !runtime.busy.value } }
+        translateSyntheticEnglish("автобус")
+        val baseline = runBlocking { runtime.settings.current() }
+        val version = runtime.owners.ownershipVersion.value
+        val result = compose.onNodeWithTag(TranslationTestTags.RESULT_TEXT, useUnmergedTree = true)
+            .fetchSemanticsNode().config[SemanticsProperties.Text].joinToString("") { it.text }
+        openSettings()
+        choose(SettingsTestTags.SPEED, "110")
+        applyAndClose()
+        runBlocking { assertEquals(baseline.copy(ttsSpeedPercent = 110), runtime.settings.current()) }
+        assertEquals(version, runtime.owners.ownershipVersion.value)
+        compose.onNodeWithTag(TranslationTestTags.INPUT).assertTextContains("I will not take the bus.")
+        compose.onNodeWithTag(TranslationTestTags.RESULT_TEXT, useUnmergedTree = true).assertTextEquals(result)
     }
 
     @Test fun textSurvivesConversationOnlyApply() {
@@ -263,8 +283,8 @@ class RuntimeSettingsRouteTest {
 
     @Test fun advancedResetKeepsTextPairAndSelectsTencentWhisperAndSystemOutput() {
         val connectivity = context.getSystemService(ConnectivityManager::class.java)
-        assertTrue("Disconnect networking before explicit local Tencent preparation", connectivity.activeNetwork == null &&
-            connectivity.allNetworks.isEmpty())
+        assertTrue("Disconnect networking before explicit local Tencent preparation", connectivity.activeNetwork == null)
+        connectivity.requireNoNetworks { AssertionError("Disconnect networking before explicit local Tencent preparation") }
         runBlocking {
             requirePreparedTranslation(enDe)
             assertTrue(runtime.updateLanguagePair(runtime.settings.current().languagePair, enDe))
@@ -724,10 +744,11 @@ class RuntimeSettingsRouteTest {
         assertConversationLanguages(expected.languagePair)
         compose.onNodeWithTag(ConversationTestTags.LANGUAGE_CHANGE_ERROR).performScrollTo()
             .assertTextEquals(context.getString(R.string.conversation_open_error))
-        for (tag in listOf(ConversationTestTags.LANGUAGE_FIRST, ConversationTestTags.LANGUAGE_SECOND,
-            ConversationTestTags.PREPARE)) {
+        for (tag in listOf(ConversationTestTags.LANGUAGE_FIRST, ConversationTestTags.LANGUAGE_SECOND)) {
             compose.onNodeWithTag(tag).performScrollTo().assertIsNotEnabled()
         }
+        compose.onNodeWithTag(ConversationTestTags.PREPARATION).assertDoesNotExist()
+        compose.onNodeWithTag(ConversationTestTags.PREPARE).assertDoesNotExist()
         compose.onNodeWithTag(ConversationTestTags.SESSION_ACTION).assertIsDisplayed().assertIsNotEnabled()
         compose.onNodeWithTag(ConversationTestTags.CURRENT_TURN).assertDoesNotExist()
         compose.onNodeWithTag(ConversationTestTags.PREVIOUS_TURN).assertDoesNotExist()
@@ -753,15 +774,18 @@ class RuntimeSettingsRouteTest {
     private fun startAndCompleteOfficialRussian() {
         compose.onNodeWithContentDescription(context.getString(R.string.conversation_start)).assertExists()
         compose.onNodeWithTag(ConversationTestTags.SESSION_ACTION).assertIsEnabled().performClick()
+        val capture = checkNotNull(pacedCapture)
         compose.waitUntil(30_000) {
-            checkNotNull(pacedCapture).running ||
-                compose.onAllNodesWithTag(ConversationTestTags.PERMISSION_ERROR).fetchSemanticsNodes().isNotEmpty()
+            capture.running || compose.onAllNodesWithTag(ConversationTestTags.PERMISSION_ERROR).fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithTag(ConversationTestTags.PERMISSION_ERROR).assertDoesNotExist()
-        runBlocking { checkNotNull(pacedCapture).replay(loadOfficialRussianPcm()) }
+        val opening = capture.openings
+        runBlocking { capture.replay(loadOfficialRussianPcm()) }
         val completed = hasTestTag(ConversationTestTags.CURRENT_TURN) and
             hasAnyDescendant(hasText(context.getString(R.string.conversation_complete)))
-        compose.waitUntil(45_000) { compose.onAllNodes(completed).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(45_000) {
+            capture.running && capture.openings > opening && compose.onAllNodes(completed).fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNode(completed).assertIsDisplayed()
         val texts = currentTurnTexts()
         assertTrue(texts.contains("${languageLabel(LanguageCatalog.RUSSIAN)} → ${languageLabel(LanguageCatalog.ENGLISH)}"))
@@ -772,7 +796,7 @@ class RuntimeSettingsRouteTest {
         assertTrue("Official RU input must produce Russian recognition: $source", Regex("[А-Яа-яЁё]").containsMatchIn(source))
         assertTrue("Completed RU→EN translation must contain English text: $translation", Regex("[A-Za-z]").containsMatchIn(translation))
         compose.onNodeWithTag(ConversationTestTags.SESSION_ERROR).assertDoesNotExist()
-        assertTrue("Native completion must retain active capture", checkNotNull(pacedCapture).running)
+        assertSame("The next opening must use the same owner", capture, pacedCapture)
     }
 
     private fun currentTurnTexts(): List<String> = compose.onAllNodes(

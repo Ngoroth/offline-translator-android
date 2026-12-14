@@ -5,7 +5,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.speech.RecognizerIntent
-import io.github.ngoroth.offlinetranslator.core.LanguageCatalog
 
 internal data class AndroidRecognitionDataInstallRequest(
     val identity: AndroidRecognitionServiceIdentity,
@@ -31,9 +30,8 @@ internal class AndroidRecognitionDataInstaller(private val platform: AndroidReco
 
     fun install(request: AndroidRecognitionDataInstallRequest?): Boolean {
         request ?: return false
-        if (!AndroidRecognitionServices.isQualified(request.identity) || LanguageCatalog.entries.none {
-                AndroidSpeechLocales.recognition(it.id) == request.language
-            }) return false
+        if (!AndroidRecognitionServices.isQualified(request.identity) ||
+            !AndroidSpeechLocales.isRecognitionTag(request.language)) return false
         val packageName = request.identity.component.substringBefore('/')
         return try {
             if (platform.identity(request.identity.component) != request.identity) return false

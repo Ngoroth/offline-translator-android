@@ -6,12 +6,13 @@ import android.os.Bundle
 import android.provider.Settings
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import io.github.ngoroth.offlinetranslator.core.ConversationSessionConfig
 import io.github.ngoroth.offlinetranslator.core.LanguageId
-import io.github.ngoroth.offlinetranslator.core.SpeechOutputBackend
-import io.github.ngoroth.offlinetranslator.core.SpeechRecognitionBackend
+import io.github.ngoroth.offlinetranslator.core.LanguagePair
+import io.github.ngoroth.offlinetranslator.core.ListeningDraftSnapshot
 import io.github.ngoroth.offlinetranslator.core.SpeechSegment
+import io.github.ngoroth.offlinetranslator.sherpa.ListeningSegmenter
 import io.github.ngoroth.offlinetranslator.sherpa.SherpaModelFactories
+import io.github.ngoroth.offlinetranslator.sherpa.SherpaSpeechSegmenter
 import io.github.ngoroth.offlinetranslator.sherpa.SherpaSpeechModelCatalog
 import io.github.ngoroth.offlinetranslator.sherpa.WhisperConversationRecognitionEngine
 import io.github.ngoroth.offlinetranslator.speechmodels.SpeechModelStore
@@ -75,12 +76,8 @@ class WhisperLanguagePairNativeTest {
                 restricted
             } finally { native.release() }
 
-            val configWithoutEnglish = ConversationSessionConfig(
-                languages = listOf(LanguageId("nl"), LanguageId("ru")), engineId = "speech-only",
-                speechRecognitionBackend = SpeechRecognitionBackend.WHISPER, vadModelId = "vad-silero-6.2.2",
-                vadMinSilenceMs = 700, ttsSpeedPercent = 100, speechOutputBackend = SpeechOutputBackend.SYSTEM_OFFLINE,
-            )
-            val engine = WhisperConversationRecognitionEngine(store, configWithoutEnglish)
+            val pair = LanguagePair(LanguageId("nl"), LanguageId("ru"))
+            val engine = WhisperConversationRecognitionEngine(store, pair)
             try {
                 engine.prepare()
                 if (excluded.text.isBlank()) {
@@ -89,10 +86,56 @@ class WhisperLanguagePairNativeTest {
                     assertEquals("Speech recognition returned no text", failure?.message)
                 } else {
                     val turn = engine.recognize(segment)
-                    assertEquals(configWithoutEnglish.pairFor(LanguageId(excluded.lang)), turn.direction)
+                    assertEquals(if (excluded.lang == pair.source.value) pair else pair.reverse(), turn.direction)
                     assertEquals(excluded.text, turn.text)
                 }
             } finally { engine.closeAndJoin() }
+        } finally { store.close() }
+        assertOffline(context)
+    }
+
+    @Test fun segmentedListeningKeepsThePhraseAcrossPreviewAndPartialStop() = runBlocking(Dispatchers.Default) {
+        assertOffline(context)
+        val vad = "vad-silero-6.2.2"
+        val store = verifiedModelStore(context, "whisperModelInput", setOf(vad, WhisperConversationRecognitionEngine.MODEL_ID))
+        try {
+            val fixture = englishFixture()
+            // Stop in the spoken last word, before the fixture's trailing silence.
+            val stop = 180 * ListeningSegmenter.FRAME + 71
+            val previews = mutableListOf<ListeningDraftSnapshot>()
+            val finals = mutableListOf<SpeechSegment>()
+            SherpaSpeechSegmenter.createListening(store, vad, 700, { previews += it }, earlyBoundaries = true).use { capture ->
+                capture.accept(fixture, count = stop) { fail("Unexpected cut in the spoken phrase") }
+                capture.flush { finals += it }
+                capture.flush { fail("Repeated terminal speech") }
+            }
+            val preview = previews.single()
+            val final = finals.single()
+            val start = preview.startSample.toInt()
+            assertEquals(80 * ListeningSegmenter.FRAME, preview.segment.sampleCount)
+            assertArrayEquals(fixture.copyOfRange(start, stop), final.copyPcm())
+
+            val en = LanguageId("en")
+            val nl = LanguageId("nl")
+            val pair = LanguagePair(en, nl)
+            val english = WhisperConversationRecognitionEngine(store, pair, listening = true)
+            try {
+                english.prepare()
+                assertEquals(en, english.recognize(preview.segment).direction.source)
+                val turn = english.recognize(final)
+                assertEquals(en, turn.direction.source)
+                for (cue in listOf("nightfall", "yellow", "lamps", "quarter")) {
+                    assertEquals("Missing or repeated '$cue': ${turn.text}", 1,
+                        Regex("\\b$cue\\b", RegexOption.IGNORE_CASE).findAll(turn.text).count())
+                }
+            } finally { english.closeAndJoin() }
+
+            // With pair detection this same English fixture selects English, not Dutch.
+            val dutch = WhisperConversationRecognitionEngine(store, pair.reverse(), listening = true)
+            try {
+                dutch.prepare()
+                assertEquals(nl, dutch.recognize(final).direction.source)
+            } finally { dutch.closeAndJoin() }
         } finally { store.close() }
         assertOffline(context)
     }

@@ -50,7 +50,6 @@
     <string name="conversation_preparation_missing">Các ngôn ngữ đã chọn chưa sẵn sàng.</string>
     <string name="conversation_resource_ready">Sẵn sàng</string>
     <string name="conversation_permission_denied">Cần quyền sử dụng micrô. Nhấn Bắt đầu trò chuyện để thử lại hoặc cấp quyền trong phần cài đặt ứng dụng.</string>
-    <string name="conversation_dropped">Số đoạn lời nói bị bỏ qua: %1$d. Vui lòng chờ xử lý xong lượt nói hiện tại rồi nói lại.</string>
     <string name="conversation_phase_preparing">Đang khởi động tài nguyên giọng nói…</string>
     <string name="conversation_capture_stopped">Đã dừng</string>
     <string name="conversation_capture_active">Bạn có thể nói</string>
@@ -75,6 +74,9 @@
     <string name="conversation_failure_preparation">Không thể khởi động nhận dạng hoặc phát giọng nói. Dừng và thử lại; hãy chuẩn bị ngôn ngữ nếu lỗi vẫn tiếp diễn.</string>
     <string name="conversation_failure_microphone">Không thể sử dụng micrô. Đóng các ứng dụng ghi âm khác rồi bắt đầu lại.</string>
     <string name="conversation_failure_capture">Ghi âm thất bại. Kiểm tra quyền truy cập micrô rồi bắt đầu lại.</string>
+    <string name="conversation_failure_speech_too_long">Đã đạt giới hạn xử lý. Bắt đầu lại sẽ xóa văn bản.</string>
+    <string name="conversation_draining">Đang nhận dạng phần còn lại. Hãy chờ hoặc nhấn Dừng.</string>
+    <string name="conversation_incomplete">Lời nói chưa đầy đủ</string>
     <string name="conversation_failure_language">Ngôn ngữ này không được chọn cho cuộc trò chuyện. Vui lòng nói lại bằng một ngôn ngữ đã chọn.</string>
     <string name="conversation_failure_undetermined_language">Không xác định được ngôn ngữ. Vui lòng nói lại.</string>
     <string name="conversation_failure_recognition">Không thể nhận dạng lời nói. Vui lòng nói lại rõ ràng.</string>
@@ -203,4 +205,16 @@
     <string name="conversation_recognition_install_error">Không thể mở trình cài đặt ngôn ngữ của dịch vụ nhận dạng đã chọn.</string>
     <string name="conversation_recognition_install_hint">Hãy cài đặt ngôn ngữ còn thiếu, rồi quay lại để kiểm tra trạng thái sẵn sàng.</string>
     <string name="conversation_recognition_service_unavailable">Dịch vụ nhận dạng đã chọn không khả dụng. Hãy chọn một dịch vụ đã cài đặt trong cài đặt nâng cao.</string>
+    <string name="mode_listening">Nghe</string>
+    <string name="listening_source">Ngôn ngữ nói</string>
+    <string name="listening_target">Ngôn ngữ dịch</string>
+    <string name="listening_stop">Dừng</string>
+    <string name="listening_draft">Bản nháp</string>
+    <string name="listening_clarifying">Đang làm rõ…</string>
+    <string name="listening_microphone">Micrô đang bật</string>
+    <string name="listening_latest">Đến bản mới nhất</string>
+    <string name="listening_gap">Đã bỏ qua một phần lời nói.</string>
+    <string name="listening_permission">Cho phép dùng micrô để bắt đầu.</string>
+    <string name="listening_interrupted">Phiên nghe bị gián đoạn. Hãy bắt đầu lại.</string>
+    <string name="listening_help">Đọc bản dịch khi người nói tiếp tục. Khi dừng, phần lời nói đã nhận vẫn được dịch hết. Chỉ các bản dịch gần đây còn hiển thị; không lưu hay đọc thành tiếng.</string>
 </resources>

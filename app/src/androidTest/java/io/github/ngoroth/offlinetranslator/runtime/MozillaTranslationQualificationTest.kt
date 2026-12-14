@@ -396,7 +396,8 @@ class MozillaTranslationQualificationTest {
 
     private fun assertOffline() {
         val connectivity = context.getSystemService(ConnectivityManager::class.java)
-        check(connectivity.activeNetwork == null && connectivity.allNetworks.isEmpty()) { "Disconnect every network before offline qualification" }
+        check(connectivity.activeNetwork == null) { "Disconnect every network before offline qualification" }
+        connectivity.requireNoNetworks { IllegalStateException("Disconnect every network before offline qualification") }
     }
 
     private fun validateText(text: String) {

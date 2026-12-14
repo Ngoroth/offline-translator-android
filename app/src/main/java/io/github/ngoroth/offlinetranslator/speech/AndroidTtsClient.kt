@@ -6,7 +6,6 @@ import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.os.Binder
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
@@ -203,38 +202,25 @@ private fun speechAttributes() = AudioAttributes.Builder()
 
 internal class AndroidTtsAudioFocus(context: Context) : TtsAudioFocus {
     private val manager = context.applicationContext.getSystemService(AudioManager::class.java)
-    private var listener: AudioManager.OnAudioFocusChangeListener? = null
     private var focus: AudioFocusRequest? = null
     override fun request(onLoss: () -> Unit): Boolean {
         val callback = AudioManager.OnAudioFocusChangeListener { change -> if (change < 0) onLoss() }
-        listener = callback
-        val result = if (Build.VERSION.SDK_INT >= 26) {
-            val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
-                .setAudioAttributes(speechAttributes())
-                .setAcceptsDelayedFocusGain(false)
-                .setWillPauseWhenDucked(true)
-                .setOnAudioFocusChangeListener(callback, Handler(Looper.getMainLooper()))
-                .build()
-            focus = request
-            manager.requestAudioFocus(request)
-        } else {
-            @Suppress("DEPRECATION")
-            manager.requestAudioFocus(callback, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
-        }
+        val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+            .setAudioAttributes(speechAttributes())
+            .setAcceptsDelayedFocusGain(false)
+            .setWillPauseWhenDucked(true)
+            .setOnAudioFocusChangeListener(callback, Handler(Looper.getMainLooper()))
+            .build()
+        focus = request
+        val result = manager.requestAudioFocus(request)
         return result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
     }
     override fun abandon() {
         try {
-            val result = if (Build.VERSION.SDK_INT >= 26) {
-                focus?.let(manager::abandonAudioFocusRequest)
-            } else {
-                @Suppress("DEPRECATION")
-                listener?.let(manager::abandonAudioFocus)
-            }
+            val result = focus?.let(manager::abandonAudioFocusRequest)
             check(result == null || result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) { "Speech audio focus release failed" }
         } finally {
             focus = null
-            listener = null
         }
     }
 }

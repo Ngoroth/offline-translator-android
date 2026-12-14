@@ -50,7 +50,6 @@
     <string name="conversation_preparation_missing">所选语言尚未准备就绪。</string>
     <string name="conversation_resource_ready">已就绪</string>
     <string name="conversation_permission_denied">需要麦克风权限。请点击“开始对话”重试，或在应用设置中开启权限。</string>
-    <string name="conversation_dropped">已跳过的语音：%1$d。请等待当前发言处理完成后再重复。</string>
     <string name="conversation_phase_preparing">正在启动语音资源…</string>
     <string name="conversation_capture_stopped">已停止</string>
     <string name="conversation_capture_active">可以说话</string>
@@ -75,6 +74,9 @@
     <string name="conversation_failure_preparation">无法启动语音识别或语音播放。请停止后重试；若错误持续，请准备语言资源。</string>
     <string name="conversation_failure_microphone">麦克风不可用。请关闭其他录音应用后重新开始。</string>
     <string name="conversation_failure_capture">录音失败。请检查麦克风访问权限后重新开始。</string>
+    <string name="conversation_failure_speech_too_long">已达处理上限。重新开始会清除文本。</string>
+    <string name="conversation_draining">正在识别剩余语音。请等待或点按“停止”。</string>
+    <string name="conversation_incomplete">发言不完整</string>
     <string name="conversation_failure_language">此语言未被选用于对话。请使用所选语言重复一遍。</string>
     <string name="conversation_failure_undetermined_language">无法确定语言。请重复一遍。</string>
     <string name="conversation_failure_recognition">无法识别语音。请清晰地重复一遍。</string>
@@ -203,4 +205,16 @@
     <string name="conversation_recognition_install_error">无法打开所选识别服务的语言安装程序。</string>
     <string name="conversation_recognition_install_hint">请安装缺少的语言，然后返回重新检查就绪状态。</string>
     <string name="conversation_recognition_service_unavailable">所选识别服务不可用。请在高级设置中选择已安装的服务。</string>
+    <string name="mode_listening">听译</string>
+    <string name="listening_source">讲话语言</string>
+    <string name="listening_target">翻译语言</string>
+    <string name="listening_stop">停止</string>
+    <string name="listening_draft">草稿</string>
+    <string name="listening_clarifying">正在澄清…</string>
+    <string name="listening_microphone">麦克风已开启</string>
+    <string name="listening_latest">跳至最新</string>
+    <string name="listening_gap">部分讲话已跳过。</string>
+    <string name="listening_permission">请允许使用麦克风以开始听译。</string>
+    <string name="listening_interrupted">听译已中断，请重新开始。</string>
+    <string name="listening_help">讲话时即可阅读译文。停止后仍会译完已接收的语音。仅显示最近的译文，不保存也不朗读。</string>
 </resources>

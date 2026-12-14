@@ -12,10 +12,15 @@ internal object AndroidSpeechLocales {
         "tr" to "tr-TR", "fr" to "fr-FR", "hi" to "hi-IN", "ja" to "ja-JP",
         "nl" to "nl-NL",
     )
+    fun supportsRecognition(language: LanguageId): Boolean = language.value in recognitionTags
+    fun isRecognitionTag(tag: String): Boolean = recognitionTags.containsValue(tag)
     fun recognition(language: LanguageId): String = recognitionTags.getValue(language.value)
+
+    fun supportsOutput(language: LanguageId): Boolean = language.value == "zh" || language.value in recognitionTags
     fun output(language: LanguageId): Locale = Locale.forLanguageTag(
         if (language.value == "zh") "zh-Hans-CN" else recognition(language),
     )
+
     fun source(tag: String): LanguageId? {
         if (tag.isBlank() || tag.length > 128 || !TAG.matches(tag)) return null
         val locale = Locale.forLanguageTag(tag)

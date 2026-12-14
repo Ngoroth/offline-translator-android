@@ -27,6 +27,116 @@ import java.util.concurrent.atomic.AtomicInteger
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class RuntimeOwnerTest {
+    @Test fun pipelineObservationKeepsRawDelegatesAndSingleTeardownWithoutChangingOrdinaryTurns() = runTest {
+        for (observe in listOf(false, true)) {
+            val translationReturned = CompletableDeferred<Unit>()
+            val releaseTranslation = CompletableDeferred<Unit>()
+            val playbackObserved = CompletableDeferred<SpeechPlaybackStart>()
+            val releaseOutput = CompletableDeferred<Unit>()
+            val config = AppSettings().conversationConfig()
+            val pair = config.pairs.first()
+            val capture = SelectedCapture()
+            val recognition = SelectedRecognition().apply {
+                readinessState.value = SpeechRecognitionReadiness.READY
+                utterance = RecognizedUtterance(pair, "Source phrase")
+            }
+            val translationRequests = mutableListOf<Pair<LanguagePair, String>>()
+            val outputRequests = mutableListOf<Pair<LanguageId, String>>()
+            var translationCloses = 0
+            var outputCloses = 0
+            val start = SpeechPlaybackStart(null, measured = false)
+            val rawTranslation = object : TranslationEngine {
+                override val preparation = MutableStateFlow(TranslationPreparationState(TranslationPreparationPhase.READY))
+                override suspend fun modelAvailability() = ModelAvailability.READY
+                override suspend fun prepare() = ModelAvailability.READY
+                override suspend fun translate(pair: LanguagePair, text: String): String {
+                    translationRequests += pair to text
+                    return "Translated phrase"
+                }
+                override fun close() { translationCloses++ }
+            }
+            val rawOutput = object : ConversationSpeechOutput {
+                override suspend fun readiness() = SpeechOutputReadiness.READY
+                override suspend fun prepare() = Unit
+                override suspend fun speak(language: LanguageId, text: String, onPlaybackStarted: (SpeechPlaybackStart) -> Unit) {
+                    outputRequests += language to text
+                    onPlaybackStarted(start)
+                }
+                override fun interruptCurrent() = Unit
+                override fun throwIfReleaseFailed() = Unit
+                override fun close() { outputCloses++ }
+            }
+            val decorators = if (!observe) null else ConversationDelegateDecorators(
+                translation = { actual ->
+                    object : TranslationEngine by actual {
+                        override suspend fun translate(pair: LanguagePair, text: String): String {
+                            val translated = actual.translate(pair, text)
+                            translationReturned.complete(Unit)
+                            releaseTranslation.await()
+                            return translated
+                        }
+                        override suspend fun closeAndJoin() = error("Owner must close the raw translation delegate")
+                    }
+                },
+                output = { actual ->
+                    object : ConversationSpeechOutput by actual {
+                        override suspend fun speak(
+                            language: LanguageId, text: String, onPlaybackStarted: (SpeechPlaybackStart) -> Unit,
+                        ) {
+                            actual.speak(language, text) {
+                                onPlaybackStarted(it)
+                                playbackObserved.complete(it)
+                            }
+                            releaseOutput.await()
+                        }
+                        override suspend fun closeAndJoin() = error("Owner must close the raw speech output delegate")
+                    }
+                },
+            )
+            val owner = ConversationRuntimeOwner(config, NativeResources().apply { ready = true }, capture, recognition,
+                rawTranslation, rawOutput, CoroutineScope(coroutineContext + SupervisorJob()), delegateDecorators = decorators)
+            try {
+                assertSame(rawTranslation, owner.translation)
+                assertSame(rawOutput, owner.output)
+                assertTrue(owner.pipeline.start())
+                runCurrent()
+                capture.emit()
+                runCurrent()
+                assertEquals(listOf(pair to "Source phrase"), translationRequests)
+                if (observe) {
+                    assertTrue(translationReturned.isCompleted)
+                    assertEquals(ConversationPhase.TRANSLATING, owner.pipeline.state.value.phase)
+                    assertFalse(owner.pipeline.state.value.captureActive)
+                    assertTrue(outputRequests.isEmpty())
+                    releaseTranslation.complete(Unit)
+                    runCurrent()
+                    assertTrue(playbackObserved.isCompleted)
+                    assertSame(start, playbackObserved.await())
+                    assertEquals(ConversationPhase.SPEAKING, owner.pipeline.state.value.phase)
+                    assertFalse(owner.pipeline.state.value.captureActive)
+                    assertEquals(1, capture.starts)
+                    releaseOutput.complete(Unit)
+                    runCurrent()
+                }
+                assertEquals(listOf(pair.target to "Translated phrase"), outputRequests)
+                val settled = owner.pipeline.state.value
+                assertTrue(settled.captureActive)
+                assertEquals(2, capture.starts)
+                assertEquals(ConversationTranscriptStatus.COMPLETE, settled.transcripts.single().status)
+                assertEquals("Translated phrase", settled.transcripts.single().translation)
+                assertEquals(0, translationCloses)
+                assertEquals(0, outputCloses)
+            } finally {
+                releaseTranslation.complete(Unit)
+                releaseOutput.complete(Unit)
+                owner.closeAndJoin().getOrThrow()
+            }
+            owner.closeAndJoin().getOrThrow()
+            assertEquals(1, translationCloses)
+            assertEquals(1, outputCloses)
+        }
+    }
+
     @Test fun liveOutputPatchRetainsActiveOwnerAndDoesNotOpenGeneralSettingsGate() = runTest {
         val observation = SupervisorJob()
         val controller = RuntimeOwnerController(CoroutineScope(coroutineContext + observation))
@@ -149,6 +259,151 @@ class RuntimeOwnerTest {
             liveOwners.decrementAndGet()
             Result.success(Unit)
         }
+    }
+
+    @Test fun queuedInitialMountCannotInterruptANewerOwnerOrAnInactiveSurface() = runTest {
+        val controller = RuntimeOwnerController(backgroundScope)
+        val live = AtomicInteger()
+        val peak = AtomicInteger()
+        val first = controller.replace { LeaseOwner(1, live, peak) }
+        val observed = controller.ownershipVersion.value
+        val gate = CompletableDeferred<Unit>()
+        val holding = launch(start = CoroutineStart.UNDISPATCHED) { controller.use(first) { gate.await() } }
+        var active = true
+        val stale = async(start = CoroutineStart.UNDISPATCHED) {
+            controller.open<LeaseOwner>(observed, { active }) { error("Inactive factory") }
+        }
+        val successor = async(start = CoroutineStart.UNDISPATCHED) {
+            controller.open(observed, { true }) { LeaseOwner(2, live, peak) }
+        }
+        val late = async(start = CoroutineStart.UNDISPATCHED) {
+            controller.open<LeaseOwner>(observed, { true }) { error("Displaced factory") }
+        }
+        active = false
+        gate.complete(Unit)
+        holding.join()
+        assertNull(stale.await())
+        val current = requireNotNull(successor.await())
+        assertNull(late.await())
+        assertEquals(1, first.interrupts.get())
+        assertEquals(0, current.interrupts.get())
+        assertTrue(controller.isCurrent(current))
+        assertEquals(1, peak.get())
+        controller.closeAndJoin()
+    }
+
+    @Test fun revokedOrCancelledBuildIsNeverPublishedAndSuccessorWaitsForActualRelease() = runTest {
+        for (cancel in listOf(false, true)) {
+            val controller = RuntimeOwnerController(backgroundScope)
+            val live = AtomicInteger()
+            val peak = AtomicInteger()
+            val built = CompletableDeferred<LeaseOwner>()
+            val finish = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            var active = true
+            val opening = async {
+                controller.createIfUnowned({ active }) {
+                    val owner = LeaseOwner(1, live, peak, release)
+                    built.complete(owner)
+                    withContext(NonCancellable) { finish.await() }
+                    owner
+                }
+            }
+            val stale = built.await()
+            val queued = async(start = CoroutineStart.UNDISPATCHED) {
+                controller.createIfUnowned({ true }) { LeaseOwner(2, live, peak) }
+            }
+            if (cancel) opening.cancel() else active = false
+            finish.complete(Unit)
+            stale.closeStarted.await()
+            assertEquals(0L, controller.ownershipVersion.value)
+            assertFalse(queued.isCompleted)
+            assertFalse(controller.isCurrent(stale))
+            release.complete(Unit)
+            if (cancel) opening.cancelAndJoin() else assertNull(opening.await())
+            assertTrue(controller.isCurrent(requireNotNull(queued.await())))
+            assertEquals(1, stale.closeAttempts.get())
+            assertEquals(1, peak.get())
+            controller.closeAndJoin()
+            assertEquals(0, live.get())
+        }
+    }
+
+    @Test fun staleFactoryResultOrFailureCannotPublishBackToTheRoute() = runTest {
+        for (fail in listOf(true, false)) {
+            val controller = RuntimeOwnerController(backgroundScope)
+            val transition = RuntimeOwnerTransition(controller)
+            var fresh = true
+            val ready = CompletableDeferred<Unit>()
+            val resume = CompletableDeferred<Unit>()
+            val owner = TestOwner(1)
+            val opening = launch {
+                transition.open({ fresh }, {}, { observed ->
+                    val built = if (fail) null else controller.open(observed, { fresh }) { owner }
+                    ready.complete(Unit)
+                    resume.await()
+                    if (fail) error("Delayed factory failure")
+                    built
+                }, { throw AssertionError("Stale publication") }, { throw AssertionError("Stale error") })
+            }
+            ready.await()
+            fresh = false
+            resume.complete(Unit)
+            opening.join()
+            assertEquals(!fail, owner.closed)
+            assertFalse(controller.isCurrent(owner))
+            controller.closeAndJoin()
+        }
+    }
+
+    @Test fun cancellationDuringPairDisposalOrAStaleSaveNeverPublishesAnError() = runTest {
+        for (cancel in listOf(false, true)) {
+            val controller = RuntimeOwnerController(backgroundScope)
+            val transition = RuntimeOwnerTransition(controller)
+            val close = CompletableDeferred<Unit>()
+            val original = controller.replace { LeaseOwner(1, AtomicInteger(), AtomicInteger(), close) }
+            var fresh = true
+            var saves = 0
+            val saving = CompletableDeferred<Unit>()
+            val finish = CompletableDeferred<Unit>()
+            val change = launch(start = CoroutineStart.UNDISPATCHED) {
+                transition.changeLanguagePair({ fresh }, { controller.release(original) }, {
+                    controller.saveIfUnowned {
+                        saves++
+                        saving.complete(Unit)
+                        finish.await()
+                        error("Stale write failure")
+                    }
+                }, { throw AssertionError("Reported stale failure") })
+            }
+            original.closeStarted.await()
+            if (cancel) change.cancel()
+            assertFalse(change.isCompleted)
+            close.complete(Unit)
+            if (!cancel) { saving.await(); fresh = false; finish.complete(Unit) }
+            change.join()
+            assertTrue(original.closed)
+            assertEquals(if (cancel) 0 else 1, saves)
+            assertFalse(controller.teardownFailed.value)
+            controller.closeAndJoin()
+        }
+    }
+
+    @Test fun failedUnpublishedReleaseBlocksAllFurtherOwnersAndPreservesIdentity() = runTest {
+        val controller = RuntimeOwnerController(backgroundScope)
+        val failure = IllegalStateException("Lease release failed")
+        var active = true
+        val error = runCatching {
+            controller.createIfUnowned({ active }) {
+                active = false
+                LeaseOwner(1, AtomicInteger(), AtomicInteger(), closeFailure = failure)
+            }
+        }.exceptionOrNull()
+        assertSame(failure, error)
+        assertTrue(controller.teardownFailed.value)
+        assertFalse(controller.saveIfUnowned { error("Unexpected save") })
+        assertSame(failure, runCatching { controller.replace { TestOwner(2) } }.exceptionOrNull())
+        assertSame(failure, runCatching { controller.closeAndJoin() }.exceptionOrNull())
     }
 
     @Test
@@ -1075,6 +1330,50 @@ class RuntimeOwnerTest {
         }
     }
 
+    @Test fun failedRecognitionReleaseAfterReadFailureDrainPermanentlyBlocksSuccessorConstruction() = runTest {
+        val controller = RuntimeOwnerController(backgroundScope)
+        val native = NativeResources().apply { ready = true }
+        val capture = SelectedCapture()
+        val failure = IllegalStateException("Recognition release failed")
+        val recognition = SelectedRecognition().apply {
+            readinessState.value = SpeechRecognitionReadiness.READY
+            recognitionGate = CompletableDeferred()
+            releaseFailure = failure
+            utterance = RecognizedUtterance(LanguagePair(LanguageCatalog.ENGLISH, LanguageCatalog.RUSSIAN), "late")
+        }
+        val owner = controller.replace {
+            conversationOwner(native, recognition, CoroutineScope(coroutineContext + SupervisorJob()), capture)
+        }
+        try {
+            owner.pipeline.start()
+            runCurrent()
+            capture.failWithTail()
+            runCurrent()
+            assertEquals(ConversationPhase.DRAINING, owner.pipeline.state.value.phase)
+            assertTrue(recognition.recognitionStarted.isCompleted)
+            assertFalse(controller.saveIfIdle({ true }) { error("Drain admitted settings") })
+            var built = false
+            val replacement = async { runCatching { controller.replace { built = true; TestOwner(2) } }.exceptionOrNull() }
+            runCurrent()
+            assertFalse(replacement.isCompleted)
+            assertFalse(recognition.releaseStarted.isCompleted)
+            recognition.recognitionGate!!.complete(Unit)
+            assertSame(failure, replacement.await())
+            assertFalse(built)
+            assertTrue(owner.pipeline.state.value.transcripts.isEmpty())
+            assertTrue(controller.teardownFailed.value)
+            assertTrue(controller.busy.value)
+            assertSame(failure, owner.closeAndJoin().exceptionOrNull())
+            assertSame(failure, runCatching { controller.replace { built = true; TestOwner(3) } }.exceptionOrNull())
+            assertFalse(built)
+            assertEquals(1, recognition.closes)
+            assertEquals(1, native.closes)
+        } finally {
+            recognition.recognitionGate!!.complete(Unit)
+            owner.closeAndJoin()
+        }
+    }
+
     private class NativeResources : ConversationModelRepository {
         var ready = false
         var installations = 0
@@ -1093,6 +1392,10 @@ class RuntimeOwnerTest {
         var checkGate: CompletableDeferred<Unit>? = null
         var releaseGate: CompletableDeferred<Unit>? = null
         var installFailure: Throwable? = null
+        var utterance: RecognizedUtterance? = null
+        var recognitionGate: CompletableDeferred<Unit>? = null
+        val recognitionStarted = CompletableDeferred<Unit>()
+        var releaseFailure: Throwable? = null
         val releaseStarted = CompletableDeferred<Unit>()
         override suspend fun readiness(): SpeechRecognitionReadiness { checkGate?.await(); return readinessState.value }
         override suspend fun install() {
@@ -1101,14 +1404,28 @@ class RuntimeOwnerTest {
             readinessState.value = SpeechRecognitionReadiness.READY
         }
         override suspend fun prepare() { check(readiness() == SpeechRecognitionReadiness.READY) }
-        override suspend fun recognize(segment: SpeechSegment): RecognizedUtterance = error("No segment in readiness tests")
+        override suspend fun recognize(segment: SpeechSegment): RecognizedUtterance {
+            recognitionStarted.complete(Unit)
+            withContext(NonCancellable) { recognitionGate?.await() }
+            return utterance ?: error("No segment in readiness tests")
+        }
         override fun close() = error("Owner must await release")
-        override suspend fun closeAndJoin() { releaseStarted.complete(Unit); releaseGate?.await(); closes++ }
+        override suspend fun closeAndJoin() {
+            releaseStarted.complete(Unit)
+            releaseGate?.await()
+            closes++
+            releaseFailure?.let { throw it }
+        }
     }
 
     private class SelectedCapture : SpeechCaptureEngine {
         var starts = 0
-        override suspend fun start(listener: SpeechCaptureListener) { starts++ }
+        private lateinit var listener: SpeechCaptureListener
+        override suspend fun start(listener: SpeechCaptureListener) { starts++; this.listener = listener }
+        fun emit() = listener.onSegment(SpeechSegment.fromPcm(shortArrayOf(1)))
+        fun failWithTail() = (listener as ConversationSpeechCaptureListener).onTerminal(
+            0, SpeechSegment.fromPcm(shortArrayOf(1)), failure = ConversationFailure.CAPTURE_FAILED,
+        )
         override fun interruptCurrent() = Unit
         override suspend fun stop(flush: Boolean): SpeechSegment? = null
         override fun close() = Unit

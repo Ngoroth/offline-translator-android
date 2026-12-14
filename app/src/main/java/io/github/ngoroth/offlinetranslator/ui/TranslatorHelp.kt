@@ -42,6 +42,7 @@ fun TranslatorHelp(
     provider: TranslationProviderDescriptor?,
     onOpenUri: ((String) -> Unit)? = null,
     activeProvider: TranslationProviderDescriptor? = provider,
+    listening: Boolean = false,
 ) {
     var helpOpen by rememberSaveable { mutableStateOf(false) }
     val termsIdentity = if (activeProvider?.id == "tencent") activeProvider.termsUrl else activeProvider?.id
@@ -72,10 +73,10 @@ fun TranslatorHelp(
                     Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Text(stringResource(if (conversation) R.string.help_conversation else R.string.help_text))
+                    Text(stringResource(if (listening) R.string.listening_help else if (conversation) R.string.help_conversation else R.string.help_text))
                     Text(stringResource(when (provider?.id) {
                         "tencent" -> R.string.tencent_model_explanation
-                        "mozilla" -> R.string.mozilla_model_explanation
+                        "mozilla" -> if (listening) R.string.mozilla_model_download_hint else R.string.mozilla_model_explanation
                         else -> R.string.help_preparation
                     }))
                     Text(stringResource(R.string.provider_privacy))

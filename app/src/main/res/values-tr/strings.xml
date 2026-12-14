@@ -50,7 +50,6 @@
     <string name="conversation_preparation_missing">Seçilen diller hazır değil.</string>
     <string name="conversation_resource_ready">Hazır</string>
     <string name="conversation_permission_denied">Mikrofon izni gerekiyor. Tekrar denemek için Konuşmayı başlat düğmesine dokunun veya uygulama ayarlarında izin verin.</string>
-    <string name="conversation_dropped">Atlanan konuşmalar: %1$d. Geçerli konuşma sırasının bitmesini bekleyip tekrar söyleyin.</string>
     <string name="conversation_phase_preparing">Konuşma kaynakları başlatılıyor…</string>
     <string name="conversation_capture_stopped">Durduruldu</string>
     <string name="conversation_capture_active">Konuşabilirsiniz</string>
@@ -75,6 +74,9 @@
     <string name="conversation_failure_preparation">Konuşma tanıma veya sesli okuma başlatılamadı. Durdurup yeniden deneyin; hata sürerse dilleri hazırlayın.</string>
     <string name="conversation_failure_microphone">Mikrofon kullanılamıyor. Diğer kayıt uygulamalarını kapatıp yeniden başlatın.</string>
     <string name="conversation_failure_capture">Kayıt başarısız oldu. Mikrofon erişimini kontrol edip yeniden başlatın.</string>
+    <string name="conversation_failure_speech_too_long">İşleme sınırına ulaşıldı. Yeniden başlatınca metin silinir.</string>
+    <string name="conversation_draining">Konuşma tanıma sürüyor. Bekleyin veya Durdur’a dokunun.</string>
+    <string name="conversation_incomplete">Eksik ifade</string>
     <string name="conversation_failure_language">Bu dil konuşma için seçilmemiş. Lütfen seçilen bir dilde tekrar söyleyin.</string>
     <string name="conversation_failure_undetermined_language">Dil belirlenemedi. Lütfen tekrar söyleyin.</string>
     <string name="conversation_failure_recognition">Konuşma tanınamadı. Lütfen anlaşılır biçimde tekrar söyleyin.</string>
@@ -203,4 +205,16 @@
     <string name="conversation_recognition_install_error">Seçilen tanıma hizmetinin dil yükleyicisi açılamadı.</string>
     <string name="conversation_recognition_install_hint">Eksik dili yükleyin, ardından hazır olma durumunu yeniden kontrol etmek için geri dönün.</string>
     <string name="conversation_recognition_service_unavailable">Seçilen tanıma hizmeti kullanılamıyor. Gelişmiş ayarlardan yüklü bir hizmet seçin.</string>
+    <string name="mode_listening">Dinle</string>
+    <string name="listening_source">Konuşma dili</string>
+    <string name="listening_target">Çeviri dili</string>
+    <string name="listening_stop">Dur</string>
+    <string name="listening_draft">Taslak</string>
+    <string name="listening_clarifying">Netleştiriliyor…</string>
+    <string name="listening_microphone">Mikrofon açık</string>
+    <string name="listening_latest">En sona git</string>
+    <string name="listening_gap">Konuşmanın bir bölümü atlandı.</string>
+    <string name="listening_permission">Başlamak için mikrofona izin verin.</string>
+    <string name="listening_interrupted">Dinleme kesildi. Yeniden başlatın.</string>
+    <string name="listening_help">Konuşmacı devam ederken çeviriyi okuyun. Durdurduğunuzda alınan konuşma çevrilir. Yalnızca son çeviriler burada kalır; hiçbir şey kaydedilmez veya seslendirilmez.</string>
 </resources>

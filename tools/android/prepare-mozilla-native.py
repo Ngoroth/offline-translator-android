@@ -15,8 +15,11 @@ import stat
 import struct
 import subprocess
 import tarfile
+import tempfile
 import urllib.request
 import zipfile
+
+from native_debug_symbols import MOZILLA_MEMBERS, verify_elf_pair, verify_symbol_sidecar, write_symbol_sidecar
 
 ROOT = Path(__file__).resolve().parents[2]
 ARTIFACT = "mozilla-native-8eada038-r2"
@@ -44,6 +47,7 @@ def native_inputs(root: Path) -> dict[str, str]:
         "engine-mozilla/src/main/java/io/github/ngoroth/offlinetranslator/mozilla/MozillaNativeRuntime.kt",
         "tools/android/prepare-mozilla-native.py", "tools/android/prepare-mozilla-native.ps1",
         "tools/android/mozilla-native-tools.json", "tools/android/test_mozilla_native_preparation.py")]
+    paths.append(root / "tools/android/native_debug_symbols.py")
     return {path.relative_to(root).as_posix(): sha256(path)
             for path in sorted(paths) if path.is_file()}
 
@@ -152,6 +156,7 @@ def verify(root: Path = ROOT) -> dict[str, str]:
                 observed = elf_inventory(zipped.read(f"jni/{abi}/libmozilla_jni.so"), abi)
                 if any(saved[f"elf.{abi}.{key}"] != value for key, value in observed.items()):
                     raise ValueError("ELF receipt mismatch")
+        verify_symbol_sidecar(archive.with_suffix(".symbols.zip"), MOZILLA_MEMBERS, saved)
         return saved
     except (OSError, KeyError, ValueError, struct.error, zipfile.BadZipFile) as error:
         raise RuntimeError(f"Mozilla native verification failed: {error}. {INSTRUCTIONS}") from error
@@ -339,7 +344,7 @@ def prepare(args: argparse.Namespace) -> None:
     cache = args.cache.resolve()
     cache.mkdir(parents=True, exist_ok=True)
     import fcntl
-    with (cache / "prepare.lock").open("w") as lock:
+    with (cache / "prepare.lock").open("w") as lock, tempfile.TemporaryDirectory(dir=cache) as temporary:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         source = source_snapshot(manifest, cache, args.source_repository)
         receipt = {"schema": "1", "mozilla.commit": manifest["mozilla_commit"],
@@ -364,6 +369,9 @@ def prepare(args: argparse.Namespace) -> None:
         receipt["source.pcre2.tree.sha256"] = tree_digest(pcre)
         tools = {name: tool(manifest[name], cache, args.installed_tools) for name in ("ndk", "cmake", "ninja")}
         ndk = tools["ndk"]
+        llvm_bin = ndk / "toolchains/llvm/prebuilt/linux-x86_64/bin"
+        scratch = Path(temporary)
+        symbol_root = scratch / "symbols"
         cmake = tools["cmake"] / "bin/cmake"
         ninja = tools["ninja"] / "ninja"
         if run([str(cmake), "--version"]).splitlines()[0] != "cmake version 4.2.3" or run([str(ninja), "--version"]) != "1.13.2":
@@ -398,9 +406,13 @@ def prepare(args: argparse.Namespace) -> None:
             receipt[f"symbols.{abi}.unstripped.path"] = str(library)
             receipt[f"symbols.{abi}.unstripped.sha256"] = sha256(library)
             receipt[f"symbols.{abi}.unstripped.bytes"] = str(library.stat().st_size)
+            symbols = symbol_root / abi / library.name
+            symbols.parent.mkdir(parents=True)
+            run([str(llvm_bin / "llvm-objcopy"), "--strip-debug", str(library), str(symbols)])
             stripped = cache / f"libmozilla_jni.{abi}.stripped.so"
             shutil.copyfile(library, stripped)
-            run([str(ndk / "toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"), "--strip-unneeded", str(stripped)])
+            run([str(llvm_bin / "llvm-strip"), "--strip-unneeded", str(stripped)])
+            verify_elf_pair(llvm_bin, abi, stripped, symbols, scratch)
             data = stripped.read_bytes()
             receipt.update({f"elf.{abi}.{key}": value for key, value in elf_inventory(data, abi).items()})
             members[f"jni/{abi}/libmozilla_jni.so"] = data
@@ -423,6 +435,10 @@ def prepare(args: argparse.Namespace) -> None:
         with zipfile.ZipFile(archive, "w") as packed:
             for name, value in sorted(members.items()):
                 zip_member(packed, name, value)
+        sidecar = output / f"{ARTIFACT}.symbols.zip"
+        partial_symbols = sidecar.with_suffix(".zip.partial")
+        write_symbol_sidecar(partial_symbols, symbol_root, MOZILLA_MEMBERS)
+        receipt.update({"symbols.sha256": sha256(partial_symbols), "symbols.bytes": str(partial_symbols.stat().st_size)})
         receipt.update({"aar.sha256": sha256(archive), "aar.bytes": str(archive.stat().st_size),
                         "inputs.sha256": inventory_digest(initial)})
         receipt.update({"input." + name: value for name, value in initial.items()})
@@ -431,6 +447,7 @@ def prepare(args: argparse.Namespace) -> None:
         saved.write_text("".join(f"{key}={value}\n" for key, value in sorted(receipt.items())), encoding="ascii")
         sources.replace(output / f"{ARTIFACT}.sources.tar.gz")
         archive.replace(output / f"{ARTIFACT}.aar")
+        partial_symbols.replace(sidecar)
         saved.replace(output / f"{ARTIFACT}.receipt.properties")
         verify()
         print(json.dumps({"aar": str(output / f"{ARTIFACT}.aar"), **receipt}, indent=2), flush=True)

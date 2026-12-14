@@ -12,6 +12,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ngoroth.offlinetranslator.core.*
 import io.github.ngoroth.offlinetranslator.runtime.AppRuntime
+import io.github.ngoroth.offlinetranslator.runtime.RuntimeOwnerTransition
+import io.github.ngoroth.offlinetranslator.runtime.ConversationDelegateDecorators
 import io.github.ngoroth.offlinetranslator.speechmodels.SpeechModelStore
 import io.github.ngoroth.offlinetranslator.speech.AndroidRecognitionDataInstaller
 import kotlinx.coroutines.*
@@ -20,15 +22,17 @@ import io.github.ngoroth.offlinetranslator.ui.ScreenAwake
 
 
 @Composable
-fun ConversationRoute(
+internal fun ConversationRoute(
     captureFactory: (SpeechModelStore, ConversationSessionConfig) -> SpeechCaptureEngine =
         AppRuntime.get(LocalContext.current).conversationCaptureFactory,
+    homeControls: @Composable () -> Unit,
     onLanguageTransitionChanged: (Boolean) -> Unit = {},
     onOpenText: () -> Unit = {},
     onOpenAdvancedSettings: () -> Unit = {},
     screenAwake: ScreenAwake? = null,
     isActiveSurface: () -> Boolean = { true },
     surfaceVersion: () -> Long = { 0L },
+    delegateDecorators: ConversationDelegateDecorators? = null,
 ) {
     val context = LocalContext.current
     val runtime = remember(context.applicationContext) { AppRuntime.get(context.applicationContext) }
@@ -52,7 +56,10 @@ fun ConversationRoute(
     fun captureSurface() = ConversationSurfaceRequest({ activeSurface() }, { currentSurfaceVersion() })
     var viewModel by remember { mutableStateOf<ConversationViewModel?>(null) }
     var changing by remember { mutableStateOf(false) }
-    var guardedCreation by remember { mutableStateOf(false) }
+    val transition = remember(runtime) { RuntimeOwnerTransition(runtime.owners) }
+    val generation = currentSurfaceVersion()
+    var foregroundGeneration by remember { mutableLongStateOf(0L) }
+    val openingGeneration = foregroundGeneration
     var languageError by remember { mutableStateOf<ConversationLanguageChangeError?>(null) }
     var failedOpenConfig by remember { mutableStateOf<ConversationSessionConfig?>(null) }
     var installError by remember { mutableStateOf(false) }
@@ -67,8 +74,15 @@ fun ConversationRoute(
     var speechOutputSaveError by remember { mutableStateOf(false) }
     var foreground by remember { mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) }
 
-    LaunchedEffect(config, conversationProblem, loaded, changing, teardownFailed, foreground, captureFactory, ownershipVersion) {
-        if (changing || !foreground) return@LaunchedEffect
+    fun active() = mounted && foreground && lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) &&
+        activeSurface() && currentSurfaceVersion() == generation && openingGeneration == foregroundGeneration
+    fun current() = runtime.isFresh(::active) {
+        if (config != null) runtime.matches(it, config) else it.copy(speechOutputEnabled = true) == structuralSettings
+    }
+
+    LaunchedEffect(config, conversationProblem, loaded, changing, teardownFailed, foreground, captureFactory,
+        ownershipVersion, activeSurface(), generation, openingGeneration) {
+        if (changing || !active()) return@LaunchedEffect
         if (!loaded || config == null || conversationProblem != null || teardownFailed) {
             val old = viewModel
             viewModel = null
@@ -81,41 +95,22 @@ fun ConversationRoute(
             }
             return@LaunchedEffect
         }
-        val latestSettings = runtime.settings.state.value.settings ?: return@LaunchedEffect
-        if (!runtime.matches(latestSettings, config)) return@LaunchedEffect
-        if (languageError == ConversationLanguageChangeError.OPEN && failedOpenConfig == config) return@LaunchedEffect
-        if (viewModel?.let { runtime.matches(latestSettings, it.config) && it.hasCurrentOwner } == true) return@LaunchedEffect
+        if (languageError == ConversationLanguageChangeError.OPEN &&
+            failedOpenConfig?.let { runtime.matches(settings, it) } == true) return@LaunchedEffect
+        if (viewModel?.let { runtime.matches(settings, it.config) && it.hasCurrentOwner } == true) return@LaunchedEffect
         val old = viewModel
-        viewModel = null
-        try {
-            old?.disposeAndJoin()
-            coroutineContext.ensureActive()
-            val currentSettings = runtime.settings.state.value.settings ?: return@LaunchedEffect
-            if (!runtime.matches(currentSettings, config)) return@LaunchedEffect
-            val owner = if (guardedCreation) runtime.createConversationOwnerIfUnowned(config, captureFactory)
-                else runtime.createConversationOwner(config, captureFactory)
-            if (owner != null) {
-                guardedCreation = true
+        transition.open(
+            isFresh = ::current,
+            dispose = { viewModel = null; old?.disposeAndJoin() },
+            create = { observed -> runtime.openConversationOwner(config, delegateDecorators, captureFactory, observed, ::active) },
+            publish = { owner ->
                 viewModel = ConversationViewModel(owner, runtime.owners,
                     saveSpeechOutput = { enabled, fresh -> runtime.saveSpeechOutput(owner, enabled, fresh) },
                     speechOutputProblem = { runtime.speechOutputProblem(owner.config) }, screenAwake = screenAwake)
                 if (languageError == ConversationLanguageChangeError.OPEN) languageError = null
-            } else {
-                val currentSettings = runtime.settings.state.value.settings ?: return@LaunchedEffect
-                if (!runtime.matches(currentSettings, config)) return@LaunchedEffect
-                failedOpenConfig = config
-                languageError = ConversationLanguageChangeError.OPEN
-            }
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            if (!runtime.owners.teardownFailed.value) {
-                val currentSettings = runtime.settings.state.value.settings ?: return@LaunchedEffect
-                if (!runtime.matches(currentSettings, config)) return@LaunchedEffect
-            }
-            languageError = if (runtime.owners.teardownFailed.value) ConversationLanguageChangeError.TEARDOWN else ConversationLanguageChangeError.OPEN
-            if (languageError == ConversationLanguageChangeError.OPEN) failedOpenConfig = config
-        }
+            },
+            unavailable = { failedOpenConfig = config; languageError = ConversationLanguageChangeError.OPEN },
+        )
     }
     DisposableEffect(Unit) {
         onDispose {
@@ -129,12 +124,8 @@ fun ConversationRoute(
             transitionCallback(false)
         }
     }
-    fun isFresh(vm: ConversationViewModel): Boolean {
-        val latest = runtime.settings.state.value
-        return activeSurface() && mounted && foreground && lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) &&
-            !changing && !runtime.owners.teardownFailed.value && viewModel === vm && vm.hasCurrentOwner &&
-            !latest.loading && !latest.loadError && latest.settings?.let { runtime.matches(it, vm.config) } == true
-    }
+    fun isFresh(vm: ConversationViewModel) = !changing && viewModel === vm && vm.hasCurrentOwner &&
+        runtime.isFresh(::active) { runtime.matches(it, vm.config) }
 
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         val requested = pendingStart
@@ -157,6 +148,9 @@ fun ConversationRoute(
                 Lifecycle.Event.ON_START -> { foreground = true; currentVm?.enterForeground() }
                 Lifecycle.Event.ON_STOP -> {
                     foreground = false
+                    foregroundGeneration++
+                    pendingStart = null
+                    pendingStartSurface = null
                     installRequest = null
                     installJob?.cancel()
                     transitionJob?.cancel()
@@ -174,15 +168,12 @@ fun ConversationRoute(
         }
     }
     val selectPair: (LanguagePair) -> Unit = select@{ selected ->
-        val latest = runtime.settings.state.value.settings ?: return@select
         val vm = viewModel
         val preparing = vm?.preparation?.value in setOf(ConversationPreparation.CHECKING, ConversationPreparation.INSTALLING, ConversationPreparation.TRANSLATION)
-        if (!mounted || !loaded || !foreground || changing || teardownFailed || preparing ||
-            runtime.owners.artifactUpdateReserved.value || latest.languagePair != settings.languagePair ||
-            selected == latest.languagePair || selected.source == selected.target ||
-            LanguageCatalog.find(selected.source) == null || LanguageCatalog.find(selected.target) == null ||
-            (vm != null && (!vm.hasCurrentOwner || !runtime.matches(latest, vm.config)))) return@select
-        guardedCreation = true
+        if (!current() || changing || preparing || !runtime.canSelectPair(settings.languagePair, selected) ||
+            (vm != null && (!vm.hasCurrentOwner || !runtime.matches(settings, vm.config)))) return@select
+        pendingStart = null
+        pendingStartSurface = null
         changing = true
         languageError = null
         installError = false
@@ -192,15 +183,12 @@ fun ConversationRoute(
         transitionCallback(true)
         transitionJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
-                withContext(NonCancellable) { vm?.disposeAndJoin() }
-                if (viewModel === vm) viewModel = null
-                coroutineContext.ensureActive()
-                if (!mounted || !foreground) return@launch
-                if (!runtime.updateLanguagePair(latest.languagePair, selected)) languageError = ConversationLanguageChangeError.SAVE
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                if (mounted) languageError = if (runtime.owners.teardownFailed.value) ConversationLanguageChangeError.TEARDOWN else ConversationLanguageChangeError.SAVE
+                transition.changeLanguagePair(
+                    isFresh = ::current,
+                    dispose = { vm?.disposeAndJoin() },
+                    save = { runtime.updateLanguagePair(settings.languagePair, selected, ::current) },
+                    saveFailed = { languageError = ConversationLanguageChangeError.SAVE },
+                )
             } finally {
                 if (viewModel === vm) viewModel = null
                 if (mounted) { changing = false; transitionCallback(false) }
@@ -214,7 +202,8 @@ fun ConversationRoute(
     val state = shown?.state?.collectAsStateWithLifecycle()?.value ?: ConversationState()
     val statuses = shown?.modelStatuses?.collectAsStateWithLifecycle()?.value ?: emptyList()
     val downloadPackages = shown?.downloadPackages?.collectAsStateWithLifecycle()?.value ?: emptyList()
-    val preparation = shown?.preparation?.collectAsStateWithLifecycle()?.value ?: ConversationPreparation.CHECKING
+    val preparation = shown?.preparation?.collectAsStateWithLifecycle()?.value
+        ?: if (conversationProblem != null) ConversationPreparation.IDLE else ConversationPreparation.CHECKING
     val ready = shown?.ready?.collectAsStateWithLifecycle()?.value ?: false
     val permissionDenied = shown?.permissionDenied?.collectAsStateWithLifecycle()?.value ?: false
     val outputReadiness = shown?.outputReadiness?.collectAsStateWithLifecycle()?.value
@@ -231,6 +220,7 @@ fun ConversationRoute(
             runtime.conversationProblems(settings.copy(speechRecognitionBackend = SpeechRecognitionBackend.WHISPER)).isEmpty()
     }
     ConversationScreen(
+        homeControls = homeControls,
         state = state, models = statuses, downloadPackages = downloadPackages, preparation = preparation,
         ready = ready && installRequest == null && !changing && !teardownFailed, permissionDenied = permissionDenied,
         ownerAvailable = shown != null,
@@ -251,14 +241,14 @@ fun ConversationRoute(
                 scope.launch {
                     try {
                         val saved = runtime.saveSpeechOutput(null, false) {
-                            mounted && foreground && !changing &&
+                            active() && !changing &&
                                 runtime.settings.state.value.settings?.copy(speechOutputEnabled = true) == structuralSettings
                         }
-                        if (mounted) speechOutputSaveError = !saved
+                        if (current()) speechOutputSaveError = !saved
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (_: Exception) {
-                        if (mounted) speechOutputSaveError = true
+                        if (current()) speechOutputSaveError = true
                     } finally { if (mounted) speechOutputSaving = false }
                 }
             }

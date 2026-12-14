@@ -50,7 +50,6 @@
     <string name="conversation_preparation_missing">Bahasa yang dipilih belum siap.</string>
     <string name="conversation_resource_ready">Siap</string>
     <string name="conversation_permission_denied">Izin mikrofon diperlukan. Ketuk Mulai percakapan untuk mencoba lagi, atau aktifkan izin di pengaturan aplikasi.</string>
-    <string name="conversation_dropped">Ucapan dilewati: %1$d. Tunggu giliran saat ini selesai, lalu ulangi.</string>
     <string name="conversation_phase_preparing">Memulai sumber daya suara…</string>
     <string name="conversation_capture_stopped">Dihentikan</string>
     <string name="conversation_capture_active">Silakan bicara</string>
@@ -75,6 +74,9 @@
     <string name="conversation_failure_preparation">Pengenalan atau pembacaan suara tidak dapat dimulai. Hentikan dan coba lagi; siapkan bahasa jika kesalahan berlanjut.</string>
     <string name="conversation_failure_microphone">Mikrofon tidak tersedia. Tutup aplikasi perekam lain, lalu mulai lagi.</string>
     <string name="conversation_failure_capture">Perekaman gagal. Periksa akses mikrofon, lalu mulai lagi.</string>
+    <string name="conversation_failure_speech_too_long">Batas pemrosesan tercapai. Memulai ulang akan menghapus teks.</string>
+    <string name="conversation_draining">Pengenalan masih berlangsung. Tunggu atau ketuk Hentikan.</string>
+    <string name="conversation_incomplete">Ucapan tidak lengkap</string>
     <string name="conversation_failure_language">Bahasa ini tidak dipilih untuk percakapan. Ulangi dalam salah satu bahasa yang dipilih.</string>
     <string name="conversation_failure_undetermined_language">Bahasa tidak dapat ditentukan. Silakan ulangi.</string>
     <string name="conversation_failure_recognition">Ucapan tidak dapat dikenali. Ulangi dengan jelas.</string>
@@ -203,4 +205,16 @@
     <string name="conversation_recognition_install_error">Tidak dapat membuka penginstal bahasa dari layanan pengenalan yang dipilih.</string>
     <string name="conversation_recognition_install_hint">Instal bahasa yang belum tersedia, lalu kembali untuk memeriksa kesiapan lagi.</string>
     <string name="conversation_recognition_service_unavailable">Layanan pengenalan yang dipilih tidak tersedia. Pilih layanan yang terinstal di setelan lanjutan.</string>
+    <string name="mode_listening">Dengarkan</string>
+    <string name="listening_source">Bahasa ucapan</string>
+    <string name="listening_target">Bahasa terjemahan</string>
+    <string name="listening_stop">Berhenti</string>
+    <string name="listening_draft">Draf</string>
+    <string name="listening_clarifying">Sedang memperjelas…</string>
+    <string name="listening_microphone">Mikrofon aktif</string>
+    <string name="listening_latest">Ke terbaru</string>
+    <string name="listening_gap">Sebagian ucapan terlewat.</string>
+    <string name="listening_permission">Izinkan akses mikrofon untuk memulai.</string>
+    <string name="listening_interrupted">Sesi terputus. Mulai lagi.</string>
+    <string name="listening_help">Baca terjemahan selagi pembicara melanjutkan. Saat dihentikan, ucapan yang sudah diterima tetap diterjemahkan. Hanya terjemahan terbaru yang tampil; tidak ada yang disimpan atau dibacakan.</string>
 </resources>

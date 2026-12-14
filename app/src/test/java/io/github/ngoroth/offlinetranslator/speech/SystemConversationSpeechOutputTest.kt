@@ -8,9 +8,13 @@ import io.github.ngoroth.offlinetranslator.core.SpeechPlaybackStart
 import androidx.lifecycle.viewModelScope
 import io.github.ngoroth.offlinetranslator.conversation.ConversationViewModel
 import io.github.ngoroth.offlinetranslator.core.AppSettings
+import io.github.ngoroth.offlinetranslator.core.ConversationFailure
 import io.github.ngoroth.offlinetranslator.core.ConversationModelRepository
 import io.github.ngoroth.offlinetranslator.core.ConversationPhase
 import io.github.ngoroth.offlinetranslator.core.ConversationRecognitionEngine
+import io.github.ngoroth.offlinetranslator.core.ConversationSpeechOutput
+import io.github.ngoroth.offlinetranslator.core.ConversationTranscriptStatus
+import io.github.ngoroth.offlinetranslator.core.LanguageId
 import io.github.ngoroth.offlinetranslator.core.LanguagePair
 import io.github.ngoroth.offlinetranslator.core.ModelAvailability
 import io.github.ngoroth.offlinetranslator.core.RecognizedUtterance
@@ -30,6 +34,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.test.setMain
@@ -49,7 +54,7 @@ import java.util.Locale
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SystemConversationSpeechOutputTest {
-    @Test fun liveMuteStopsRealSystemOutputKeepsTextAndCaptureAndEnableNeverReplaysRows() = runTest {
+    @Test fun liveMuteStopsRealSystemOutputKeepsTextAndReopensCaptureWithoutReplayingRows() = runTest {
         withSystemConsumer { consumer ->
             beginSystemSpeech(consumer)
             val firstId = consumer.platform.client.ids.single()
@@ -58,8 +63,9 @@ class SystemConversationSpeechOutputTest {
             runCurrent()
             val completed = consumer.model.state.value.transcripts.single()
             assertEquals("Consumer release fixture", completed.translation)
-            assertEquals(io.github.ngoroth.offlinetranslator.core.ConversationTranscriptStatus.COMPLETE, completed.status)
+            assertEquals(ConversationTranscriptStatus.COMPLETE, completed.status)
             assertTrue(consumer.model.state.value.captureActive)
+            assertEquals(2, consumer.capture.starts)
             assertEquals(1, consumer.platform.client.stops)
             assertEquals(1, consumer.platform.focus.abandons)
             consumer.platform.client.listener.onDone(firstId, ENGINE_UID)
@@ -79,7 +85,209 @@ class SystemConversationSpeechOutputTest {
             consumer.platform.client.listener.onDone(consumer.platform.client.ids.last(), ENGINE_UID)
             runCurrent()
             assertTrue(consumer.model.state.value.captureActive)
+            assertEquals(4, consumer.capture.starts)
             assertEquals(3, consumer.model.state.value.transcripts.size)
+        }
+    }
+
+    @Test fun systemSequenceWaitsForEachMatchingCompletionAndFinalReleaseBeforeListening() = runTest {
+        withSystemConsumer { consumer ->
+            beginSystemSequence(consumer)
+            val client = consumer.platform.client
+            val focus = consumer.platform.focus
+            val gate = CompletableDeferred<Unit>()
+            for (index in speechParts.indices) {
+                val id = client.ids.last()
+                assertEquals(speechParts.take(index + 1), client.spoken)
+                assertEquals(index + 1, client.ids.distinct().size)
+                assertEquals(consumer.platform.english, client.speechVoices.last())
+                assertEquals(index + 1, focus.requests)
+                assertEquals(index, focus.abandons)
+                if (index > 0) {
+                    val stale = client.ids[index - 1]
+                    client.listener.onDone(stale, ENGINE_UID)
+                    client.listener.onError(stale, TextToSpeech.ERROR)
+                    client.listener.onStop(stale)
+                    client.listener.onStart(id, ENGINE_UID)
+                    runCurrent()
+                    assertEquals(id, client.ids.last())
+                    assertEquals(index, focus.abandons)
+                }
+                val row = consumer.model.state.value.transcripts.single()
+                assertEquals(consumer.translation.result, row.translation)
+                assertEquals(ConversationTranscriptStatus.SPEAKING, row.status)
+                assertNull(row.latencyMillis)
+                assertFalse(row.latencyMeasured)
+                assertFalse(consumer.capture.ownsMicrophone || consumer.model.state.value.captureActive)
+                if (index == speechParts.lastIndex) consumer.output.settlementGate = gate
+                client.listener.onDone(id, ENGINE_UID)
+                runCurrent()
+            }
+            assertTrue(consumer.output.settlementStarted.isCompleted)
+            assertEquals(speechParts.size, focus.abandons)
+            assertEquals(1, consumer.capture.starts)
+            assertEquals(ConversationPhase.SPEAKING, consumer.model.state.value.phase)
+            gate.complete(Unit)
+            runCurrent()
+            val row = consumer.model.state.value.transcripts.single()
+            assertEquals(client.spoken.joinToString(""), row.translation)
+            assertEquals(ConversationTranscriptStatus.COMPLETE, row.status)
+            assertNull(row.latencyMillis)
+            assertFalse(row.latencyMeasured)
+            assertTrue(consumer.model.state.value.captureActive && consumer.capture.ownsMicrophone)
+            assertEquals(2, consumer.capture.starts)
+        }
+    }
+
+    @Test fun focusLossOrUnsolicitedStopDuringSecondRequestLeavesFullTextAndNoSpokenTail() = runTest {
+        for (loseFocus in listOf(true, false)) withSystemConsumer { consumer ->
+            beginSystemSequence(consumer)
+            val client = consumer.platform.client
+            client.listener.onDone(client.ids.single(), ENGINE_UID)
+            runCurrent()
+            val second = client.ids[1]
+            client.listener.onStart(second, ENGINE_UID)
+            if (loseFocus) consumer.platform.focus.lose() else client.listener.onStop(second)
+            client.listener.onDone(second, ENGINE_UID)
+            runCurrent()
+            val row = consumer.model.state.value.transcripts.single()
+            assertEquals(ConversationTranscriptStatus.ERROR, row.status)
+            assertEquals(ConversationFailure.PLAYBACK_FAILED, row.failure)
+            assertEquals(consumer.translation.result, row.translation)
+            assertEquals(speechParts.take(2), client.spoken)
+            assertEquals(if (loseFocus) 1 else 0, client.stops)
+            assertEquals(2, consumer.platform.focus.abandons)
+            assertTrue(consumer.model.state.value.captureActive)
+            assertEquals(2, consumer.capture.starts)
+        }
+    }
+
+    @Test fun stoppedIdentityControlBeforeSecondRequestFailsWithoutSendingMoreText() = runTest {
+        withSystemConsumer { consumer ->
+            beginSystemSequence(consumer)
+            val client = consumer.platform.client
+            client.automaticControl = false
+            val firstControl = client.controls.last()
+            client.listener.onDone(client.ids.single(), ENGINE_UID)
+            runCurrent()
+            val secondControl = client.controls.last()
+            assertNotEquals(firstControl, secondControl)
+            client.listener.onStop(secondControl)
+            client.listener.onDone(secondControl, ENGINE_UID)
+            runCurrent()
+            val state = consumer.model.state.value
+            val row = state.transcripts.single()
+            assertEquals(ConversationTranscriptStatus.ERROR, row.status)
+            assertEquals(ConversationFailure.PLAYBACK_FAILED, row.failure)
+            assertEquals(consumer.translation.result, row.translation)
+            assertFalse(state.sessionActive || state.captureActive)
+            assertEquals(1, consumer.capture.starts)
+            assertEquals(listOf(speechParts.first()), client.spoken)
+        }
+    }
+
+    @Test fun unrepresentableSpeechTailFailsBeforeAnySystemAudio() = runTest {
+        withSystemConsumer { consumer ->
+            consumer.platform.client.maximumInputLength = 12
+            consumer.translation.result = "FirstTrain01" + "!".repeat(13)
+            runCurrent()
+            consumer.model.start()
+            runCurrent()
+            consumer.capture.emit()
+            runCurrent()
+            val row = consumer.model.state.value.transcripts.single()
+            assertEquals(ConversationTranscriptStatus.ERROR, row.status)
+            assertEquals(ConversationFailure.PLAYBACK_FAILED, row.failure)
+            assertEquals(consumer.translation.result, row.translation)
+            assertTrue(consumer.platform.client.spoken.isEmpty())
+            assertEquals(0, consumer.platform.focus.requests)
+        }
+    }
+
+    @Test fun muteAndReenableDuringOrBetweenRequestsCannotReplayTheRemainingSequence() = runTest {
+        for (during in listOf(true, false)) withSystemConsumer { consumer ->
+            holdSystemSequence(consumer, during)
+            val client = consumer.platform.client
+            consumer.model.toggleSpeechOutput()
+            runCurrent()
+            assertFalse(consumer.model.speechOutputEnabled.value)
+            assertTrue(consumer.output.settlementStarted.isCompleted)
+            assertEquals(if (during) 1 else 0, client.stops)
+            consumer.model.toggleSpeechOutput()
+            runCurrent()
+            assertFalse(consumer.capture.ownsMicrophone)
+            assertEquals(1, consumer.capture.starts)
+            val old = client.ids.last()
+            requireNotNull(consumer.output.settlementGate).complete(Unit)
+            runCurrent()
+            assertTrue(consumer.model.speechOutputEnabled.value)
+            assertTrue(consumer.model.state.value.captureActive)
+            assertEquals(2, consumer.capture.starts)
+            val row = consumer.model.state.value.transcripts.single()
+            assertEquals(ConversationTranscriptStatus.COMPLETE, row.status)
+            assertEquals(consumer.translation.result, row.translation)
+            val prior = speechParts.take(if (during) 2 else 1)
+            assertEquals(prior, client.spoken)
+            consumer.translation.result = "Fresh turn."
+            consumer.capture.emit()
+            runCurrent()
+            client.listener.onDone(old, ENGINE_UID)
+            runCurrent()
+            assertEquals(prior + "Fresh turn.", client.spoken)
+            assertFalse(consumer.capture.ownsMicrophone)
+            client.listener.onDone(client.ids.last(), ENGINE_UID)
+            runCurrent()
+            assertEquals(3, consumer.capture.starts)
+            assertEquals(row, consumer.model.state.value.transcripts.first())
+        }
+    }
+
+    @Test fun stopDuringOrBetweenRequestsJoinsTheSequenceAndRejectsLateCompletion() = runTest {
+        for (during in listOf(true, false)) withSystemConsumer { consumer ->
+            holdSystemSequence(consumer, during)
+            consumer.model.stop()
+            runCurrent()
+            assertTrue(consumer.output.settlementStarted.isCompleted)
+            assertFalse(consumer.model.canStart)
+            val client = consumer.platform.client
+            client.listener.onDone(client.ids.last(), ENGINE_UID)
+            requireNotNull(consumer.output.settlementGate).complete(Unit)
+            runCurrent()
+            assertTrue(consumer.model.canStart)
+            assertFalse(consumer.model.state.value.sessionActive || consumer.capture.ownsMicrophone)
+            assertEquals(1, consumer.capture.starts)
+            assertEquals(speechParts.take(if (during) 2 else 1), client.spoken)
+            val row = consumer.model.state.value.transcripts.single()
+            assertEquals(ConversationTranscriptStatus.INTERRUPTED, row.status)
+            assertEquals(consumer.translation.result, row.translation)
+        }
+    }
+
+    @Test fun replacementDuringOrBetweenRequestsJoinsBeforeShutdownAndRetainsShutdownFault() = runTest {
+        for (during in listOf(true, false)) withSystemConsumer { consumer ->
+            holdSystemSequence(consumer, during)
+            val client = consumer.platform.client
+            val shutdown = IllegalStateException("System shutdown failed")
+            client.shutdownFailure = shutdown
+            var built = false
+            val replacement = async { runCatching {
+                consumer.controller.replace<ConversationRuntimeOwner> {
+                    built = true
+                    error("A failed release must block replacement")
+                }
+            } }
+            runCurrent()
+            assertTrue(consumer.output.settlementStarted.isCompleted)
+            assertFalse(replacement.isCompleted || built)
+            assertEquals(0, client.shutdowns)
+            client.listener.onDone(client.ids.last(), ENGINE_UID)
+            requireNotNull(consumer.output.settlementGate).complete(Unit)
+            assertContainsFailure(shutdown, replacement.await().exceptionOrNull())
+            assertFalse(built)
+            assertEquals(1, client.shutdowns)
+            assertEquals(1, consumer.capture.starts)
+            assertEquals(speechParts.take(if (during) 2 else 1), client.spoken)
+            assertControllerBlocked(consumer, shutdown)
         }
     }
 
@@ -342,7 +550,8 @@ class SystemConversationSpeechOutputTest {
             runCurrent()
             f.client.listener.onStop(f.client.ids.last())
             runCurrent()
-            assertTrue(stopped.await().exceptionOrNull() is CancellationException)
+            val failure = stopped.await().exceptionOrNull()
+            assertTrue(failure is IllegalStateException && failure !is CancellationException)
             assertEquals(0, starts)
             assertEquals(2, f.focus.abandons)
         } finally { f.output.closeAndJoin() }
@@ -374,9 +583,13 @@ class SystemConversationSpeechOutputTest {
         val f = Fixture(this)
         try {
             f.client.maximumInputLength = 12
+            f.output.prepare()
+            assertEquals(12, f.output.maximumInputLength())
             assertTrue(runCatching { f.output.speak(LanguageCatalog.ENGLISH, "Longer than twelve characters.", {}) }.exceptionOrNull() is IllegalArgumentException)
+            f.client.maximumInputLength = 8192
+            assertEquals(4096, f.output.maximumInputLength())
+            assertTrue(runCatching { f.output.speak(LanguageCatalog.ENGLISH, "a".repeat(4097), {}) }.exceptionOrNull() is IllegalArgumentException)
             assertEquals(0, f.focus.requests)
-            f.client.maximumInputLength = 4096
             f.client.speakResult = TextToSpeech.ERROR_NOT_INSTALLED_YET
             assertTrue(runCatching { f.output.speak(LanguageCatalog.ENGLISH, "Local data error.", {}) }.isFailure)
             assertEquals(1, f.client.stops)
@@ -385,6 +598,18 @@ class SystemConversationSpeechOutputTest {
             f.client.speakResult = TextToSpeech.SUCCESS
             assertEquals(SpeechOutputReadiness.MISSING_LOCAL_VOICE, f.output.readiness())
             assertEquals(SpeechOutputReadiness.READY, f.output.recheck())
+        } finally { f.output.closeAndJoin() }
+    }
+
+    @Test fun supplementaryLetterIsSpeakableEvenWithoutABmpLetter() = runTest {
+        val f = Fixture(this)
+        try {
+            val letter = "\uD840\uDC00"
+            val speech = async { f.output.speak(LanguageCatalog.ENGLISH, letter, {}) }
+            runCurrent()
+            assertEquals(listOf(letter), f.client.spoken)
+            f.client.listener.onDone(f.client.ids.single(), ENGINE_UID)
+            speech.await()
         } finally { f.output.closeAndJoin() }
     }
 
@@ -717,12 +942,13 @@ class SystemConversationSpeechOutputTest {
     @Test fun systemStopErrorDoesNotEscapeUiAndDisposalAwaitersShareFailure() = runTest {
         withSystemConsumer { consumer ->
             beginSystemSpeech(consumer)
-            consumer.capture.terminalStopGate = CompletableDeferred()
+            consumer.output.settlementGate = CompletableDeferred()
             consumer.capture.closeGate = CompletableDeferred()
             consumer.platform.client.stopResult = TextToSpeech.ERROR
             assertTrue("Stop must establish cleanup without escaping the UI callback",
                 runCatching { consumer.model.stop() }.isSuccess)
-            consumer.capture.terminalStopStarted.await()
+            runCurrent()
+            assertTrue("Stop must await the active output child", consumer.output.settlementStarted.isCompleted)
             assertFalse(consumer.model.state.value.sessionActive)
             val primary = nativeStopFailure(consumer)
             val first = async { runCatching { consumer.model.disposeAndJoin() } }
@@ -730,9 +956,9 @@ class SystemConversationSpeechOutputTest {
             runCurrent()
             assertFalse(first.isCompleted)
             assertFalse(second.isCompleted)
-            assertFalse("Session finalizer must finish before resource release", consumer.capture.closeStarted.isCompleted)
-            consumer.capture.terminalStopGate!!.complete(Unit)
-            consumer.capture.closeStarted.await()
+            assertFalse("Output must settle before owner resources are closed", consumer.capture.closeStarted.isCompleted)
+            consumer.output.settlementGate!!.complete(Unit)
+            consumer.capture.awaitCloseStarted()
             assertFalse(first.isCompleted)
             assertFalse(second.isCompleted)
             assertEquals(0, consumer.platform.client.shutdowns)
@@ -748,13 +974,15 @@ class SystemConversationSpeechOutputTest {
     @Test fun systemStopErrorOnBackgroundReleasesOwnerWithoutRestart() = runTest {
         withSystemConsumer { consumer ->
             beginSystemSpeech(consumer)
-            consumer.capture.terminalStopGate = CompletableDeferred()
+            consumer.output.settlementGate = CompletableDeferred()
             consumer.platform.client.stopResult = TextToSpeech.ERROR
             assertTrue("Foreground loss must not abandon cleanup by throwing",
                 runCatching { consumer.model.leaveForeground() }.isSuccess)
-            consumer.capture.terminalStopStarted.await()
+            runCurrent()
+            assertTrue("Foreground loss must still wait for output settlement", consumer.output.settlementStarted.isCompleted)
+            assertFalse(consumer.capture.closeStarted.isCompleted)
             val primary = nativeStopFailure(consumer)
-            consumer.capture.terminalStopGate!!.complete(Unit)
+            consumer.output.settlementGate!!.complete(Unit)
             assertContainsFailure(primary, runCatching { consumer.model.disposeAndJoin() }.exceptionOrNull())
             assertEveryLeaseReleased(consumer)
             assertControllerBlocked(consumer, primary)
@@ -775,7 +1003,7 @@ class SystemConversationSpeechOutputTest {
             val recognition = IllegalStateException("Recognition lease fixture failure")
             val translation = IllegalStateException("Translation lease fixture failure")
             val models = IllegalStateException("Model lease fixture failure")
-            consumer.capture.terminalStopGate = CompletableDeferred()
+            consumer.output.settlementGate = CompletableDeferred()
             consumer.capture.closeGate = CompletableDeferred()
             consumer.capture.closeFailure = capture
             consumer.recognition.closeFailure = recognition
@@ -785,15 +1013,17 @@ class SystemConversationSpeechOutputTest {
             consumer.platform.client.shutdownFailure = shutdown
             assertTrue("Dispose must cache an independent cleanup result before interruption",
                 runCatching { consumer.model.dispose() }.isSuccess)
-            consumer.capture.terminalStopStarted.await()
+            runCurrent()
+            assertTrue("Disposal must wait for output settlement", consumer.output.settlementStarted.isCompleted)
             val primary = nativeStopFailure(consumer)
             val cancelled = async { consumer.model.disposeAndJoin() }
             val surviving = async { runCatching { consumer.model.disposeAndJoin() } }
             runCurrent()
             cancelled.cancelAndJoin()
             assertFalse(surviving.isCompleted)
-            consumer.capture.terminalStopGate!!.complete(Unit)
-            consumer.capture.closeStarted.await()
+            assertFalse(consumer.capture.closeStarted.isCompleted)
+            consumer.output.settlementGate!!.complete(Unit)
+            consumer.capture.awaitCloseStarted()
             assertEquals(0, consumer.platform.client.shutdowns)
             assertEquals(0, consumer.models.closes)
             consumer.capture.closeGate!!.complete(Unit)
@@ -810,7 +1040,7 @@ class SystemConversationSpeechOutputTest {
     @Test fun systemStopErrorReplacementCannotSkipCleanupOrCommit() = runTest {
         withSystemConsumer { consumer ->
             beginSystemSpeech(consumer)
-            consumer.capture.terminalStopGate = CompletableDeferred()
+            consumer.output.settlementGate = CompletableDeferred()
             consumer.platform.client.stopResult = TextToSpeech.ERROR
             var successorBuilt = false
             val replacement = async { runCatching {
@@ -820,13 +1050,13 @@ class SystemConversationSpeechOutputTest {
                 }
             } }
             runCurrent()
-            assertTrue("Replacement must enter the awaited session-finalizer barrier",
-                consumer.capture.terminalStopStarted.isCompleted)
+            assertTrue("Replacement must join the prior turn's output child", consumer.output.settlementStarted.isCompleted)
+            assertFalse(consumer.capture.closeStarted.isCompleted)
             assertFalse(replacement.isCompleted)
             assertFalse(successorBuilt)
             assertTrue(consumer.controller.busy.value)
             val primary = nativeStopFailure(consumer)
-            consumer.capture.terminalStopGate!!.complete(Unit)
+            consumer.output.settlementGate!!.complete(Unit)
             assertContainsFailure(primary, replacement.await().exceptionOrNull())
             assertFalse(successorBuilt)
             assertEveryLeaseReleased(consumer)
@@ -836,14 +1066,38 @@ class SystemConversationSpeechOutputTest {
         }
     }
 
+    private suspend fun TestScope.beginSystemSequence(consumer: SystemConsumer) {
+        consumer.platform.client.maximumInputLength = 12
+        consumer.translation.result = speechParts.joinToString("")
+        beginSystemSpeech(consumer)
+        assertEquals(listOf(speechParts.first()), consumer.platform.client.spoken)
+    }
+
+    private suspend fun TestScope.holdSystemSequence(consumer: SystemConsumer, during: Boolean) {
+        beginSystemSequence(consumer)
+        val client = consumer.platform.client
+        val gate = CompletableDeferred<Unit>()
+        if (!during) consumer.output.settlementGate = gate
+        client.listener.onDone(client.ids.single(), ENGINE_UID)
+        runCurrent()
+        if (during) {
+            client.listener.onStart(client.ids[1], ENGINE_UID)
+            consumer.output.settlementGate = gate
+        }
+        assertEquals(speechParts.take(if (during) 2 else 1), client.spoken)
+        assertFalse(consumer.capture.ownsMicrophone)
+    }
+
     private suspend fun TestScope.beginSystemSpeech(consumer: SystemConsumer) {
         runCurrent()
         assertTrue(consumer.model.ready.value)
         consumer.model.start()
         runCurrent()
+        assertTrue(consumer.capture.ownsMicrophone)
         consumer.capture.emit()
         runCurrent()
         assertEquals(ConversationPhase.SPEAKING, consumer.model.state.value.phase)
+        assertFalse("System playback must not overlap the microphone lease", consumer.capture.ownsMicrophone)
         assertEquals(1, consumer.platform.client.ids.size)
         consumer.platform.client.listener.onStart(consumer.platform.client.ids.single(), ENGINE_UID)
         runCurrent()
@@ -907,23 +1161,24 @@ class SystemConversationSpeechOutputTest {
         val ownerJob = SupervisorJob()
         val controller = RuntimeOwnerController(CoroutineScope(dispatcher + observationJob))
         val capture = ConsumerCapture()
+        val output = ConsumerOutput(platform.output)
         val recognition = ConsumerRecognition()
         val translation = ConsumerTranslation()
         val models = ConsumerModels()
         val owner = controller.replace {
             ConversationRuntimeOwner(
                 AppSettings(speechOutputBackend = SpeechOutputBackend.SYSTEM_OFFLINE).conversationConfig(),
-                models, capture, recognition, translation, platform.output,
+                models, capture, recognition, translation, output,
                 CoroutineScope(dispatcher + ownerJob),
             )
         }
         val model = ConversationViewModel(owner, controller,
             saveSpeechOutput = { _, fresh -> controller.saveSpeechOutput(owner, fresh) { true } })
-        val consumer = SystemConsumer(platform, controller, owner, model, capture, recognition, translation, models)
+        val consumer = SystemConsumer(platform, controller, owner, model, capture, output, recognition, translation, models)
         try {
             block(consumer)
         } finally {
-            capture.terminalStopGate?.complete(Unit)
+            output.settlementGate?.complete(Unit)
             capture.closeGate?.complete(Unit)
             try {
                 // Fault fixtures still release their native adapter when a pre-fix assertion fails.
@@ -944,6 +1199,7 @@ class SystemConversationSpeechOutputTest {
         val owner: ConversationRuntimeOwner,
         val model: ConversationViewModel,
         val capture: ConsumerCapture,
+        val output: ConsumerOutput,
         val recognition: ConsumerRecognition,
         val translation: ConsumerTranslation,
         val models: ConsumerModels,
@@ -952,19 +1208,26 @@ class SystemConversationSpeechOutputTest {
     private class ConsumerCapture : SpeechCaptureEngine {
         var starts = 0
         var closes = 0
-        var terminalStopGate: CompletableDeferred<Unit>? = null
+        var ownsMicrophone = false
+            private set
         var closeGate: CompletableDeferred<Unit>? = null
         var closeFailure: Throwable? = null
-        val terminalStopStarted = CompletableDeferred<Unit>()
         val closeStarted = CompletableDeferred<Unit>()
         private var listener: SpeechCaptureListener? = null
-        override suspend fun start(listener: SpeechCaptureListener) { starts++; this.listener = listener }
+
+        // Owner disposal uses Dispatchers.IO, independent of the virtual test scheduler.
+        suspend fun awaitCloseStarted() = withContext(Dispatchers.Default) {
+            withTimeout(5_000) { closeStarted.await() }
+        }
+        override suspend fun start(listener: SpeechCaptureListener) {
+            check(!ownsMicrophone)
+            ownsMicrophone = true
+            starts++
+            this.listener = listener
+        }
         override fun interruptCurrent() = Unit
         override suspend fun stop(flush: Boolean): SpeechSegment? {
-            terminalStopGate?.let { gate ->
-                terminalStopStarted.complete(Unit)
-                withContext(NonCancellable) { gate.await() }
-            }
+            ownsMicrophone = false
             return null
         }
         fun emit() { requireNotNull(listener).onSegment(SpeechSegment.fromPcm(shortArrayOf(17))) }
@@ -974,6 +1237,23 @@ class SystemConversationSpeechOutputTest {
             closeStarted.complete(Unit)
             closeGate?.await()
             closeFailure?.let { throw it }
+        }
+    }
+
+    private class ConsumerOutput(private val actual: ConversationSpeechOutput) : ConversationSpeechOutput by actual {
+        var settlementGate: CompletableDeferred<Unit>? = null
+        val settlementStarted = CompletableDeferred<Unit>()
+
+        override suspend fun speak(language: LanguageId, text: String, onPlaybackStarted: (SpeechPlaybackStart) -> Unit) {
+            try {
+                actual.speak(language, text, onPlaybackStarted)
+            } finally {
+                // Hold the output child, not the microphone: by playback the capture lease is already released.
+                settlementGate?.let { gate ->
+                    settlementStarted.complete(Unit)
+                    withContext(NonCancellable) { gate.await() }
+                }
+            }
         }
     }
 
@@ -995,7 +1275,8 @@ class SystemConversationSpeechOutputTest {
         var closeFailure: Throwable? = null
         override suspend fun modelAvailability() = ModelAvailability.READY
         override suspend fun prepare() = ModelAvailability.READY
-        override suspend fun translate(pair: LanguagePair, text: String) = "Consumer release fixture"
+        var result = "Consumer release fixture"
+        override suspend fun translate(pair: LanguagePair, text: String) = result
         override fun close() { closes++; closeFailure?.let { throw it } }
     }
 
@@ -1076,6 +1357,7 @@ class SystemConversationSpeechOutputTest {
         var shutdowns = 0
         var shutdownFailure: Throwable? = null
         val ids = mutableListOf<String>()
+        val spoken = mutableListOf<String>()
         val speechVoices = mutableListOf<TtsVoice>()
         lateinit var listener: TtsListener
         override fun dataAvailability(locale: Locale) = data
@@ -1087,6 +1369,7 @@ class SystemConversationSpeechOutputTest {
         override fun setListener(listener: TtsListener): Int { this.listener = listener; return TextToSpeech.SUCCESS }
         override fun speak(text: String, utteranceId: String): Int {
             ids += utteranceId
+            spoken += text
             speechVoices += requireNotNull(currentVoice)
             return speakResult
         }
@@ -1108,6 +1391,7 @@ class SystemConversationSpeechOutputTest {
         override fun post(block: () -> Unit) = block()
     }
     companion object {
+        private val speechParts = listOf("FirstTrain01", "SecondStop02", "LastStop03")
         private const val ENGINE_UID = 12_345
         private const val ALTERNATE_UID = 23_456
         private const val ENGINE_PACKAGE = "test.local.engine"

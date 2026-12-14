@@ -1,20 +1,31 @@
 package io.github.ngoroth.offlinetranslator.speechmodels
 
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import io.github.ngoroth.offlinetranslator.core.PreparationFailure
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.IOException
 import java.net.HttpURLConnection
+import java.net.SocketException
 import java.net.URL
 import java.security.MessageDigest
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 
 /** Downloads a pinned package into private staging; inference never calls this class. */
-class SpeechModelDownloader(
-    private val openConnection: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },
+class SpeechModelDownloader internal constructor(
+    private val requireWifi: () -> Unit,
+    private val openConnection: (URL) -> HttpURLConnection,
 ) {
+    internal constructor(openConnection: (URL) -> HttpURLConnection) : this({}, openConnection)
+
     suspend fun download(pkg: SpeechModelPackage, staging: File, progress: (Long) -> Unit): File {
         require(staging.isDirectory && staging.canonicalFile == staging.absoluteFile &&
             !Files.isSymbolicLink(staging.toPath())) { "Missing or unsafe private staging directory" }
@@ -34,6 +45,28 @@ class SpeechModelDownloader(
             if (completed.length() == pkg.archiveBytes && sha256(completed) == pkg.archiveSha256) return completed
             completed.delete()
         }
+        // A complete verified archive needs no network. Never fall back to the
+        // default connection, including on redirects and resumed transfers.
+        try {
+            return transfer(pkg, partial, validatorFile, completed, progress)
+        } catch (failure: IOException) {
+            currentCoroutineContext().ensureActive()
+            requireWifi()
+            // Android can abort the bound socket before publishing the new default
+            // network. Recheck only the diagnosis, never reconnect or retry the request.
+            if (failure is SocketException) {
+                repeat(8) {
+                    delay(250)
+                    requireWifi()
+                }
+            }
+            throw failure
+        }
+    }
+
+    private suspend fun transfer(
+        pkg: SpeechModelPackage, partial: File, validatorFile: File, completed: File, progress: (Long) -> Unit,
+    ): File {
         var validator = readValidator(validatorFile)
         if (validator == null || partial.length() !in 1 until pkg.archiveBytes) {
             partial.delete()
@@ -62,6 +95,7 @@ class SpeechModelDownloader(
                     if (validator != null) writeValidator(validatorFile, validator!!)
                 }
                 var received = offset
+                var checkedAt = offset
                 connection.inputStream.use { input ->
                     FileOutputStream(partial, offset > 0).use { output ->
                         val buffer = ByteArray(64 * 1_024)
@@ -73,10 +107,17 @@ class SpeechModelDownloader(
                             output.write(buffer, 0, count)
                             received += count
                             progress(received)
+                            // Network.openConnection pins the socket. Bound the cost of
+                            // checking for loss of validation on the same Wi-Fi network.
+                            if (received - checkedAt >= 1_048_576) {
+                                requireWifi()
+                                checkedAt = received
+                            }
                         }
                         output.fd.sync()
                     }
                 }
+                requireWifi()
                 require(received == pkg.archiveBytes) { "Truncated model download" }
                 require(sha256(partial) == pkg.archiveSha256) { "Model archive digest mismatch" }
                 require(partial.renameTo(completed)) { "Cannot finish model download" }
@@ -100,21 +141,26 @@ class SpeechModelDownloader(
         repeat(6) { hop ->
             require(url.protocol == "https" && url.host.lowercase() in pkg.allowedRedirectHosts &&
                 url.userInfo == null && (url.port == -1 || url.port == 443)) { "Unsafe model URL" }
+            requireWifi()
             val connection = openConnection(url)
-            connection.instanceFollowRedirects = false
-            connection.connectTimeout = 15_000
-            connection.readTimeout = 30_000
-            connection.setRequestProperty("Accept-Encoding", "identity")
-            if (offset > 0) {
-                connection.setRequestProperty("Range", "bytes=$offset-")
-                connection.setRequestProperty("If-Range", validator?.removeRange(0, 2))
+            try {
+                connection.instanceFollowRedirects = false
+                connection.connectTimeout = 15_000
+                connection.readTimeout = 30_000
+                connection.setRequestProperty("Accept-Encoding", "identity")
+                if (offset > 0) {
+                    connection.setRequestProperty("Range", "bytes=$offset-")
+                    connection.setRequestProperty("If-Range", validator?.removeRange(0, 2))
+                }
+                if (connection.responseCode !in 300..399) return connection
+                val location = connection.getHeaderField("Location")
+                require(hop < 5 && !location.isNullOrBlank()) { "Invalid model redirect" }
+                url = URL(url, location)
+            } catch (failure: Throwable) {
+                connection.disconnect()
+                throw failure
             }
-            val code = connection.responseCode
-            if (code !in 300..399) return connection
-            val location = connection.getHeaderField("Location")
             connection.disconnect()
-            require(hop < 5 && !location.isNullOrBlank()) { "Invalid model redirect" }
-            url = URL(url, location)
         }
         error("Too many model redirects")
     }
@@ -163,6 +209,23 @@ class SpeechModelDownloader(
     }
 
     companion object {
+        internal fun wifiOnly(context: Context): SpeechModelDownloader {
+            fun wifi(): Network {
+                val manager = context.getSystemService(ConnectivityManager::class.java)
+                    ?: throw PreparationFailure.WifiRequired()
+                val network = manager.activeNetwork ?: throw PreparationFailure.WifiRequired()
+                val capabilities = manager.getNetworkCapabilities(network) ?: throw PreparationFailure.WifiRequired()
+                if (!capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+                    capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ||
+                    !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) ||
+                    !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
+                    throw PreparationFailure.WifiRequired()
+                }
+                return network
+            }
+            return SpeechModelDownloader({ wifi() }) { url -> wifi().openConnection(url) as HttpURLConnection }
+        }
+
         fun sha256(file: File): String {
             val digest = MessageDigest.getInstance("SHA-256")
             FileInputStream(file).use { input ->

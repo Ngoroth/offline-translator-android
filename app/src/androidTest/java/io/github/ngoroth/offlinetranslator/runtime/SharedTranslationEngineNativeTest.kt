@@ -160,6 +160,34 @@ class SharedTranslationEngineNativeTest {
         recordProgress("completed")
     }
 
+    /** Explicit offline gate: only EN→RU Mozilla artifacts may be installed. No file deletion or download. */
+    @Test fun listeningUsesForwardOnlyMozillaWhileExistingRoutesStillRequireBothDirections() = runBlocking {
+        assumeTrue(
+            "Select this method alone on a device prepared for forward-only Mozilla",
+            InstrumentationRegistry.getArguments().getString("class") ==
+                "${SharedTranslationEngineNativeTest::class.java.name}#listeningUsesForwardOnlyMozillaWhileExistingRoutesStillRequireBothDirections",
+        )
+        assertOffline()
+        val runtime = AppRuntime.get(context)
+        val lifetime = TranslationEngineLifetime(runtime.scope, runtime.registry)
+        val pair = LanguagePair(LanguageCatalog.ENGLISH, LanguageCatalog.RUSSIAN)
+        suspend fun checkLease(engine: TranslationEngine, check: suspend (TranslationEngine) -> Unit) {
+            try { check(engine) } finally { engine.closeAndJoin() }
+        }
+        try {
+            checkLease(lifetime.listeningLease("mozilla", pair.reverse())) { assertEquals(ModelAvailability.MISSING, it.prepareLocal()) }
+            checkLease(lifetime.listeningLease("mozilla", pair)) {
+                assertEquals(ModelAvailability.READY, it.prepare())
+                assertEquals(ModelAvailability.READY, it.modelAvailability())
+                assertPairRejected(it, pair.reverse())
+            }
+            for (requested in listOf(setOf(pair), setOf(pair, pair.reverse()))) {
+                checkLease(lifetime.lease("mozilla", requested)) { assertEquals(ModelAvailability.MISSING, it.prepareLocal()) }
+            }
+            checkLease(lifetime.listeningLease("mozilla", pair)) { assertEquals(ModelAvailability.READY, it.prepareLocal()) }
+        } finally { lifetime.closeAndJoin() }
+    }
+
     private suspend fun countPreparation(
         preparation: StateFlow<TranslationPreparationState>,
         loading: AtomicInteger,
@@ -207,7 +235,7 @@ class SharedTranslationEngineNativeTest {
     private fun assertOffline() {
         val connectivity = context.getSystemService(ConnectivityManager::class.java)
         assertNull("Disconnect networking before this opt-in test", connectivity.activeNetwork)
-        assertTrue("No active networks may remain", connectivity.allNetworks.isEmpty())
+        connectivity.requireNoNetworks { AssertionError("No active networks may remain") }
     }
 
     private class NeverStartedCapture : SpeechCaptureEngine {

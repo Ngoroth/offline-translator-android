@@ -3,11 +3,12 @@ package io.github.ngoroth.offlinetranslator.speech
 import android.content.Context
 import android.speech.SpeechRecognizer
 import io.github.ngoroth.offlinetranslator.core.ConversationRecognitionEngine
-import io.github.ngoroth.offlinetranslator.core.ConversationSessionConfig
 import io.github.ngoroth.offlinetranslator.core.LanguageId
+import io.github.ngoroth.offlinetranslator.core.LanguagePair
 import io.github.ngoroth.offlinetranslator.core.RecognizedUtterance
-import io.github.ngoroth.offlinetranslator.core.SpeechRecognitionBackend
+import io.github.ngoroth.offlinetranslator.core.SpeechRecognitionPermissionException
 import io.github.ngoroth.offlinetranslator.core.SpeechRecognitionReadiness
+import io.github.ngoroth.offlinetranslator.core.SpeechRecognitionReleaseException
 import io.github.ngoroth.offlinetranslator.core.SpeechSegment
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -31,16 +32,18 @@ import kotlin.coroutines.coroutineContext
 
 /** One owner, one bounded request at a time; never opens a second microphone or downloads during inference. */
 class AndroidConversationRecognitionEngine internal constructor(
-    private val config: ConversationSessionConfig,
+    private val pair: LanguagePair,
+    private val speechRecognitionService: String?,
     private val platform: AndroidSpeechRecognizerClient,
     private val main: CoroutineDispatcher,
     private val io: CoroutineDispatcher,
 ) : ConversationRecognitionEngine {
-    constructor(context: Context, config: ConversationSessionConfig) : this(
-        config, AndroidPlatformSpeechRecognizerClient(context, config.speechRecognitionService), Dispatchers.Main.immediate, Dispatchers.IO,
+    constructor(context: Context, pair: LanguagePair, speechRecognitionService: String?) : this(
+        pair, speechRecognitionService, AndroidPlatformSpeechRecognizerClient(context, speechRecognitionService),
+        Dispatchers.Main.immediate, Dispatchers.IO,
     )
-    init { require(config.speechRecognitionBackend == SpeechRecognitionBackend.SYSTEM_OFFLINE) }
-    private val languages = config.languages.map(AndroidSpeechLocales::recognition)
+    private val languageIds = listOf(pair.source, pair.target)
+    private val languages = languageIds.map(AndroidSpeechLocales::recognition)
     private val mutableReadiness = MutableStateFlow(SpeechRecognitionReadiness.CHECK_FAILED)
     override val readinessState = mutableReadiness.asStateFlow()
     private val mutex = Mutex()
@@ -82,7 +85,7 @@ class AndroidConversationRecognitionEngine internal constructor(
     }
 
     private fun observePackage() {
-        if (config.speechRecognitionService != null && !observingPackage) {
+        if (speechRecognitionService != null && !observingPackage) {
             platform.observePackage(::packageChanged)
             observingPackage = true
         }
@@ -90,7 +93,7 @@ class AndroidConversationRecognitionEngine internal constructor(
 
     private fun current(request: Request): Boolean {
         if (!request.accepting.get() || closed.get() || request.generation != packageGeneration.get()) return false
-        if (config.speechRecognitionService == null) return true
+        if (speechRecognitionService == null) return true
         val status = platform.serviceStatus()
         if (status.readiness == SpeechRecognitionReadiness.READY && status.identity != null && status.identity == request.identity &&
             (!request.requireReadyInventory || (status.identity == supportIdentity && mutableReadiness.value == SpeechRecognitionReadiness.READY))) return true
@@ -114,9 +117,9 @@ class AndroidConversationRecognitionEngine internal constructor(
 
     internal suspend fun recognitionDataInstallRequest(): AndroidRecognitionDataInstallRequest? = mutex.withLock {
         ensureOpen()
-        if (config.speechRecognitionService == null) return@withLock null
+        if (speechRecognitionService == null) return@withLock null
         if (checkedReadiness() !in setOf(SpeechRecognitionReadiness.MISSING_LOCAL_MODEL, SpeechRecognitionReadiness.SCHEDULED)) return@withLock null
-        val missing = config.languages.firstOrNull { language ->
+        val missing = languageIds.firstOrNull { language ->
             supportInventory?.installed?.none { AndroidSpeechLocales.source(it) == language } == true
         } ?: return@withLock null
         withContext(main) {
@@ -173,11 +176,11 @@ class AndroidConversationRecognitionEngine internal constructor(
     }
     private fun classify(support: AndroidRecognitionSupport): SpeechRecognitionReadiness {
         fun covers(tags: List<String>, language: LanguageId) = tags.any { AndroidSpeechLocales.source(it) == language }
-        if (config.languages.all { covers(support.installed, it) }) return SpeechRecognitionReadiness.READY
-        if (config.languages.any { language ->
+        if (languageIds.all { covers(support.installed, it) }) return SpeechRecognitionReadiness.READY
+        if (languageIds.any { language ->
                 !covers(support.installed, language) && !covers(support.pending, language) && !covers(support.supported, language)
             }) return SpeechRecognitionReadiness.UNSUPPORTED
-        if (config.languages.any { covers(support.pending, it) && !covers(support.installed, it) }) return SpeechRecognitionReadiness.SCHEDULED
+        if (languageIds.any { covers(support.pending, it) && !covers(support.installed, it) }) return SpeechRecognitionReadiness.SCHEDULED
         return SpeechRecognitionReadiness.MISSING_LOCAL_MODEL
     }
     private fun errorReadiness(error: Int?): SpeechRecognitionReadiness = when (error) {
@@ -191,12 +194,12 @@ class AndroidConversationRecognitionEngine internal constructor(
         ensureOpen()
         val before = checkedReadiness()
         // The qualified explicit provider uses a separate user-visible installer, never its stalled SDK download.
-        if (config.speechRecognitionService != null) return@withLock
+        if (speechRecognitionService != null) return@withLock
         if (before == SpeechRecognitionReadiness.READY || before == SpeechRecognitionReadiness.UNSUPPORTED ||
             before == SpeechRecognitionReadiness.ENGINE_UNAVAILABLE || before == SpeechRecognitionReadiness.CHECK_FAILED) return@withLock
         // Each primary language receives its own public request; both allowlists remain exactly the pair.
         for (initial in languages.indices) {
-            if (supportInventory?.installed?.any { AndroidSpeechLocales.source(it) == config.languages[initial] } == true) continue
+            if (supportInventory?.installed?.any { AndroidSpeechLocales.source(it) == languageIds[initial] } == true) continue
             val selected = if (initial == 0) languages else languages.reversed()
             val outcome = try {
                 // Interactive consent/download ends on the public terminal callback or owner cancellation,
@@ -243,10 +246,10 @@ class AndroidConversationRecognitionEngine internal constructor(
     override suspend fun recognize(segment: SpeechSegment): RecognizedUtterance = mutex.withLock {
         ensureOpen()
         val result = withTimeoutOrNull(REQUEST_TIMEOUT_MILLIS) {
-            check(withContext(main) { platform.permissionGranted() }) { "Microphone permission is required" }
+            if (!withContext(main) { platform.permissionGranted() }) throw SpeechRecognitionPermissionException()
             check(mutableReadiness.value == SpeechRecognitionReadiness.READY) { "Selected on-device recognition is not prepared" }
             coroutineScope {
-                val resolver = Resolution(config)
+                val resolver = Resolution(pair)
                 val terminal = CompletableDeferred<Unit>()
                 request(resolver.listener(terminal), requireReadyInventory = true) { request ->
                     withContext(main) { requireNotNull(request.session).start(languages, requireNotNull(request.audio)) }
@@ -284,7 +287,7 @@ class AndroidConversationRecognitionEngine internal constructor(
                 supportInventory = null
                 error("Recognition service is unavailable or incompatible")
             }
-            if (config.speechRecognitionService != null) {
+            if (speechRecognitionService != null) {
                 checkNotNull(status.identity)
                 if (requireReadyInventory && status.identity != supportIdentity) {
                     supportInventory = null
@@ -311,7 +314,12 @@ class AndroidConversationRecognitionEngine internal constructor(
             override fun terminal() { if (request.accepting.get()) listener.terminal() }
             override fun error(code: Int) {
                 if (request.accepting.get()) {
-                    if (request.identity != null) request.ready.completeExceptionally(IllegalStateException("Speech recognition failed"))
+                    if (request.identity != null && !request.ready.isCompleted) {
+                        request.ready.completeExceptionally(
+                            if (code == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) SpeechRecognitionPermissionException()
+                            else IllegalStateException("Speech recognition failed")
+                        )
+                    }
                     listener.error(code)
                 }
             }
@@ -331,7 +339,7 @@ class AndroidConversationRecognitionEngine internal constructor(
             request.accepting.set(false)
             if (listener is Resolution.Listener) listener.deactivate()
             withContext(NonCancellable) {
-                var failure: Throwable? = null
+                var failure = releaseFailure
                 fun record(caught: Throwable) {
                     if (failure == null) failure = caught else if (failure !== caught) failure?.addSuppressed(caught)
                 }
@@ -343,7 +351,12 @@ class AndroidConversationRecognitionEngine internal constructor(
                 request.writer?.cancelAndJoin()
                 operation = null
                 activeRequest = null
-                failure?.let { releaseFailure = it; throw it }
+                failure?.let {
+                    releaseFailure = it
+                    mutableReadiness.value = SpeechRecognitionReadiness.CHECK_FAILED
+                    if (listener is Resolution.Listener) throw SpeechRecognitionReleaseException(it)
+                    throw it
+                }
             }
         }
     }
@@ -354,14 +367,14 @@ class AndroidConversationRecognitionEngine internal constructor(
     override suspend fun closeAndJoin() {
         close()
         try {
-            withContext(NonCancellable) { mutex.withLock { releaseFailure?.let { throw it } } }
+            withContext(NonCancellable) { mutex.withLock { releaseFailure } }?.let { throw it }
         } finally {
             withContext(NonCancellable + main) { platform.stopObservingPackage(); observingPackage = false }
         }
     }
 
     /** Bounded masks and saturated counters; neither history, initial language nor text determine source. */
-    private class Resolution(private val config: ConversationSessionConfig) {
+    private class Resolution(private val pair: LanguagePair) {
         private var strongMask = 0
         private var weakBlocked = false
         private var firstWeakCount = 0
@@ -380,7 +393,11 @@ class AndroidConversationRecognitionEngine internal constructor(
                 if (switchResult == 2 || switchResult == 3 || (switchResult != null && switchResult !in 0..3)) failed = true
                 if (confidence != null && confidence !in 0..3) failed = true
                 val source = tag?.let(AndroidSpeechLocales::source)
-                val index = config.languages.indexOf(source)
+                val index = when (source) {
+                    pair.source -> 0
+                    pair.target -> 1
+                    else -> -1
+                }
                 if (tag != null && index < 0) weakBlocked = true
                 // Switching describes the decoder, not confidence in the utterance's source.
                 if (confidence == 2 || confidence == 3) {
@@ -414,7 +431,14 @@ class AndroidConversationRecognitionEngine internal constructor(
             }
             override fun terminal() = synchronized(this@Resolution) { if (active) terminal.complete(Unit); Unit }
             override fun error(code: Int) = synchronized(this@Resolution) {
-                if (active && !terminal.isCompleted) { failed = true; terminal.complete(Unit) }
+                if (active && !terminal.isCompleted) {
+                    if (code == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
+                        terminal.completeExceptionally(SpeechRecognitionPermissionException())
+                    } else {
+                        failed = true
+                        terminal.complete(Unit)
+                    }
+                }
                 Unit
             }
         }
@@ -442,8 +466,7 @@ class AndroidConversationRecognitionEngine internal constructor(
             check(mask == 1 || mask == 2) { "Speech recognition source is ambiguous" }
             val value = if (segments) text.toString() else fullText.orEmpty()
             check(value.isNotBlank() && value.length <= MAX_TEXT) { "Speech recognition returned no usable text" }
-            val source = config.languages[if (mask == 1) 0 else 1]
-            return RecognizedUtterance(config.pairFor(source), value)
+            return RecognizedUtterance(if (mask == 1) pair else pair.reverse(), value)
         }
     }
     private object SilentListener : AndroidRecognitionListener {

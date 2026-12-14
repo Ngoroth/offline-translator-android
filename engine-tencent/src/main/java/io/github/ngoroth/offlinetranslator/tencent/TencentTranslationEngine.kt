@@ -13,15 +13,15 @@ import java.util.logging.Logger
 
 internal interface TencentInference : AutoCloseable {
     fun load(modelPath: String)
-    fun translate(target: String, text: String): String
+    fun translate(target: String, text: String, onPrefix: ((String) -> Unit)? = null): String
     fun resetCancellation()
     fun cancel()
 }
 
-private class NativeInference : TencentInference {
-    private val runtime = TencentNativeRuntime()
+private class NativeInference(overlapListeningStages: Boolean) : TencentInference {
+    private val runtime = TencentNativeRuntime(overlapListeningStages)
     override fun load(modelPath: String) = runtime.load(modelPath)
-    override fun translate(target: String, text: String) = runtime.translate(target, text)
+    override fun translate(target: String, text: String, onPrefix: ((String) -> Unit)?) = runtime.translate(target, text, onPrefix)
     override fun resetCancellation() = runtime.resetCancellation()
     override fun cancel() = runtime.cancel()
     override fun close() = runtime.close()
@@ -32,9 +32,9 @@ class TencentTranslationEngine internal constructor(
     pairs: Set<LanguagePair>,
     private val artifacts: TencentArtifactPreparation,
     private val createInference: () -> TencentInference,
-) : TranslationEngine {
-    constructor(pairs: Set<LanguagePair>, artifacts: TencentArtifactPreparation) :
-        this(pairs, artifacts, ::NativeInference)
+) : TranslationEngine, ListeningPrefixTranslation {
+    constructor(pairs: Set<LanguagePair>, artifacts: TencentArtifactPreparation, overlapListeningStages: Boolean = false) :
+        this(pairs, artifacts, { NativeInference(overlapListeningStages) })
 
     private val pairs = pairs.toSet().also { selected ->
         require(selected.isNotEmpty() && selected.size <= 2) { "Select one or two directed translation pairs" }
@@ -234,7 +234,12 @@ class TencentTranslationEngine internal constructor(
         }
     }
 
-    override suspend fun translate(pair: LanguagePair, text: String): String {
+    override suspend fun translate(pair: LanguagePair, text: String): String = translateRequest(pair, text, null)
+
+    override suspend fun translateListeningWithPrefix(pair: LanguagePair, text: String, onPrefix: (String) -> Unit): String =
+        translateRequest(pair, text, onPrefix)
+
+    private suspend fun translateRequest(pair: LanguagePair, text: String, onPrefix: ((String) -> Unit)?): String {
         capability(pair).requireSupported()
         require(pair in pairs) { "Translation pair was not selected" }
         if (text.length > TranslationEngine.MAX_INPUT_CHARACTERS) throw TranslationFailure.InputLimit()
@@ -246,6 +251,7 @@ class TencentTranslationEngine internal constructor(
                 nativeOperation { translate(
                     if (pair.target == LanguageCatalog.CHINESE) "Simplified Chinese" else LanguageCatalog.find(pair.target)!!.englishName,
                     text,
+                    onPrefix,
                 ) }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -370,8 +376,17 @@ class TencentTranslationEngine internal constructor(
         private const val INITIALIZATION_TIMEOUT_MILLIS = 2 * 60 * 1000L
         private val logger = Logger.getLogger(TencentTranslationEngine::class.java.name)
         val descriptor = TencentTranslationArtifact.CURRENT.descriptor
+        private val supportedLanguages = setOf(
+            LanguageCatalog.ENGLISH, LanguageCatalog.VIETNAMESE, LanguageCatalog.SPANISH,
+            LanguageCatalog.INDONESIAN, LanguageCatalog.ITALIAN, LanguageCatalog.CHINESE,
+            LanguageCatalog.KOREAN, LanguageCatalog.GERMAN, LanguageCatalog.POLISH,
+            LanguageCatalog.PORTUGUESE, LanguageCatalog.RUSSIAN, LanguageCatalog.THAI,
+            LanguageCatalog.TURKISH, LanguageCatalog.FRENCH, LanguageCatalog.HINDI,
+            LanguageCatalog.JAPANESE, LanguageCatalog.DUTCH,
+        )
+
         fun capability(pair: LanguagePair): TranslationCapability =
-            if (pair.source != pair.target && LanguageCatalog.find(pair.source) != null && LanguageCatalog.find(pair.target) != null)
+            if (pair.source != pair.target && pair.source in supportedLanguages && pair.target in supportedLanguages)
                 TranslationCapability.Direct else TranslationCapability.Unsupported
 
         internal fun mapFailure(error: Throwable): TranslationFailure = when (error) {

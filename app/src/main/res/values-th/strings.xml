@@ -50,7 +50,6 @@
     <string name="conversation_preparation_missing">ภาษาที่เลือกยังไม่พร้อม</string>
     <string name="conversation_resource_ready">พร้อม</string>
     <string name="conversation_permission_denied">ต้องอนุญาตให้ใช้ไมโครโฟน แตะเริ่มสนทนาเพื่อลองอีกครั้ง หรือเปิดสิทธิ์ในการตั้งค่าแอป</string>
-    <string name="conversation_dropped">คำพูดที่ข้าม: %1$d รอให้ช่วงพูดปัจจุบันจบ แล้วพูดซ้ำ</string>
     <string name="conversation_phase_preparing">กำลังเริ่มทรัพยากรเสียงพูด…</string>
     <string name="conversation_capture_stopped">หยุดแล้ว</string>
     <string name="conversation_capture_active">พูดได้เลย</string>
@@ -75,6 +74,9 @@
     <string name="conversation_failure_preparation">เริ่มการรู้จำหรือเสียงอ่านไม่ได้ หยุดแล้วลองอีกครั้ง หากยังเกิดข้อผิดพลาดให้เตรียมภาษา</string>
     <string name="conversation_failure_microphone">ไมโครโฟนไม่พร้อมใช้งาน ปิดแอปบันทึกเสียงอื่นแล้วเริ่มใหม่</string>
     <string name="conversation_failure_capture">บันทึกเสียงไม่สำเร็จ ตรวจสอบสิทธิ์ใช้ไมโครโฟนแล้วเริ่มใหม่</string>
+    <string name="conversation_failure_speech_too_long">ถึงขีดจำกัดการประมวลผลแล้ว ข้อความจะถูกลบเมื่อเริ่มใหม่</string>
+    <string name="conversation_draining">กำลังถอดเสียงส่วนที่เหลือ โปรดรอหรือแตะ “หยุด”</string>
+    <string name="conversation_incomplete">คำพูดไม่ครบถ้วน</string>
     <string name="conversation_failure_language">ไม่ได้เลือกภาษานี้สำหรับการสนทนา โปรดพูดซ้ำในภาษาที่เลือก</string>
     <string name="conversation_failure_undetermined_language">ไม่สามารถระบุภาษาได้ โปรดพูดซ้ำ</string>
     <string name="conversation_failure_recognition">รู้จำคำพูดไม่ได้ โปรดพูดซ้ำให้ชัดเจน</string>
@@ -203,4 +205,16 @@
     <string name="conversation_recognition_install_error">ไม่สามารถเปิดตัวติดตั้งภาษาของบริการรู้จำเสียงที่เลือกได้</string>
     <string name="conversation_recognition_install_hint">ติดตั้งภาษาที่ขาดอยู่ แล้วกลับมาตรวจสอบความพร้อมอีกครั้ง</string>
     <string name="conversation_recognition_service_unavailable">บริการรู้จำเสียงที่เลือกไม่พร้อมใช้งาน เลือกบริการที่ติดตั้งไว้ในการตั้งค่าขั้นสูง</string>
+    <string name="mode_listening">ฟัง</string>
+    <string name="listening_source">ภาษาที่พูด</string>
+    <string name="listening_target">ภาษาที่แปล</string>
+    <string name="listening_stop">หยุด</string>
+    <string name="listening_draft">ฉบับร่าง</string>
+    <string name="listening_clarifying">กำลังปรับความหมายให้ชัดเจน…</string>
+    <string name="listening_microphone">เปิดไมโครโฟนอยู่</string>
+    <string name="listening_latest">ไปยังล่าสุด</string>
+    <string name="listening_gap">ข้ามคำพูดบางส่วนแล้ว</string>
+    <string name="listening_permission">อนุญาตให้ใช้ไมโครโฟนเพื่อเริ่ม</string>
+    <string name="listening_interrupted">การฟังหยุดชะงัก โปรดเริ่มใหม่</string>
+    <string name="listening_help">อ่านคำแปลขณะที่ผู้พูดยังพูดต่อ เมื่อหยุด ระบบจะแปลเสียงที่ได้รับแล้วให้เสร็จ แสดงเฉพาะคำแปลล่าสุดโดยไม่บันทึกหรืออ่านออกเสียง</string>
 </resources>

@@ -61,13 +61,23 @@ class SettingsSheetTest {
         compose.onNodeWithTag(SettingsTestTags.RECOGNITION_BACKEND).assertDoesNotExist()
         compose.onNodeWithTag(SettingsTestTags.RESET).assertDoesNotExist()
         selectEngine("tencent")
-        choose(SettingsTestTags.SPEED, "110")
+        choose(SettingsTestTags.SPEED, "110") {
+            compose.onNodeWithTag("${SettingsTestTags.SPEED}_option_75").assertExists()
+            compose.onNodeWithTag("${SettingsTestTags.SPEED}_option_76").assertDoesNotExist()
+            compose.onNodeWithTag("${SettingsTestTags.SPEED}_option_80").assertExists()
+            compose.onNodeWithTag("${SettingsTestTags.SPEED}_option_125").assertExists()
+        }
         expandAdvanced()
         choose(SettingsTestTags.RECOGNITION_SERVICE, service)
         choose(SettingsTestTags.OUTPUT_BACKEND, "piper")
         choose(SettingsTestTags.RECOGNITION_BACKEND, "whisper")
         compose.onNodeWithTag(SettingsTestTags.RECOGNITION_SERVICE).assertDoesNotExist()
-        choose(SettingsTestTags.SILENCE, "900")
+        choose(SettingsTestTags.SILENCE, "900") {
+            compose.onNodeWithTag("${SettingsTestTags.SILENCE}_option_300").assertExists()
+            compose.onNodeWithTag("${SettingsTestTags.SILENCE}_option_301").assertDoesNotExist()
+            compose.onNodeWithTag("${SettingsTestTags.SILENCE}_option_400").assertExists()
+            compose.onNodeWithTag("${SettingsTestTags.SILENCE}_option_1500").assertExists()
+        }
         compose.runOnIdle { assertEquals(null, applied) }
         compose.onNodeWithTag(SettingsTestTags.APPLY).assertIsDisplayed().performClick()
         compose.runOnIdle {
@@ -491,8 +501,9 @@ class SettingsSheetTest {
         compose.onNodeWithTag(engineTag(id)).performScrollTo().performClick()
     }
 
-    private fun choose(tag: String, id: String) {
+    private fun choose(tag: String, id: String, checkOptions: () -> Unit = {}) {
         compose.onNodeWithTag(tag).performScrollTo().performClick()
+        checkOptions()
         compose.onNodeWithTag("${tag}_option_$id").performScrollTo().performClick()
     }
 }

@@ -7,6 +7,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
+internal interface ListeningTranslationLease : TranslationEngine, ListeningDraftTranslation, ListeningPrefixTranslation
+
 /** One retained delegate; route leases revoke work, not healthy installed inference resources. */
 internal class TranslationEngineLifetime(
     private val scope: CoroutineScope,
@@ -18,21 +20,27 @@ internal class TranslationEngineLifetime(
     private var closed = false
     private var generation = 0L
     private var delegate: TranslationEngine? = null
-    private var key: Pair<String, Set<LanguagePair>>? = null
+    private data class DelegateKey(val engineId: String, val coverage: Set<LanguagePair>, val overlapListeningStages: Boolean)
+    private var key: DelegateKey? = null
     private var poison: Throwable? = null
     private val leases = mutableSetOf<Lease>()
     private val noArtifactUpdate = TranslationArtifactUpdateState()
 
-    fun lease(engineId: String, pairs: Set<LanguagePair>): TranslationEngine {
+    fun listeningLease(engineId: String, direction: LanguagePair, overlapListeningStages: Boolean = false): ListeningTranslationLease =
+        lease(engineId, setOf(direction), exact = true, overlapListeningStages = overlapListeningStages)
+
+    fun lease(engineId: String, pairs: Set<LanguagePair>): TranslationEngine = lease(engineId, pairs, exact = false)
+
+    private fun lease(engineId: String, pairs: Set<LanguagePair>, exact: Boolean, overlapListeningStages: Boolean = false): Lease {
         registry.validate(engineId, pairs)
         val selected = pairs.toSet()
         val pair = selected.first()
-        val coverage = setOf(pair, pair.reverse())
+        val coverage = if (exact) selected else setOf(pair, pair.reverse())
         require(selected.all { it in coverage }) { "Select one unordered language pair" }
         return synchronized(lock) {
             check(!closed)
             poison?.let { throw it }
-            Lease(engineId, selected, coverage).also { leases.add(it) }
+            Lease(selected, DelegateKey(engineId, coverage, overlapListeningStages)).also { leases.add(it) }
         }
     }
 
@@ -55,7 +63,7 @@ internal class TranslationEngineLifetime(
     }
 
     suspend fun invalidateSelection(engineId: String, pair: LanguagePair) {
-        val selected = engineId to setOf(pair, pair.reverse())
+        val selected = DelegateKey(engineId, setOf(pair, pair.reverse()), overlapListeningStages = false)
         if (synchronized(lock) { key == null || key == selected }) return
         invalidate(background = false)
         slot.withLock { poison?.let { throw it } }
@@ -65,9 +73,7 @@ internal class TranslationEngineLifetime(
         synchronized(lock) { poison?.let { throw it } }
         val old = synchronized(lock) {
             leases.forEach {
-                it.observation?.cancel()
-                it.observation = null
-                it.clearArtifactUpdate()
+                it.detachDelegate(delegate)
             }
             delegate
         }
@@ -102,10 +108,9 @@ internal class TranslationEngineLifetime(
     }
 
     private inner class Lease(
-        val engineId: String,
-        val requested: Set<LanguagePair>,
-        val coverage: Set<LanguagePair>,
-    ) : TranslationEngine {
+        private val requested: Set<LanguagePair>,
+        private val selected: DelegateKey,
+    ) : ListeningTranslationLease {
         private var revoked = false
         private var closeFailure: Throwable? = null
         private var joined = false
@@ -115,7 +120,9 @@ internal class TranslationEngineLifetime(
         var observation: Job? = null
         private val state = MutableStateFlow(TranslationPreparationState(TranslationPreparationPhase.MISSING))
         override val preparation = state.asStateFlow()
-        private val updateState = if (registry.supportsArtifactUpdate(engineId)) MutableStateFlow(noArtifactUpdate) else null
+        private val draftEpoch = MutableStateFlow(0L)
+        override val listeningDraftEpoch = draftEpoch.asStateFlow()
+        private val updateState = if (registry.supportsArtifactUpdate(selected.engineId)) MutableStateFlow(noArtifactUpdate) else null
         override val artifactUpdate: TranslationArtifactUpdate? = updateState?.let { update ->
             object : TranslationArtifactUpdate {
                 override val state = update.asStateFlow()
@@ -131,7 +138,16 @@ internal class TranslationEngineLifetime(
 
         fun clearArtifactUpdate() { updateState?.value = noArtifactUpdate }
 
+        fun detachDelegate(engine: TranslationEngine?) {
+            if (engine != null && usedDelegate === engine && observation != null &&
+                state.value.phase == TranslationPreparationPhase.READY) draftEpoch.value++
+            observation?.cancel()
+            observation = null
+            clearArtifactUpdate()
+        }
+
         fun invalidate() {
+            draftEpoch.value++
             observation?.cancel()
             observation = null
             state.value = TranslationPreparationState(TranslationPreparationPhase.MISSING)
@@ -139,28 +155,47 @@ internal class TranslationEngineLifetime(
             jobs.toList().forEach { it.cancel() }
         }
 
-        private suspend fun <T> operation(action: suspend (TranslationEngine) -> T): T {
+        private fun publishPreparation(value: TranslationPreparationState) {
+            if (value.phase == TranslationPreparationPhase.FAILED && state.value.phase != TranslationPreparationPhase.FAILED) {
+                draftEpoch.value++
+            }
+            state.value = value
+        }
+
+        private fun requireListeningDraftEpoch(expected: Long?) {
+            if (expected != null && (draftEpoch.value != expected || state.value.phase != TranslationPreparationPhase.READY)) {
+                throw CancellationException("Listening draft lease is no longer ready")
+            }
+        }
+
+        private suspend fun <T> operation(
+            expectedDraftEpoch: Long? = null,
+            action: suspend (TranslationEngine) -> T,
+        ): T {
             val result = coroutineScope {
                 val task = async(start = CoroutineStart.LAZY) {
                     try {
                         Result.success(slot.withLock {
                     val version = synchronized(lock) {
                         check(!revoked && !closed && foreground) { "Translation lease is not active" }
+                        requireListeningDraftEpoch(expectedDraftEpoch)
                         poison?.let { throw it }
                         generation
                     }
-                    val selected = engineId to coverage
+                    if (expectedDraftEpoch != null && key != selected) throw CancellationException("Listening draft delegate was replaced")
                     if (key != selected) discard()
                     val engine = synchronized(lock) {
                         check(version == generation && !revoked && foreground && !closed)
-                        delegate ?: registry.create(engineId, coverage).also { delegate = it; key = selected }
+                        requireListeningDraftEpoch(expectedDraftEpoch)
+                        delegate ?: registry.create(selected.engineId, selected.coverage, selected.overlapListeningStages).also { delegate = it; key = selected }
                     }
                     synchronized(lock) {
                         check(!revoked && !closed && foreground && version == generation && delegate === engine)
                         usedDelegate = engine
                         observation?.cancel()
                         val capability = updateState?.let { checkNotNull(engine.artifactUpdate) }
-                        state.value = engine.preparation.value
+                        publishPreparation(engine.preparation.value)
+                        requireListeningDraftEpoch(expectedDraftEpoch)
                         if (capability != null) updateState?.value = capability.state.value
                         observation = scope.launch(start = CoroutineStart.UNDISPATCHED) {
                             fun publish(action: () -> Unit) = synchronized(lock) {
@@ -169,7 +204,7 @@ internal class TranslationEngineLifetime(
                             if (capability != null) launch(start = CoroutineStart.UNDISPATCHED) {
                                 capability.state.collect { value -> publish { updateState?.value = value } }
                             }
-                            engine.preparation.collect { value -> publish { state.value = value } }
+                            engine.preparation.collect { value -> publish { publishPreparation(value) } }
                         }
                     }
                     try {
@@ -179,6 +214,7 @@ internal class TranslationEngineLifetime(
                                 discard()
                             } else synchronized(lock) {
                                 if (!revoked && !closed && foreground && version == generation && delegate === engine) {
+                                    publishPreparation(engine.preparation.value)
                                     val update = engine.artifactUpdate?.state?.value
                                     if (update != null) leases.forEach {
                                         if (!it.revoked && it.usedDelegate === engine && it.observation != null) {
@@ -189,10 +225,17 @@ internal class TranslationEngineLifetime(
                             }
                         }
                     } catch (failure: Throwable) {
-                        if (failure is TranslationFailure && failure !is TranslationFailure.InputLimit &&
-                            failure !is TranslationFailure.TokenLimit && failure !is TranslationFailure.OutputLimit &&
-                            failure !is TranslationFailure.InvalidEncoding) {
-                            publishFailure(engine, version, failure)
+                        val delegateFailure = when (failure) {
+                            is TranslationFailure.InputLimit, is TranslationFailure.TokenLimit,
+                            is TranslationFailure.OutputLimit, is TranslationFailure.InvalidEncoding -> null
+                            is TranslationFailure -> failure
+                            is CancellationException -> null
+                            is Exception -> if (expectedDraftEpoch != null) TranslationFailure.RuntimeLoad(failure) else null
+                            else -> null
+                        }
+                        if (delegateFailure != null || expectedDraftEpoch != null &&
+                            engine.preparation.value.phase == TranslationPreparationPhase.FAILED) {
+                            publishFailure(engine, version, delegateFailure)
                             withContext(NonCancellable) { discard() }
                         }
                         throw failure
@@ -228,7 +271,7 @@ internal class TranslationEngineLifetime(
                 // Invalidation clears observations, so only leases still observing this generation receive the fault.
                 leases.filter { !it.revoked && it.usedDelegate === engine && it.observation != null }
                     .forEach {
-                        it.state.value = terminal
+                        it.publishPreparation(terminal)
                         it.clearArtifactUpdate()
                     }
             }
@@ -239,7 +282,50 @@ internal class TranslationEngineLifetime(
         override suspend fun prepare() = operation { it.prepare() }
         override suspend fun translate(pair: LanguagePair, text: String): String {
             require(pair in requested) { "Translation pair was not selected by this lease" }
-            return operation { it.translate(pair, text) }
+            return operation { translateListeningDelegate(it, pair, text) }
+        }
+        override suspend fun translateListeningWithPrefix(pair: LanguagePair, text: String, onPrefix: (String) -> Unit): String {
+            require(pair in requested) { "Translation pair was not selected by this lease" }
+            val epoch = draftEpoch.value
+            return operation(expectedDraftEpoch = epoch) { engine ->
+                translateListeningDelegate(engine, pair, text, epoch, onPrefix)
+            }
+        }
+
+        override suspend fun translateListeningDraft(
+            epoch: Long, pair: LanguagePair, text: String, onPrefix: ((String) -> Unit)?, admit: () -> Boolean,
+        ): String {
+            require(pair in requested) { "Translation pair was not selected by this lease" }
+            return operation(expectedDraftEpoch = epoch) { engine ->
+                if (!admit()) throw CancellationException("Listening draft cut retired before translation admission")
+                try {
+                    translateListeningDelegate(engine, pair, text, epoch, onPrefix)
+                } catch (cancelled: CancellationException) {
+                    // Keep the slot until real SDK/native work returns, even if the waiter was cancelled.
+                    withContext(NonCancellable) { engine.awaitIdle() }
+                    currentCoroutineContext()[ListeningTranslationTiming]?.record("mtNativeDrain")
+                    throw cancelled
+                }
+            }
+        }
+
+        private suspend fun translateListeningDelegate(
+            engine: TranslationEngine, pair: LanguagePair, text: String, epoch: Long? = null, onPrefix: ((String) -> Unit)? = null,
+        ): String {
+            val timing = currentCoroutineContext()[ListeningTranslationTiming]
+            timing?.record("mtDelegateEnter")
+            try {
+                if (onPrefix == null || engine !is ListeningPrefixTranslation) return engine.translate(pair, text)
+                return coroutineScope {
+                    val request = coroutineContext.job
+                    engine.translateListeningWithPrefix(pair, text) { prefix ->
+                        if (request.isActive && draftEpoch.value == epoch &&
+                            engine.preparation.value.phase == TranslationPreparationPhase.READY) onPrefix(prefix)
+                    }.also { requireListeningDraftEpoch(epoch) }
+                }
+            } finally {
+                timing?.record("mtDelegateReturn")
+            }
         }
         override fun close() {
             synchronized(lock) {

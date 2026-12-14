@@ -46,6 +46,24 @@ object SelectedSpeechResources {
         return ConversationResources(store, selections, config)
     }
 
+    /** Only the rolling PCM reader owns ASR installation; segmented sessions have a separate recognizer. */
+    fun forListening(
+        store: SpeechModelStore,
+        pair: LanguagePair,
+        vadModelId: String,
+        recognitionModelId: String?,
+        rolling: Boolean,
+    ): ConversationModelRepository {
+        requireModel(store, vadModelId, SpeechModelRole.VAD)
+        val selections = linkedSetOf(vadModelId)
+        if (recognitionModelId != null) {
+            val languages = if (rolling) setOf(pair.source, pair.target) else setOf(pair.source)
+            requireModel(store, recognitionModelId, SpeechModelRole.ASR, languages)
+            selections += recognitionModelId
+        } else require(!rolling) { "Rolling recognition requires an ASR model" }
+        return ListeningResources(store, selections, vadModelId, rolling)
+    }
+
     fun forRecognition(
         store: SpeechModelStore,
         pairs: Set<LanguagePair>,
@@ -145,10 +163,25 @@ object SelectedSpeechResources {
             selectModels(if (speechOutputRequired) outputSelections else selections)
             return if (speechOutputRequired) outputPackages else basePackages
         }
-        // Recognition owns its dependencies. Output packages are resolved only on explicit demand.
         override suspend fun install(speechOutputRequired: Boolean) = store.install(requiredPackages(speechOutputRequired))
         override suspend fun isConversationReady(speechOutputRequired: Boolean): Boolean =
             store.availability(requiredPackages(speechOutputRequired))
+    }
+
+    private class ListeningResources(
+        store: SpeechModelStore, selections: Set<String>, vadModelId: String, rolling: Boolean,
+    ) : Resources(store, selections), ConversationModelRepository {
+        private val capturePackages = if (rolling) packageIds else store.catalog.requiredPackages(setOf(vadModelId))
+
+        override suspend fun install(speechOutputRequired: Boolean) {
+            ensureOpen()
+            store.install(capturePackages)
+        }
+
+        override suspend fun isConversationReady(speechOutputRequired: Boolean): Boolean {
+            ensureOpen()
+            return store.availability(capturePackages)
+        }
     }
 
     private class RecognitionResources(

@@ -3,6 +3,7 @@
 #include "llama.h"
 #include <array>
 #include <atomic>
+#include <functional>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -61,12 +62,14 @@ std::string normalize_newlines(const std::string &text);
 
 class Runtime final {
 public:
-    Runtime();
+    explicit Runtime(bool overlap_listening_stages = false);
     void load(const std::string &path);
-    std::string translate(const std::string &target, const std::string &text);
+    using PrefixCallback = std::function<void(std::string_view)>;
+    std::string translate(const std::string &target, const std::string &text, const PrefixCallback &on_prefix = {});
     void reset_cancellation() noexcept { cancelled_.store(false, std::memory_order_release); }
     void cancel() noexcept { cancelled_.store(true, std::memory_order_release); }
 private:
+    const int threads_;
     std::unique_ptr<llama_model, decltype(&llama_model_free)> model_{nullptr, llama_model_free};
     std::unique_ptr<llama_context, decltype(&llama_free)> context_{nullptr, llama_free};
     const llama_vocab *vocab_ = nullptr;

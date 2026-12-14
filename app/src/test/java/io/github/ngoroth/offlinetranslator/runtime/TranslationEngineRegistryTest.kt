@@ -87,6 +87,27 @@ class TranslationEngineRegistryTest {
         engine.closeAndJoin()
     }
 
+    @Test fun omittedReverseCapabilityBlocksRetainedCoverageButNotDirectedListening() {
+        val factory = RecordingFactory()
+        val calls = mutableListOf<LanguagePair>()
+        val registry = TranslationEngineRegistry(listOf(TranslationEngineRegistry.Registration(
+            TencentTranslationEngine.descriptor,
+            { pair ->
+                calls += pair
+                if (pair == ruEn) TranslationCapability.Direct else TranslationCapability.Unsupported
+            },
+            create = factory::create,
+        )))
+        assertProblem(ConfigurationProblem.UNSUPPORTED_PAIR,
+            runCatching { registry.create("tencent", linkedSetOf(ruEn, ruEn.reverse())) }.exceptionOrNull())
+        assertEquals(listOf(ruEn, ruEn.reverse()), calls)
+        factory.assertNoEffects()
+        calls.clear()
+        registry.create("tencent", setOf(ruEn)).close()
+        assertEquals(listOf(ruEn), calls)
+        assertEquals(listOf(setOf(ruEn)), factory.selections)
+    }
+
     @Test fun conversationFactoryReceivesOnlyTheTwoSelectedDirections() {
         for (engineId in listOf("tencent", "mozilla")) {
             val factory = RecordingFactory()

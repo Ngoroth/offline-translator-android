@@ -50,7 +50,6 @@
     <string name="conversation_preparation_missing">Le lingue selezionate non sono pronte.</string>
     <string name="conversation_resource_ready">Pronto</string>
     <string name="conversation_permission_denied">È necessaria l’autorizzazione per il microfono. Tocca Avvia conversazione per riprovare oppure concedi l’autorizzazione nelle impostazioni dell’app.</string>
-    <string name="conversation_dropped">Interventi ignorati: %1$d. Attendi la fine del turno attuale, poi ripeti.</string>
     <string name="conversation_phase_preparing">Avvio delle risorse vocali…</string>
     <string name="conversation_capture_stopped">Fermato</string>
     <string name="conversation_capture_active">Puoi parlare</string>
@@ -75,6 +74,9 @@
     <string name="conversation_failure_preparation">Impossibile avviare il riconoscimento o le voci. Ferma la conversazione e riprova; prepara le lingue se l’errore persiste.</string>
     <string name="conversation_failure_microphone">Il microfono non è disponibile. Chiudi le altre app di registrazione, poi avvia di nuovo.</string>
     <string name="conversation_failure_capture">Registrazione non riuscita. Controlla l’accesso al microfono, poi avvia di nuovo.</string>
+    <string name="conversation_failure_speech_too_long">Limite di elaborazione raggiunto. Riavviando la conversazione il testo verrà cancellato.</string>
+    <string name="conversation_draining">Riconoscimento in corso. Attendi o tocca Ferma.</string>
+    <string name="conversation_incomplete">Intervento incompleto</string>
     <string name="conversation_failure_language">Questa lingua non è selezionata per la conversazione. Ripeti in una lingua selezionata.</string>
     <string name="conversation_failure_undetermined_language">Impossibile determinare la lingua. Ripeti, per favore.</string>
     <string name="conversation_failure_recognition">Impossibile riconoscere il parlato. Ripeti chiaramente.</string>
@@ -203,4 +205,16 @@
     <string name="conversation_recognition_install_error">Impossibile aprire il programma di installazione delle lingue del servizio di riconoscimento selezionato.</string>
     <string name="conversation_recognition_install_hint">Installa la lingua mancante, quindi torna per verificare di nuovo lo stato di preparazione.</string>
     <string name="conversation_recognition_service_unavailable">Il servizio di riconoscimento selezionato non è disponibile. Scegli un servizio installato nelle impostazioni avanzate.</string>
+    <string name="mode_listening">Ascolta</string>
+    <string name="listening_source">Lingua parlata</string>
+    <string name="listening_target">Lingua di traduzione</string>
+    <string name="listening_stop">Stop</string>
+    <string name="listening_draft">Bozza</string>
+    <string name="listening_clarifying">Chiarimento in corso…</string>
+    <string name="listening_microphone">Microfono attivo</string>
+    <string name="listening_latest">Vai all’ultima</string>
+    <string name="listening_gap">Parte del discorso è stata saltata.</string>
+    <string name="listening_permission">Consenti l’accesso al microfono per iniziare.</string>
+    <string name="listening_interrupted">Ascolto interrotto. Ricomincia.</string>
+    <string name="listening_help">Leggi la traduzione mentre la persona parla. Quando interrompi, il parlato ricevuto viene tradotto. Restano solo le traduzioni recenti; nulla viene salvato o letto ad alta voce.</string>
 </resources>

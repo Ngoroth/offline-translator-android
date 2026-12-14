@@ -37,6 +37,13 @@ interface TranslationEngine : AutoCloseable {
     suspend fun closeAndJoin() { close() }
 }
 
+/** Optional Listening capability. Prefixes belong to this generation only, never to history.
+ * The returned string, not the last prefix, is the authoritative translation.
+ */
+interface ListeningPrefixTranslation {
+    suspend fun translateListeningWithPrefix(pair: LanguagePair, text: String, onPrefix: (String) -> Unit): String
+}
+
 interface TranslationArtifactUpdate {
     val state: StateFlow<TranslationArtifactUpdateState>
 

@@ -368,7 +368,8 @@ class TranslationScreenTest {
                 isTranslating = true,
             )
         }
-        compose.onNodeWithTag(TranslationTestTags.PROGRESS).assertExists()
+        compose.onNodeWithTag(TranslationTestTags.PROGRESS).assertIsDisplayed()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo.Indeterminate))
         compose.onNodeWithTag(TranslationTestTags.TRANSLATE).assertIsNotEnabled()
     }
 
@@ -708,10 +709,11 @@ class TranslationScreenTest {
                 MaterialTheme {
                     Box(Modifier.fillMaxWidth().height(260.dp + imeOcclusion)) {
                         TranslatorHomeLayout(
-                            conversation = false,
-                            onConversationChanged = {},
+                            mode = io.github.ngoroth.offlinetranslator.HomeMode.Text,
+                            onModeChanged = {},
+                            listeningContent = {},
                             onOpenSettings = {},
-                            conversationContent = {},
+                            conversationContent = { _ -> },
                             textContent = { homeControls ->
                                 TranslationScreen(
                                     state.value, { state.value = state.value.copy(input = it) }, {}, {}, {}, {},

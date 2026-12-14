@@ -4,6 +4,29 @@ Notable capability, behavior and developer-facing compatibility changes. Entries
 
 ## Unreleased
 
+### Listening
+
+- Added a silent, one-way Listening tab with progressive translations, a separately remembered direction and Stop that releases the microphone and finishes accepted speech. Conversation and Text keep their shared pair and defaults.
+### Release native debug symbols
+
+- Explicit Tencent and Mozilla native preparation now produces receipt-verified
+  function-symbol sidecars without adding symbols to the runtime AARs. Package matching
+  symbols and report third-party coverage gaps for the exact release AAB using
+  the [release verification guide](testing/verify-translator.md#package-native-debug-symbols-for-the-exact-aab).
+
+### Speech capture
+
+- Conversation no longer stops at a fixed speaking time. Whisper and System can recognize earlier parts while you keep talking. After recording stops, you get one Original and one translation. The microphone stays off until the full spoken answer finishes, or until translation finishes with the speaker off.
+- Scroll through long Originals and translations in the current and previous turns. If the app runs out of room for waiting audio or text, recording stops. The incomplete Original stays visible as recognition finishes. Stop cancels the remaining work. Read the text before starting again or leaving Conversation. Incomplete turns are not translated or spoken.
+- Short Conversation inputs to Whisper include silence after the recorded audio to reduce unintended repetitions without waiting longer or removing repeated words.
+
+- Added a host regression for cancellation before the first microphone read: the reader releases the microphone and closes the segmenter exactly once. After the reader finishes, a new session can acquire the microphone.
+
+### Short Android dialog windows
+
+- Language chooser, Settings and translation setup scroll within the space their
+  dialogs have, keeping Close, Apply and Retry outside the scrolling content.
+
 ### Tencent Hy-MT3
 
 - Fresh Tencent preparation downloads only Hy-MT3-1.8B Q4_K_M over Wi-Fi. Existing usable Hy-MT2 installations remain available offline until an explicit Update model action from Text or Conversation completes; interrupted or failed pre-activation attempts retain the old file.
@@ -23,9 +46,9 @@ Notable capability, behavior and developer-facing compatibility changes. Entries
 - Reuse exact system-instruction token prefixes for the two most recent cached target languages. Full prompt tokenization and the decoding policy are unchanged; boundary mismatches run full prefill.
 - Release source and generated KV entries after each translation and clear the KV buffer on in-flight cancellation or inference failure. Re-run explicit Tencent native preparation before building.
 
-### Tencent ARM64 CPU acceleration
+### Tencent CPU acceleration
 
-- Load the dot-product, FP16 and i8mm Tencent CPU runtime only on ARM64 devices that report every required feature. Other ARM64 devices retain the ARMv8-A runtime; x86_64 continues using SSE4.2.
+- ARM64 uses the dot-product, FP16 and i8mm runtime on supported devices. On x86_64, Tencent now selects the AVX2 runtime when the CPU supports AVX, AVX2, F16C and FMA and the OS supports AVX register state. Other devices keep their ABI's baseline runtime.
 - The model, decoder, thread settings, KV clearing and Flash Attention policy are unchanged. Re-run explicit Tencent native preparation to obtain the verified variant-aware AAR.
 
 ### Tencent llama.cpp v1.0.0
