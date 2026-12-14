@@ -556,6 +556,48 @@ class SpeechToTextPipelineTest {
         f.pipeline.clear()
     }
 
+    @Test fun recognitionReleaseFailureStopsListeningEvenBeforeReadinessChanges() = runTest {
+        val capture = FakeCapture()
+        val recognition = object : SpeechRecognitionEngine {
+            override suspend fun recognize(pair: LanguagePair, segment: SpeechSegment): String =
+                throw SpeechRecognitionReleaseException(IllegalStateException("destroy failed"))
+            override fun close() = Unit
+        }
+        val pipeline = SpeechToTextPipeline(capture, recognition, FakeModels(), FakeTranslation(), this,
+            SpeechSegmentPolicy.Listening, serviceReadiness = MutableStateFlow(SpeechRecognitionReadiness.READY))
+        assertTrue(pipeline.start(pair))
+        capture.emit(segment(1)); runCurrent()
+        assertFalse(capture.microphoneOwned)
+        assertFalse(pipeline.state.value.sessionActive)
+        assertEquals(SpeechFailureStage.RECOGNITION, pipeline.state.value.error?.stage)
+        assertEquals(1, pipeline.state.value.droppedSegments)
+        pipeline.clear()
+    }
+
+    @Test fun serviceLossRetiresHeldRecognitionAndQueueBeforeRecheck() = runTest {
+        val service = MutableStateFlow(SpeechRecognitionReadiness.READY)
+        val capture = FakeCapture()
+        val held = CompletableDeferred<String>()
+        val recognition = FakeRecognition().apply { blockNext = held; ignoreCancellationOnGate = true }
+        val pipeline = SpeechToTextPipeline(capture, recognition, FakeModels(), FakeTranslation(), this,
+            SpeechSegmentPolicy.Listening, serviceReadiness = service)
+        assertTrue(pipeline.start(pair))
+        capture.emit(segment(1)); runCurrent(); capture.emit(segment(2))
+        service.value = SpeechRecognitionReadiness.ENGINE_UNAVAILABLE
+        runCurrent()
+        assertFalse(capture.microphoneOwned)
+        assertEquals(2, pipeline.state.value.droppedSegments)
+        assertEquals(List(2) { SpeechTranscriptStatus.ERROR }, pipeline.state.value.transcripts.map { it.status })
+        assertFalse(pipeline.start(pair))
+        assertEquals(1, capture.startCalls)
+        service.value = SpeechRecognitionReadiness.READY
+        recognition.blockNext = null
+        assertTrue(pipeline.start(pair))
+        held.complete("late"); capture.emit(segment(3)); runCurrent()
+        assertEquals("heard-3 translated", pipeline.state.value.transcripts.single().translation)
+        pipeline.clear()
+    }
+
     @Test fun listeningIndependentProviderCancellationSettlesStopAndPermitsFreshStart() = runTest {
         for (asr in listOf(true, false)) for (stopFirst in listOf(true, false)) {
             val f = Fixture(this, SpeechSegmentPolicy.Listening)

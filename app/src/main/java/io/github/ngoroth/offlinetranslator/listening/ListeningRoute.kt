@@ -97,12 +97,24 @@ internal fun ListeningRoute(runtime: AppRuntime, captureFactory: ListeningCaptur
     }
     val state = owner?.pipeline?.state?.collectAsStateWithLifecycle()?.value
     val shown = if (state == null || !state.sessionActive && state.transcripts.isEmpty() && state.error == null) retained else state
+    val provider = runtime.registry.descriptors.firstOrNull { it.id == settings.translationEngineId }
+    val update = owner?.translation?.artifactUpdate?.state?.collectAsStateWithLifecycle()?.value
+    val activeProvider = if (update == null) provider else update.activeProvider
+    // A new session replaces the entire feed. Settings and owner changes do not.
+    var historyProvider by remember { mutableStateOf<TranslationProviderDescriptor?>(null) }
+    val displayedProvider = if (shown.transcripts.isNotEmpty()) historyProvider else activeProvider
+    fun start() {
+        notice = null
+        retained = SpeechPipelineState()
+        historyProvider = activeProvider
+        vm.start()
+    }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         val requested = pending
         pending = null
         if (requested === vm && fresh() && vm.available() && vm.ready) {
             if (granted && context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                notice = null; retained = SpeechPipelineState(); vm.start()
+                start()
             } else notice = R.string.listening_permission
         }
     }
@@ -113,8 +125,6 @@ internal fun ListeningRoute(runtime: AppRuntime, captureFactory: ListeningCaptur
         val demand = if (shown.sessionActive || vm.working) awake?.acquire() else null
         onDispose { demand?.close() }
     }
-    val provider = runtime.registry.descriptors.firstOrNull { it.id == settings.translationEngineId }
-    val update = owner?.translation?.artifactUpdate?.state?.collectAsStateWithLifecycle()?.value
     val preparation = owner?.translation?.preparation?.collectAsStateWithLifecycle()?.value
     val recognition = owner?.recognition?.readinessState?.collectAsStateWithLifecycle()?.value
     ListeningScreen(pair, shown, ready = editable && vm.available() && vm.ready, editable = editable,
@@ -142,10 +152,10 @@ internal fun ListeningRoute(runtime: AppRuntime, captureFactory: ListeningCaptur
             if (!vm.ready || pending != null) return@action
             notice = null
             if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                retained = SpeechPipelineState(); vm.start()
+                start()
             } else { pending = vm; permission.launch(Manifest.permission.RECORD_AUDIO) }
-        }, provider = if (update == null) provider else update.activeProvider) {
-        TranslatorHelp(false, provider, activeProvider = if (update == null) provider else update.activeProvider, listening = true)
+        }, provider = displayedProvider) {
+        TranslatorHelp(false, provider, activeProvider = displayedProvider, listening = true)
         problem?.let { Text(configurationProblemMessage(it), color = MaterialTheme.colorScheme.error) }
         val error = if (failed) R.string.language_pair_teardown_error else notice ?: vm.error ?: state?.error?.let {
             when (it.stage) {

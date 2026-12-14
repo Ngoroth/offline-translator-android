@@ -1422,6 +1422,46 @@ class SherpaSpeechCaptureEngineTest {
         }
     }
 
+    @Test fun cancelledReadStillFlushesPartialPcmAndReportsOnlyTheScoringFailure() = runBlocking {
+        for (failScore in listOf(false, true)) {
+            val waiting = CompletableDeferred<Unit>()
+            val stopped = CompletableDeferred<Unit>()
+            val released = AtomicInteger()
+            val input = object : ListeningPcmSource {
+                var first = true
+                override val isStopped get() = stopped.isCompleted
+                override suspend fun read(buffer: ShortArray): Int {
+                    if (first) { first = false; buffer[0] = 1; return 1 }
+                    waiting.complete(Unit)
+                    stopped.await()
+                    throw CancellationException("Read interrupted by Stop")
+                }
+                override fun stop() { stopped.complete(Unit) }
+                override fun release() { released.incrementAndGet() }
+            }
+            val engine = SherpaSpeechCaptureEngine(AndroidMicrophoneSource({ true }, AudioRecordBoundaryFactory { error("No device") }),
+                { ListeningSegmenter(.5f, 1, 512, { if (failScore) error("Final VAD score") else 1f }, release = {}) },
+                openPcm = { input })
+            val failures = mutableListOf<SpeechCaptureFailure>()
+            try {
+                engine.start(object : SpeechCaptureListener {
+                    override fun onSegment(segment: SpeechSegment) = error("Expected only a terminal tail")
+                    override fun onFailure(reason: SpeechCaptureFailure) { failures += reason }
+                })
+                withTimeout(5_000) { waiting.await() }
+                val tail = withTimeout(5_000) { engine.stop(flush = true) }
+                if (failScore) {
+                    assertNull(tail)
+                    assertEquals(listOf(SpeechCaptureFailure.READ_FAILED), failures)
+                } else {
+                    assertArrayEquals(shortArrayOf(1), requireNotNull(tail).copyPcm())
+                    assertTrue(failures.isEmpty())
+                }
+                assertEquals(1, released.get())
+            } finally { engine.closeAndJoin() }
+        }
+    }
+
     @Test fun listeningStopDeliversFinalEmissionsInOrderThenReturnsTail() = runBlocking {
         val record = Recorder()
         val segmenter = Segmenter()

@@ -222,7 +222,8 @@ class AppRuntime private constructor(context: Context) {
                 }
                 ListeningRuntimeOwner(selected.pair, capture, recognition, models, observedLease, scope,
                     streaming = selected.rolling, streamObserver = selected.observer,
-                    initialPreview = selected.preview, overlapListeningStages = selected.overlap)
+                    initialPreview = selected.preview, overlapListeningStages = selected.overlap,
+                    systemRecognition = selected.recognition == RecognitionSelection.SYSTEM_OFFLINE)
             } catch (failure: Throwable) {
                 withContext(NonCancellable) {
                     suspend fun release(action: suspend () -> Unit) {

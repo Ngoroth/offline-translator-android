@@ -253,7 +253,14 @@ class SherpaSpeechCaptureEngine internal constructor(
         var failure: Exception? = null
         try {
             while (!isStopped()) {
-                val count = session.mic.read(readBuffer)
+                val count = try {
+                    session.mic.read(readBuffer)
+                } catch (failure: Exception) {
+                    // Stopping the microphone can unblock a read by throwing. Still flush
+                    // already accepted PCM; a failure in that work is not a cancelled read.
+                    if (isStopped()) break
+                    throw failure
+                }
                 if (count == 0) {
                     if (!session.mic.isStopped) continue
                     break
@@ -261,10 +268,9 @@ class SherpaSpeechCaptureEngine internal constructor(
                 session.stream?.accept(readBuffer, count) ?: session.callbacks?.accept(readBuffer, count)
             }
             if (session.flush && !closed.get()) session.callbacks?.flush { session.tail = it }
-        } catch (cancelled: CancellationException) {
-            throw cancelled
         } catch (error: Exception) {
-            if (!isStopped()) failure = error
+            coroutineContext.ensureActive()
+            if (!isStopped() || session.flush && !closed.get()) failure = error
         } finally {
             readBuffer.fill(0)
             val released = cleanup(failure, session.mic::release) {}

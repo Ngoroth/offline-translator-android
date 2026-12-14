@@ -38,7 +38,7 @@ class SpeechModelStore private constructor(
     constructor(context: Context, catalog: SpeechModelCatalog) : this(
         File(context.noBackupFilesDir, "speech-models").canonicalFile,
         catalog,
-        SpeechModelDownloader(),
+        SpeechModelDownloader.wifiOnly(context),
         SpeechArchiveExtractor(),
         { directory -> StatFs(directory.absolutePath).availableBytes },
         { source, destination -> Os.rename(source.absolutePath, destination.absolutePath) },
@@ -241,7 +241,7 @@ class SpeechModelStore private constructor(
             require(context.packageName == "io.github.ngoroth.offlinetranslator.modelsmoke")
             // Context owns this path; Android may expose /data/user/0 through /data/data.
             // Canonicalize only that trusted root, never imported/cache paths.
-            val store = SpeechModelStore(evaluationBase(context), catalog, SpeechModelDownloader(), SpeechArchiveExtractor(),
+            val store = SpeechModelStore(evaluationBase(context), catalog, SpeechModelDownloader.wifiOnly(context), SpeechArchiveExtractor(),
                 { StatFs(it.absolutePath).availableBytes }, { source, destination -> Os.rename(source.absolutePath, destination.absolutePath) },
                 ::fsyncDirectory)
             try { store.importEvaluationFiles(context.packageName, sourceRoot); return store }

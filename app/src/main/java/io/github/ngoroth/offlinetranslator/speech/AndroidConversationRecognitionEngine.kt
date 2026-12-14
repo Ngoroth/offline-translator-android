@@ -353,6 +353,7 @@ class AndroidConversationRecognitionEngine internal constructor(
                 activeRequest = null
                 failure?.let {
                     releaseFailure = it
+                    mutableReadiness.value = SpeechRecognitionReadiness.CHECK_FAILED
                     if (listener is Resolution.Listener) throw SpeechRecognitionReleaseException(it)
                     throw it
                 }

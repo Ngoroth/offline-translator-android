@@ -3,12 +3,11 @@ package io.github.ngoroth.offlinetranslator.translation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.progressSemantics
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.WindowInsets
@@ -17,7 +16,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -199,15 +197,11 @@ private fun StatusPanel(state: TranslationUiState, confirmedMissing: Boolean) {
             TranslationPreparationPhase.DOWNLOADING,
         ))
     if (state.isTranslating) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            CircularProgressIndicator(
-                modifier = Modifier.height(24.dp).testTag(TranslationTestTags.PROGRESS),
-                strokeWidth = 3.dp,
-            )
-            Text(
-                stringResource(R.string.status_translating),
-            )
-        }
+        // Keep the busy status accessible without competing with CPU inference every frame.
+        Text(
+            stringResource(R.string.status_translating),
+            modifier = Modifier.testTag(TranslationTestTags.PROGRESS).progressSemantics(),
+        )
     }
     if (!state.isTranslating && !visiblePreparation && state.modelStatus in setOf(
             ModelUiStatus.DOWNLOADING, ModelUiStatus.VERIFYING, ModelUiStatus.LOADING)) {

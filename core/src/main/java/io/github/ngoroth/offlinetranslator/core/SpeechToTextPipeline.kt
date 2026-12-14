@@ -13,6 +13,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -131,6 +132,7 @@ class SpeechToTextPipeline(
     private val streamObserver: ListeningStreamObserver? = null,
     private val initialListeningPreview: Boolean = false,
     private val overlapListeningStages: Boolean = false,
+    private val serviceReadiness: StateFlow<SpeechRecognitionReadiness>? = null,
 ) {
     init { require(!overlapListeningStages || policy == SpeechSegmentPolicy.Listening && !listeningStream) }
 
@@ -202,6 +204,8 @@ class SpeechToTextPipeline(
         data object Abandon : NextAction
     }
 
+    private fun serviceUnavailable() = serviceReadiness != null && serviceReadiness.value != SpeechRecognitionReadiness.READY
+
     /** Checks offline readiness, then starts one explicitly directed microphone session. */
     suspend fun start(direction: LanguagePair): Boolean = controlMutex.withLock {
         if (revoked || activeSession != null) return@withLock false
@@ -213,7 +217,7 @@ class SpeechToTextPipeline(
         } catch (_: Exception) {
             false
         }
-        if (!speechReady) {
+        if (!speechReady || serviceUnavailable()) {
             mutableState.value = mutableState.value.copy(
                 phase = SpeechPipelinePhase.ERROR,
                 direction = direction,
@@ -244,7 +248,7 @@ class SpeechToTextPipeline(
         }
 
         coroutineContext.ensureActive()
-        if (revoked) return@withLock false
+        if (revoked || serviceUnavailable()) return@withLock false
         val listeningDraftEpoch = listeningDraftTranslation?.listeningDraftEpoch?.value
         val session = Session(identifiers.getAndIncrement(), direction, listeningDraftEpoch,
             if (overlapListeningStages) Channel(Channel.CONFLATED) else null)
@@ -265,7 +269,19 @@ class SpeechToTextPipeline(
             session.recognitionWake?.let { wake ->
                 session.recognitionWorker = launch { recognizeAhead(session, wake) }
             }
-            try { runWorker(session) } finally { session.recognitionWorker?.cancel() }
+            // A selected Android service can be replaced even when no phrase is in flight.
+            val monitor = serviceReadiness?.let { readiness ->
+                launch {
+                    readiness.first { it != SpeechRecognitionReadiness.READY }
+                    val error = SpeechPipelineError(SpeechFailureStage.RECOGNITION, SpeechFailureReason.RECOGNITION_FAILED)
+                    stopFailedSession(session, error)
+                    session.worker?.cancel()
+                }
+            }
+            try { runWorker(session) } finally {
+                monitor?.cancel()
+                session.recognitionWorker?.cancel()
+            }
         }
 
         try {
@@ -850,7 +866,8 @@ class SpeechToTextPipeline(
             }
             if (!revoked && activeSession === session) {
                 failWork(session, work, stage, reason)
-                if (!policy.retryFailedSegments && (failure is CancellationException || !hasCurrentFinalLease(session))) {
+                if (!policy.retryFailedSegments && (failure is CancellationException ||
+                        failure is SpeechRecognitionReleaseException || serviceUnavailable() || !hasCurrentFinalLease(session))) {
                     stopFailedSession(session, SpeechPipelineError(stage, reason))
                 }
             }
@@ -974,17 +991,26 @@ class SpeechToTextPipeline(
                 SpeechTranscript(work.id, session.direction, original = work.recognizedText.orEmpty(),
                     status = SpeechTranscriptStatus.ERROR, error = terminalError)
             }
-            mutableState.update { current -> current.copy(
-                phase = if (failure == null) SpeechPipelinePhase.READY else SpeechPipelinePhase.ERROR,
-                direction = null,
-                sessionActive = false,
-                captureActive = false,
-                error = failure,
-                transcripts = if (gaps.isEmpty()) current.transcripts else (current.transcripts + gaps).takeLast(MAX_VISIBLE_TRANSCRIPTS),
-                droppedSegments = current.droppedSegments + minOf(gaps.size, Int.MAX_VALUE - current.droppedSegments),
-                queuedSegments = 0,
-                listeningDraft = null,
-            ) }
+            mutableState.update { current ->
+                var lost = gaps.size
+                val rows = if (terminalError == null) current.transcripts else current.transcripts.map { row ->
+                    if (row.status == SpeechTranscriptStatus.RECOGNIZING || row.status == SpeechTranscriptStatus.TRANSLATING) {
+                        lost++
+                        row.copy(status = SpeechTranscriptStatus.ERROR, error = terminalError)
+                    } else row
+                }
+                current.copy(
+                    phase = if (failure == null) SpeechPipelinePhase.READY else SpeechPipelinePhase.ERROR,
+                    direction = null,
+                    sessionActive = false,
+                    captureActive = false,
+                    error = failure,
+                    transcripts = if (gaps.isEmpty()) rows else (rows + gaps).takeLast(MAX_VISIBLE_TRANSCRIPTS),
+                    droppedSegments = current.droppedSegments + minOf(lost, Int.MAX_VALUE - current.droppedSegments),
+                    queuedSegments = 0,
+                    listeningDraft = null,
+                )
+            }
             session.queue.clear()
             session.pendingRetry = null
             session.wake.close()

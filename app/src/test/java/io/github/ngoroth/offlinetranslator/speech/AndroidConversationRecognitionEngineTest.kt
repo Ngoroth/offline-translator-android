@@ -4,6 +4,7 @@ import io.github.ngoroth.offlinetranslator.core.LanguageCatalog
 import io.github.ngoroth.offlinetranslator.core.LanguageId
 import io.github.ngoroth.offlinetranslator.core.LanguagePair
 import io.github.ngoroth.offlinetranslator.core.SpeechRecognitionReadiness
+import io.github.ngoroth.offlinetranslator.core.SpeechRecognitionReleaseException
 import io.github.ngoroth.offlinetranslator.core.SpeechSegment
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CancellationException
@@ -141,6 +142,28 @@ class AndroidConversationRecognitionEngineTest {
                     assertEquals(SpeechRecognitionReadiness.CHECK_FAILED, f.engine.readinessState.value)
                 } finally { f.engine.closeAndJoin() }
             }
+        }
+    }
+
+    @Test fun destroyFailureInvalidatesReadyServiceWithoutPackageChange() = runTest {
+        val f = Fixture(this, explicit = true)
+        val failure = IllegalStateException("destroy failed")
+        try {
+            f.ready()
+            val result = async { runCatching { f.engine.recognize(segment()) } }
+            runCurrent()
+            val session = f.platform.sessions.last()
+            session.destroyFailure = failure
+            session.listener.ready()
+            runCurrent()
+            assertEquals(SpeechRecognitionReadiness.READY, f.engine.readinessState.value)
+            session.listener.terminal()
+            val error = result.await().exceptionOrNull() as SpeechRecognitionReleaseException
+            assertSame(failure, error.failure)
+            assertEquals(SpeechRecognitionReadiness.CHECK_FAILED, f.engine.readinessState.value)
+            assertSame(failure, runCatching { f.engine.readiness() }.exceptionOrNull())
+        } finally {
+            assertSame(failure, runCatching { f.engine.closeAndJoin() }.exceptionOrNull())
         }
     }
 
@@ -685,7 +708,8 @@ class AndroidConversationRecognitionEngineTest {
         }
         override fun start(languages: List<String>, audio: AndroidRecognitionAudio) { platform.requests += languages }
         override fun cancel() { cancelled = true }
-        override suspend fun destroy() { destroyed = true }
+        var destroyFailure: Throwable? = null
+        override suspend fun destroy() { destroyed = true; destroyFailure?.let { throw it } }
     }
     private class Audio(val blocked: Boolean) : AndroidRecognitionAudio {
         var closed = false

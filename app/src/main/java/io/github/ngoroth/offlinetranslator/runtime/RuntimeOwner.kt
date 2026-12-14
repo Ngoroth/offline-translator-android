@@ -445,7 +445,9 @@ internal class ListeningRuntimeOwner(
     streamObserver: ListeningStreamObserver?,
     initialPreview: Boolean,
     overlapListeningStages: Boolean = false,
+    systemRecognition: Boolean = false,
 ) : RuntimeOwner {
+    val serviceReadiness = if (systemRecognition) requireNotNull(recognition).readinessState else null
     private val selected = recognition?.let { ConversationResources(nativeModels, it) } ?: nativeModels
     val models = object : SpeechModelRepository {
         override val models = selected.models
@@ -464,7 +466,8 @@ internal class ListeningRuntimeOwner(
     }
     val pipeline = SpeechToTextPipeline(capture, directed, models, translation, scope, policy = SpeechSegmentPolicy.Listening,
         listeningDraftTranslation = translation, listeningStream = streaming, streamObserver = streamObserver,
-        initialListeningPreview = initialPreview, overlapListeningStages = overlapListeningStages)
+        initialListeningPreview = initialPreview, overlapListeningStages = overlapListeningStages,
+        serviceReadiness = serviceReadiness)
     init {
         scope.launch(Dispatchers.Main) {
             // Don't take the session monitor inline from a lease state update under the lifetime lock.

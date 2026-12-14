@@ -12,7 +12,8 @@ import kotlinx.coroutines.*
 internal class ListeningViewModel(private val runtime: AppRuntime, private val fresh: () -> Boolean) {
     var owner by mutableStateOf<ListeningRuntimeOwner?>(null); private set
     private var confirmed by mutableStateOf(false)
-    val ready get() = confirmed && owner?.translation?.preparation?.value?.phase == TranslationPreparationPhase.READY
+    val ready get() = confirmed && owner?.translation?.preparation?.value?.phase == TranslationPreparationPhase.READY &&
+        owner?.serviceReadiness?.let { it.value == SpeechRecognitionReadiness.READY } != false
     var checked by mutableStateOf(false); private set
     var speechReady by mutableStateOf(false); private set
     var installing by mutableStateOf(false); private set
@@ -71,6 +72,8 @@ internal class ListeningViewModel(private val runtime: AppRuntime, private val f
             catch (e: CancellationException) {
                 if (available()) { confirmed = false; error = R.string.conversation_recognition_check_failed }
                 throw e
+            } catch (_: PreparationFailure.WifiRequired) {
+                if (available()) { confirmed = false; checked = true; error = R.string.error_wifi_required }
             } catch (failure: Exception) {
                 android.util.Log.e("Listening", "Listening operation failed", failure)
                 if (available()) { confirmed = false; error = R.string.error_preparation_failed }

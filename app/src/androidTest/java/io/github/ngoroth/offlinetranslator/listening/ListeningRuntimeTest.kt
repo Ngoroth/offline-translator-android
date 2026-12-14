@@ -30,8 +30,10 @@ import io.github.ngoroth.offlinetranslator.sherpa.WhisperConversationRecognition
 import io.github.ngoroth.offlinetranslator.speech.AndroidConversationRecognitionEngine
 import io.github.ngoroth.offlinetranslator.speechmodels.SpeechModelStore
 import io.github.ngoroth.offlinetranslator.translation.TranslationTestTags
+import io.github.ngoroth.offlinetranslator.ui.TranslatorHelpTestTags
 import io.github.ngoroth.offlinetranslator.ui.languageNameResource
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import org.junit.After
 import org.junit.Assert.*
@@ -113,6 +115,47 @@ class ListeningRuntimeTest {
         assertEquals(0, captures.single().input.opens.get())
         runtime.release(owner)
         assertTrue(captures.single().closed.isCompleted)
+    }
+
+    @Test fun lostSystemServiceBetweenPhrasesReleasesInputAndRequiresRecheck() {
+        val settings = selected.copy(speechRecognitionBackend = SpeechRecognitionBackend.SYSTEM_OFFLINE,
+            speechRecognitionService = "offline.fixture/offline.fixture.RecognitionService")
+        runBlocking { commitNativeSettings(runtime, settings) }
+        val readiness = MutableStateFlow(SpeechRecognitionReadiness.READY)
+        var available = true
+        showListening(segmented, observeRecognition = { real ->
+            object : ConversationRecognitionEngine by real {
+                override val readinessState = readiness
+                override suspend fun readiness(): SpeechRecognitionReadiness {
+                    if (available) readiness.value = SpeechRecognitionReadiness.READY
+                    return readiness.value
+                }
+                override suspend fun prepare() = Unit
+                override suspend fun recognize(segment: SpeechSegment): ConversationRecognitionResult = error("One bad phrase")
+            }
+        })
+        awaitStart()
+        action.performClick()
+        val input = captures.single().input
+        val pipeline = owners.single().pipeline
+        compose.waitUntil(60_000) { input.accepted.isCompleted && pipeline.state.value.captureActive }
+        checkNotNull(captures.single().listener).onSegment(SpeechSegment.fromPcm(shortArrayOf(1)))
+        compose.waitUntil(5_000) { pipeline.state.value.droppedSegments == 1 }
+        assertFalse(input.isStopped)
+        compose.runOnIdle {
+            available = false
+            readiness.value = SpeechRecognitionReadiness.CHECK_FAILED
+        }
+        compose.waitUntil(10_000) { !pipeline.state.value.sessionActive && input.releases.get() == 1 }
+        assertEquals(SpeechFailureStage.RECOGNITION, pipeline.state.value.error?.stage)
+        assertTrue(input.isStopped)
+        action.assertIsNotEnabled()
+        compose.onNodeWithText(context.getString(R.string.conversation_recognition_check_failed)).assertExists()
+        compose.runOnIdle { available = true }
+        action.assertIsNotEnabled()
+        compose.onNodeWithText(context.getString(R.string.retry_action)).performScrollTo().performClick()
+        awaitStart()
+        assertEquals(1, input.opens.get())
     }
 
     @Test fun invalidRollingAndSpeedSelectionsNeverAcquireCapture() = runBlocking {
@@ -565,6 +608,22 @@ class ListeningRuntimeTest {
         compose.onNodeWithTag("listening_row_${unfinished.id}").assertDoesNotExist()
         compose.onNodeWithTag("listening_draft").assertDoesNotExist()
         compose.onNodeWithText("Late translation").assertDoesNotExist()
+        if (!displace) {
+            val tencent = runtime.registry.descriptors.single { it.id == "tencent" }
+            val mozilla = selected.copy(translationEngineId = "mozilla")
+            runBlocking { assertTrue(runtime.applySettings(mozilla)) }
+            awaitSettings(mozilla)
+            compose.waitUntil(60_000) { captures.last().selection.engineId == "mozilla" }
+            compose.onNodeWithTag("listening_row_${complete.id}").assertTextContains(checkNotNull(complete.translation))
+            compose.onNodeWithText(tencent.attribution).assertExists()
+            compose.onNodeWithTag(TranslatorHelpTestTags.ACTION).performScrollTo().performClick()
+            compose.onNode(hasText(context.getString(R.string.mozilla_model_download_hint)) and
+                hasAnyAncestor(hasTestTag(TranslatorHelpTestTags.DIALOG))).assertExists()
+            compose.onNodeWithText(context.getString(R.string.tencent_model_explanation)).assertDoesNotExist()
+            compose.onNodeWithTag(TranslatorHelpTestTags.TERMS_ACTION).performScrollTo().performClick()
+            compose.onNode(hasText(tencent.attribution) and hasAnyAncestor(hasTestTag(TranslatorHelpTestTags.TERMS_DIALOG)))
+                .assertExists()
+        }
     }
 
     private fun showListening(

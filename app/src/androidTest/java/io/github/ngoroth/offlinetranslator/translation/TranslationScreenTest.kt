@@ -368,7 +368,8 @@ class TranslationScreenTest {
                 isTranslating = true,
             )
         }
-        compose.onNodeWithTag(TranslationTestTags.PROGRESS).assertExists()
+        compose.onNodeWithTag(TranslationTestTags.PROGRESS).assertIsDisplayed()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo.Indeterminate))
         compose.onNodeWithTag(TranslationTestTags.TRANSLATE).assertIsNotEnabled()
     }
 

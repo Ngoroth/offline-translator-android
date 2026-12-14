@@ -1,6 +1,8 @@
 package io.github.ngoroth.offlinetranslator.speechmodels
 
+import io.github.ngoroth.offlinetranslator.core.PreparationFailure
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -10,6 +12,7 @@ import org.junit.Rule
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.net.HttpURLConnection
+import java.net.SocketException
 import java.net.URL
 import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicInteger
@@ -18,6 +21,45 @@ import kotlinx.coroutines.CancellationException
 
 class SpeechModelDownloaderTest {
     @get:Rule val temporary = TemporaryFolder()
+
+    @Test fun socketAbortCanPrecedeNetworkLossWithoutRetryingOnMobile() = runTest {
+        for (lost in listOf(true, false)) {
+            var opens = 0
+            val start = testScheduler.currentTime
+            val downloader = SpeechModelDownloader({
+                if (lost && testScheduler.currentTime - start >= 500) throw PreparationFailure.WifiRequired()
+            }) {
+                opens++
+                throw SocketException("Aborted")
+            }
+            val error = runCatching { downloader.download(pkg(byteArrayOf(1)), temporary.root) {} }.exceptionOrNull()
+            assertEquals(if (lost) PreparationFailure.WifiRequired::class.java else SocketException::class.java, error?.javaClass)
+            assertEquals(1, opens)
+        }
+    }
+
+    @Test fun missingWifiBlocksConnectionsAndLossCannotPublishEvenValidBytes() {
+        val bytes = ByteArray(1_048_577) { 1 }
+        var wifi = false
+        var opened = 0
+        val downloader = SpeechModelDownloader({ if (!wifi) throw PreparationFailure.WifiRequired() }) {
+            opened++
+            FakeConnection(200, bytes, mapOf("Content-Length" to bytes.size.toString()))
+        }
+        fun download(disconnect: Boolean) = runBlocking {
+            downloader.download(pkg(bytes), temporary.root) { if (disconnect) wifi = false }
+        }
+        assertThrows(PreparationFailure.WifiRequired::class.java) { download(false) }
+        assertEquals(0, opened)
+        wifi = true
+        assertThrows(PreparationFailure.WifiRequired::class.java) { download(true) }
+        assertEquals(false, File(temporary.root, "archive.complete").exists())
+        wifi = true
+        val archive = download(false)
+        wifi = false
+        assertEquals(archive, download(false))
+        assertEquals(2, opened)
+    }
 
     @Test fun downloadsAndVerifiesPinnedBytes() = runBlocking {
         val bytes = "small-model".toByteArray()
