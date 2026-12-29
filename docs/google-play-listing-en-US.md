@@ -16,7 +16,7 @@ Ask for directions, follow a tour or translate a message without a mobile connec
 • Listening — follow a speaker in another language. Translations appear on screen without interrupting the speaker. Tap Stop to finish translating captured speech.
 • Text — type or paste up to 4,096 characters. You can start typing while the model loads.
 
-Choose speed or quality. Mozilla downloads models for the languages you choose (about 49 MB for English and Russian). Tencent Hy-MT3 downloads one 1.35 GB model. Voice modes need additional resources: the default Whisper download is about 375 MB. Offline voices may need separate downloads. Available storage, memory and device speed affect performance.
+Choose speed or quality. Mozilla downloads models for the languages you choose (about 49 MB for English and Russian). Tencent Hy-MT3 downloads one 1.35 GB model. Russian and English speech recognition is built in. Prepare additional recognition packs and speech resources over Wi-Fi. Offline voices may need separate downloads. Available storage, memory and device speed affect performance.
 
 Translate between Chinese (Simplified), Dutch, English, French, German, Hindi, Indonesian, Italian, Japanese, Korean, Polish, Portuguese, Russian, Spanish, Thai, Turkish and Vietnamese. Voice availability varies by language and device.
 
@@ -25,3 +25,7 @@ Speech recognition and translation run on your device. No account, ads or transl
 Recognition and translation can make mistakes. Check important details such as times, addresses and prices.
 
 Source code and licenses: https://github.com/Ngoroth/offline-translator-android
+
+## Release notes — 1.0.0
+
+Follow your phone’s theme or choose Light or Dark. Russian and English speech recognition is included. Listening updates translations as you speak.

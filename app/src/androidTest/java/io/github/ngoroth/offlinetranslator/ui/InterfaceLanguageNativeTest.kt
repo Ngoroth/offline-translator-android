@@ -48,7 +48,7 @@ class InterfaceLanguageNativeTest {
             languagePair = pair,
             translationEngineId = "tencent",
             translationSetupComplete = true,
-            speechRecognitionBackend = SpeechRecognitionBackend.SYSTEM_OFFLINE,
+            speechRecognitionBackend = SpeechRecognitionBackend.TINY_ASR,
             speechOutputBackend = SpeechOutputBackend.SYSTEM_OFFLINE,
         ))
         val engine = runtime.registry.create("tencent", setOf(pair))
@@ -92,6 +92,10 @@ class InterfaceLanguageNativeTest {
         val input = "Анна не поедет на автобусе № 17 завтра в 15:00. Заказ ZX-42, два билета."
         compose.onNodeWithTag(TranslationTestTags.INPUT).performScrollTo().performTextReplacement(input)
         androidx.test.espresso.Espresso.closeSoftKeyboard()
+        // The input can be edited while the local translator is still loading.
+        compose.waitUntil(45_000) {
+            compose.onAllNodes(hasTestTag(TranslationTestTags.TRANSLATE) and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithTag(TranslationTestTags.TRANSLATE).assertIsEnabled().performClick()
         compose.waitUntil(120_000) {
             compose.onAllNodes(hasTestTag(TranslationTestTags.TRANSLATE) and isEnabled()).fetchSemanticsNodes().isNotEmpty() &&
@@ -204,6 +208,35 @@ class InterfaceLanguageNativeTest {
         compose.onNodeWithTag("${first}_close").performClick()
         assertEquals("ru", localeManager.applicationLocales.toLanguageTags())
         assertEquals(settings, runBlocking { runtime.settings.current() })
+    }
+
+    @Test fun themeChangesImmediatelyAndPersistsAcrossRelaunch() {
+        val original = AppTheme.current(context)
+        fun assertLightBars(light: Boolean) {
+            compose.waitForIdle()
+            requireNotNull(scenario).onActivity { activity ->
+                val bars = androidx.core.view.WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+                assertEquals(light, bars.isAppearanceLightStatusBars)
+                assertEquals(light, bars.isAppearanceLightNavigationBars)
+            }
+        }
+        try {
+            launchActivity()
+            awaitLocale(LanguageCatalog.ENGLISH)
+            compose.onNodeWithTag("settings_button").performClick()
+            choose(SettingsTestTags.THEME, "light")
+            assertLightBars(true)
+            choose(SettingsTestTags.THEME, "dark")
+            assertLightBars(false)
+            requireNotNull(scenario).close()
+            launchActivity()
+            awaitLocale(LanguageCatalog.ENGLISH)
+            assertLightBars(false)
+            compose.onNodeWithTag("settings_button").performClick()
+            compose.onNodeWithTag(SettingsTestTags.THEME).performScrollTo().assertTextContains("Dark")
+            choose(SettingsTestTags.THEME, "system")
+            assertLightBars(!context.resources.configuration.isNightModeActive)
+        } finally { original.save(context) }
     }
 
     @Test fun selectingSimplifiedChineseUsesTheAppTagAndDeliversItsPack() {

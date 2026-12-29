@@ -42,6 +42,20 @@ class AppRuntime private constructor(context: Context) {
     private val translationLifetime = TranslationEngineLifetime(scope, registry)
     internal val owners = RuntimeOwnerController(scope)
 
+    // Android can start the next window before stopping the previous one. Only the
+    // last stop backgrounds the shared translator. Capture remains route-owned.
+    private var startedActivities = 0
+
+    @androidx.annotation.MainThread
+    internal fun activityStarted() {
+        if (++startedActivities == 1) enterForeground()
+    }
+
+    @androidx.annotation.MainThread
+    internal fun activityStopped() {
+        if (--startedActivities == 0) leaveForeground()
+    }
+
     fun enterForeground() = translationLifetime.enterForeground()
     fun leaveForeground() = translationLifetime.leaveForeground()
     fun trimMemory() = translationLifetime.trimMemory()
@@ -75,8 +89,6 @@ class AppRuntime private constructor(context: Context) {
             changed?.let { return it }
             val latest = settings.current()
             return latest.copy(
-                speechRecognitionBackend = value.speechRecognitionBackend,
-                speechRecognitionService = value.speechRecognitionService,
                 speechOutputBackend = value.speechOutputBackend,
                 speechOutputEnabled = if (resetSpeechOutput) true else latest.speechOutputEnabled,
                 translationEngineId = value.translationEngineId,
@@ -213,10 +225,11 @@ class AppRuntime private constructor(context: Context) {
                 val observedLease = observeTranslation?.invoke(lease) ?: lease
                 translation = observedLease
                 models = SelectedSpeechResources.forListening(speechModels, selected.pair, selected.vadModelId,
-                    selected.modelId, selected.rolling)
+                    if (selected.rolling) selected.modelId else if (selected.recognition == RecognitionSelection.TINY_ASR)
+                        TinyAsr.modelIds(catalog, listOf(selected.pair.source)).singleOrNull() else null, selected.rolling)
                 if (!selected.rolling) {
                     val engine = selected.recognition.createEngine(context, speechModels, selected.pair,
-                        selected.speechRecognitionService, listening = true, overlapListeningStages = selected.overlap)
+                        selected.speechRecognitionService, listening = true)
                     recognition = engine
                     recognition = observeRecognition?.invoke(engine) ?: engine
                 }
@@ -275,7 +288,10 @@ class AppRuntime private constructor(context: Context) {
         var recognition: ConversationRecognitionEngine? = null
         var output: ConversationSpeechOutput? = null
         try {
-            models = SelectedSpeechResources.forConversation(speechModels, config, selected.modelId?.let { setOf(it) }.orEmpty())
+            val local = selected == RecognitionSelection.TINY_ASR
+            models = SelectedSpeechResources.forConversation(speechModels, config,
+                if (local) TinyAsr.modelIds(catalog, config.languages) else emptySet(),
+                if (local) TinyAsr.bundledLanguages else emptySet())
             translation = translationLifetime.lease(config.engineId, config.pairs)
             capture = captureFactory(speechModels, config)
             require(selected == RecognitionSelection.forBackend(config.speechRecognitionBackend))
@@ -421,11 +437,9 @@ internal class SettingsValidator(
     ): LinkedHashSet<ConfigurationProblem> {
         val result = LinkedHashSet(pairProblems(settings.translationEngineId, pair))
         modelProblem(settings.vadModelId, SpeechModelRole.VAD, emptySet())?.let(result::add)
-        if (recognition.modelId != null) {
-            modelProblem(recognition.modelId, SpeechModelRole.ASR, recognitionLanguages)?.let(result::add)
-        } else if (!recognitionLanguages.all(systemRecognition)) {
-            result += ConfigurationProblem.INCOMPATIBLE_MODEL
-        }
+        val supported = if (recognition == RecognitionSelection.TINY_ASR)
+            recognitionLanguages.all { TinyAsr.supports(catalog, it) } else recognitionLanguages.all(systemRecognition)
+        if (!supported) result += ConfigurationProblem.INCOMPATIBLE_MODEL
         if (settings.vadMinSilenceMs !in VAD_MIN_SILENCE_MS_RANGE) result += ConfigurationProblem.INVALID_SILENCE
         if (settings.ttsSpeedPercent !in TTS_SPEED_PERCENT_RANGE) result += ConfigurationProblem.INVALID_SPEED
         return result
@@ -473,10 +487,9 @@ internal class SettingsValidator(
 
     /** Coverage labels are metadata, not an assertion that models/voice data have been installed. */
     fun conversationLanguageCoverage(settings: AppSettings): Set<LanguageId> {
-        val modelId = RecognitionSelection.forBackend(settings.speechRecognitionBackend).modelId
-        val recognition = modelId?.let { id -> catalog.models.firstOrNull { it.id == id && it.role == SpeechModelRole.ASR } }
+        val local = RecognitionSelection.forBackend(settings.speechRecognitionBackend) == RecognitionSelection.TINY_ASR
         return LanguageCatalog.entries.asSequence().map { it.id }.filter { language ->
-            val supported = if (modelId == null) systemRecognition(language) else recognition?.languages?.contains(language) == true
+            val supported = if (local) TinyAsr.supports(catalog, language) else systemRecognition(language)
             supported && (!settings.speechOutputEnabled || outputProblem(settings.speechOutputBackend, language) == null)
         }.toSet()
     }

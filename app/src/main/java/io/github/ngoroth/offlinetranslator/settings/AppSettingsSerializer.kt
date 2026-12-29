@@ -36,8 +36,16 @@ class AppSettingsSerializer : Serializer<AppSettings> {
             val backend = SpeechOutputBackend.entries.firstOrNull { it.persistedId == backendId }
                 ?: throw IllegalArgumentException("Unknown speech output backend")
             val recognitionId = identifier(root, "speechRecognitionBackend")
-            val recognitionBackend = SpeechRecognitionBackend.entries.firstOrNull { it.persistedId == recognitionId }
-                ?: throw IllegalArgumentException("Unknown speech recognition backend")
+            // Schema 7 also shipped with Whisper and Android recognition. Validate the
+            // old fields, but never activate a saved service or discard unrelated settings.
+            require(recognitionId == SpeechRecognitionBackend.TINY_ASR.persistedId ||
+                recognitionId == "whisper" || recognitionId == SpeechRecognitionBackend.SYSTEM_OFFLINE.persistedId) {
+                "Unknown speech recognition backend"
+            }
+            val service = root.get("speechRecognitionService")
+            require(service === JSONObject.NULL || service is String && validRecognitionService(service)) {
+                "Invalid recognition service component"
+            }
             return AppSettings(
                 languagePair = languagePair(root, "languagePair"),
                 listeningLanguagePair = if (root.has("listeningLanguagePair")) languagePair(root, "listeningLanguagePair") else null,
@@ -45,8 +53,6 @@ class AppSettingsSerializer : Serializer<AppSettings> {
                 speechOutputEnabled = if (root.has("speechOutputEnabled")) {
                     root.get("speechOutputEnabled").let { require(it is Boolean); it }
                 } else true,
-                speechRecognitionBackend = recognitionBackend,
-                speechRecognitionService = recognitionService(root),
                 translationEngineId = identifier(root, "translationEngineId"),
                 translationSetupComplete = root.get("translationSetupComplete").let { require(it is Boolean); it },
                 vadModelId = identifier(root, "vadModelId"),
@@ -61,14 +67,14 @@ class AppSettingsSerializer : Serializer<AppSettings> {
     }
 
     override suspend fun writeTo(t: AppSettings, output: OutputStream) {
-        t.speechRecognitionService?.let { require(validRecognitionService(it)) { "Invalid recognition service component" } }
+        require(t.speechRecognitionBackend == SpeechRecognitionBackend.TINY_ASR && t.speechRecognitionService == null)
         val root = JSONObject()
             .put("schemaVersion", 7)
             .put("languagePair", JSONObject().put("source", t.languagePair.source.value).put("target", t.languagePair.target.value))
             .put("speechOutputBackend", t.speechOutputBackend.persistedId)
             .put("speechOutputEnabled", t.speechOutputEnabled)
             .put("speechRecognitionBackend", t.speechRecognitionBackend.persistedId)
-            .put("speechRecognitionService", t.speechRecognitionService ?: JSONObject.NULL)
+            .put("speechRecognitionService", JSONObject.NULL)
             .put("translationEngineId", t.translationEngineId)
             .put("translationSetupComplete", t.translationSetupComplete)
             .put("vadModelId", t.vadModelId)
@@ -88,14 +94,6 @@ class AppSettingsSerializer : Serializer<AppSettings> {
             "Unknown language pair field"
         }
         return LanguagePair(LanguageId(string(pair, "source")), LanguageId(string(pair, "target")))
-    }
-
-
-    private fun recognitionService(root: JSONObject): String? {
-        val value = root.get("speechRecognitionService")
-        if (value === JSONObject.NULL) return null
-        require(value is String && validRecognitionService(value)) { "Invalid recognition service component" }
-        return value
     }
 
     private fun validRecognitionService(value: String): Boolean =

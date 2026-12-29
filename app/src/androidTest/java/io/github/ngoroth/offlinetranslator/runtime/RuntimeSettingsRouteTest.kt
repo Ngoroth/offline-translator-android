@@ -65,7 +65,7 @@ class RuntimeSettingsRouteTest {
         original = runtime.settings.current()
         commitNativeSettings(runtime, AppSettings(translationEngineId = "tencent", translationSetupComplete = true,
             listeningLanguagePair = original.listeningLanguagePair,
-            speechOutputBackend = SpeechOutputBackend.PIPER, speechRecognitionBackend = SpeechRecognitionBackend.WHISPER))
+            speechOutputBackend = SpeechOutputBackend.PIPER, speechRecognitionBackend = SpeechRecognitionBackend.TINY_ASR))
         val pair = AppSettings().languagePair
         if (runtime.settings.current().languagePair != pair) assertTrue(runtime.updateLanguagePair(runtime.settings.current().languagePair, pair))
         requirePreparedTranslation(pair)
@@ -127,13 +127,8 @@ class RuntimeSettingsRouteTest {
         openSettings()
         choose(SettingsTestTags.SPEED, "110")
         choose(SettingsTestTags.OUTPUT_BACKEND, SpeechOutputBackend.SYSTEM_OFFLINE.persistedId)
-        choose(SettingsTestTags.RECOGNITION_BACKEND, SpeechRecognitionBackend.SYSTEM_OFFLINE.persistedId)
-        val service = checkNotNull(io.github.ngoroth.offlinetranslator.speech.AndroidRecognitionServices.choices(context)
-            .firstOrNull { it.component != null }?.component) { "An installed recognition service is required for selection proof" }
-        choose(SettingsTestTags.RECOGNITION_SERVICE, service)
         applyAndClose()
-        runBlocking { assertEquals(baseline.copy(ttsSpeedPercent = 110, speechOutputBackend = SpeechOutputBackend.SYSTEM_OFFLINE,
-            speechRecognitionBackend = SpeechRecognitionBackend.SYSTEM_OFFLINE, speechRecognitionService = service), runtime.settings.current()) }
+        runBlocking { assertEquals(baseline.copy(ttsSpeedPercent = 110, speechOutputBackend = SpeechOutputBackend.SYSTEM_OFFLINE), runtime.settings.current()) }
         compose.onNodeWithText(result).assertExists()
         assertEquals("Conversation-only Apply must retain the actual Text owner", retainedOwnerVersion, runtime.owners.ownershipVersion.value)
         compose.onNodeWithTag(TranslationTestTags.INPUT).assertTextContains("I will not take the bus.")
@@ -228,20 +223,10 @@ class RuntimeSettingsRouteTest {
         showText()
         val baseline = runBlocking { runtime.settings.current() }
         openSettings()
-        choose(SettingsTestTags.RECOGNITION_BACKEND, SpeechRecognitionBackend.SYSTEM_OFFLINE.persistedId)
-        applyAndClose()
-        val android = baseline.copy(speechRecognitionBackend = SpeechRecognitionBackend.SYSTEM_OFFLINE)
-        compose.waitUntil(30_000) { runBlocking { runtime.settings.current() == android && !runtime.busy.value } }
-        assertEquals(SpeechOutputBackend.PIPER, android.speechOutputBackend)
-        openSettings()
+        compose.onNodeWithTag(SettingsTestTags.RECOGNITION_BACKEND).assertDoesNotExist()
         choose(SettingsTestTags.OUTPUT_BACKEND, SpeechOutputBackend.SYSTEM_OFFLINE.persistedId)
         applyAndClose()
-        val independent = android.copy(speechOutputBackend = SpeechOutputBackend.SYSTEM_OFFLINE)
-        compose.waitUntil(30_000) { runBlocking { runtime.settings.current() == independent && !runtime.busy.value } }
-        openSettings()
-        choose(SettingsTestTags.RECOGNITION_BACKEND, SpeechRecognitionBackend.WHISPER.persistedId)
-        applyAndClose()
-        val final = independent.copy(speechRecognitionBackend = SpeechRecognitionBackend.WHISPER)
+        val final = baseline.copy(speechOutputBackend = SpeechOutputBackend.SYSTEM_OFFLINE)
         compose.waitUntil(30_000) { runBlocking { runtime.settings.current() == final && !runtime.busy.value } }
         assertEquals(baseline.languagePair, final.languagePair)
         hideHome()
@@ -282,7 +267,7 @@ class RuntimeSettingsRouteTest {
         runBlocking { assertEquals(selected, runtime.settings.current()) }
     }
 
-    @Test fun advancedResetKeepsTextPairAndSelectsTencentWhisperAndSystemOutput() {
+    @Test fun advancedResetKeepsTextPairAndSelectsTencentTinyAsrAndSystemOutput() {
         val connectivity = context.getSystemService(ConnectivityManager::class.java)
         assertTrue("Disconnect networking before explicit local Tencent preparation", connectivity.activeNetwork == null)
         connectivity.requireNoNetworks { AssertionError("Disconnect networking before explicit local Tencent preparation") }
@@ -295,7 +280,7 @@ class RuntimeSettingsRouteTest {
         choose(SettingsTestTags.SPEED, "110")
         compose.onNodeWithTag(SettingsTestTags.RESET).performScrollTo().assertIsDisplayed().performClick()
         val expected = AppSettings(languagePair = enDe, translationEngineId = "tencent", translationSetupComplete = true,
-            speechRecognitionBackend = SpeechRecognitionBackend.WHISPER, speechOutputBackend = SpeechOutputBackend.SYSTEM_OFFLINE)
+            speechRecognitionBackend = SpeechRecognitionBackend.TINY_ASR, speechOutputBackend = SpeechOutputBackend.SYSTEM_OFFLINE)
         compose.waitUntil(30_000) { runBlocking { runtime.settings.current() == expected && !runtime.busy.value } }
         compose.onNodeWithTag(SettingsTestTags.CLOSE).performClick()
         compose.onNodeWithTag(TranslationTestTags.LANGUAGE_SECOND).performScrollTo().assertTextContains(languageLabel(LanguageCatalog.GERMAN))

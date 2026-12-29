@@ -102,62 +102,13 @@ class ListeningRuntimeTest {
         network.requireNoNetworks { AssertionError("Disconnect all networks before the Listening runtime proof") }
     }
 
-    @Test fun segmentedSystemAdmitsAnUnavailableServiceAndSelectsOnlyVad() = runBlocking {
-        val settings = selected.copy(speechRecognitionBackend = SpeechRecognitionBackend.SYSTEM_OFFLINE,
+    @Test fun staleSystemRequestsCannotStartListening() = runBlocking {
+        commitNativeSettings(runtime, selected)
+        val stale = selected.copy(speechRecognitionBackend = SpeechRecognitionBackend.SYSTEM_OFFLINE,
             speechRecognitionService = "offline.fixture/offline.fixture.MissingRecognitionService")
-        commitNativeSettings(runtime, settings)
-        rejectRolling(settings, enRu, whisper)
-        val owner = checkNotNull(runtime.createListeningOwner(settings, segmented, { true }))
-        assertSelection(owner, settings, null)
-        val recognition = checkNotNull(owner.recognition)
-        assertTrue(recognition is AndroidConversationRecognitionEngine)
-        assertFalse(owner.models.isReady(enRu))
-        assertEquals(SpeechRecognitionReadiness.ENGINE_UNAVAILABLE, recognition.readinessState.value)
-        assertEquals(ModelAvailability.READY, owner.translation.prepareLocal())
-        assertEquals(0, captures.single().input.opens.get())
-        runtime.release(owner)
-        assertTrue(captures.single().closed.isCompleted)
-    }
-
-    @Test fun lostSystemServiceBetweenPhrasesReleasesInputAndRequiresRecheck() {
-        val settings = selected.copy(speechRecognitionBackend = SpeechRecognitionBackend.SYSTEM_OFFLINE,
-            speechRecognitionService = "offline.fixture/offline.fixture.RecognitionService")
-        runBlocking { commitNativeSettings(runtime, settings) }
-        val readiness = MutableStateFlow(SpeechRecognitionReadiness.READY)
-        var available = true
-        showListening(segmented, observeRecognition = { real ->
-            object : ConversationRecognitionEngine by real {
-                override val readinessState = readiness
-                override suspend fun readiness(): SpeechRecognitionReadiness {
-                    if (available) readiness.value = SpeechRecognitionReadiness.READY
-                    return readiness.value
-                }
-                override suspend fun prepare() = Unit
-                override suspend fun recognize(segment: SpeechSegment): ConversationRecognitionResult = error("One bad phrase")
-            }
-        })
-        awaitStart()
-        action.performClick()
-        val input = captures.single().input
-        val pipeline = owners.single().pipeline
-        compose.waitUntil(60_000) { input.accepted.isCompleted && pipeline.state.value.captureActive }
-        checkNotNull(captures.single().listener).onSegment(SpeechSegment.fromPcm(shortArrayOf(1)))
-        compose.waitUntil(5_000) { pipeline.state.value.droppedSegments == 1 }
-        assertFalse(input.isStopped)
-        compose.runOnIdle {
-            available = false
-            readiness.value = SpeechRecognitionReadiness.CHECK_FAILED
-        }
-        compose.waitUntil(10_000) { !pipeline.state.value.sessionActive && input.releases.get() == 1 }
-        assertEquals(SpeechFailureStage.RECOGNITION, pipeline.state.value.error?.stage)
-        assertTrue(input.isStopped)
-        action.assertIsNotEnabled()
-        compose.onNodeWithText(context.getString(R.string.conversation_recognition_check_failed)).assertExists()
-        compose.runOnIdle { available = true }
-        action.assertIsNotEnabled()
-        compose.onNodeWithText(context.getString(R.string.retry_action)).performScrollTo().performClick()
-        awaitStart()
-        assertEquals(1, input.opens.get())
+        assertNull(runtime.createListeningOwner(stale, segmented, { true }))
+        assertTrue(captures.isEmpty())
+        assertEquals(selected, runtime.settings.current())
     }
 
     @Test fun invalidRollingAndSpeedSelectionsNeverAcquireCapture() = runBlocking {
@@ -181,7 +132,7 @@ class ListeningRuntimeTest {
         assertTrue(captures.isEmpty())
     }
 
-    @Test fun segmentedWhisperStopsWithFinalAudioWithoutTargetVoiceCoverage() {
+    @Test fun segmentedTinyAsrStopsWithFinalAudioWithoutTargetVoiceCoverage() {
         assertNull(RecommendedConversationVoices.modelId(enDe.target))
         silentStop(selected.copy(listeningLanguagePair = enDe, ttsSpeedPercent = 75), rolling = false)
     }
@@ -238,7 +189,7 @@ class ListeningRuntimeTest {
                     }
                 }, observeRecognition = { real ->
                     recognitionBuilds.incrementAndGet()
-                    assertTrue(real is WhisperConversationRecognitionEngine)
+                    assertTrue(real is io.github.ngoroth.offlinetranslator.sherpa.NativeConversationRecognitionEngine)
                     object : ConversationRecognitionEngine by real {
                         override suspend fun install(): Unit = throw AssertionError("Implicit recognition install")
                     }
@@ -246,7 +197,7 @@ class ListeningRuntimeTest {
                 awaitStart()
                 val owner = owners.single()
                 val capture = captures.single()
-                runBlocking { assertSelection(owner, settings, whisper) }
+                runBlocking { assertSelection(owner, settings, if (rolling) whisper else null) }
                 assertEquals(if (rolling) 0 else 1, recognitionBuilds.get())
                 assertEquals(rolling, owner.recognition == null)
                 if (!rolling) assertEquals(SpeechRecognitionReadiness.READY, owner.recognition?.readinessState?.value)

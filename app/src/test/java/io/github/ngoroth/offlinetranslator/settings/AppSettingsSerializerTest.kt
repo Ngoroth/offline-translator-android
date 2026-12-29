@@ -4,7 +4,6 @@ import androidx.datastore.core.CorruptionException
 import io.github.ngoroth.offlinetranslator.core.AppSettings
 import io.github.ngoroth.offlinetranslator.core.LanguageCatalog
 import io.github.ngoroth.offlinetranslator.core.LanguagePair
-import io.github.ngoroth.offlinetranslator.core.SpeechRecognitionBackend
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
@@ -34,18 +33,14 @@ class AppSettingsSerializerTest {
     }
 
     @Test fun roundTripPreservesCommonEngineCompletionPairAndIndependentSpeechPreferences() = runBlocking<Unit> {
-        for (backend in SpeechRecognitionBackend.entries) {
-            val selected = AppSettingsTestFixtures.selected.copy(
-                languagePair = LanguagePair(LanguageCatalog.FRENCH, LanguageCatalog.SPANISH),
-                speechRecognitionBackend = backend,
-                speechRecognitionService = "missing.provider/.RecognitionService",
-                translationEngineId = "other-engine", vadModelId = "other-vad",
-                vadMinSilenceMs = 1200, ttsSpeedPercent = 115,
-            )
-            val output = ByteArrayOutputStream()
-            serializer.writeTo(selected, output)
-            assertEquals(selected, serializer.readFrom(output.toByteArray().inputStream()))
-        }
+        val selected = AppSettingsTestFixtures.selected.copy(
+            languagePair = LanguagePair(LanguageCatalog.FRENCH, LanguageCatalog.SPANISH),
+            translationEngineId = "other-engine", vadModelId = "other-vad",
+            vadMinSilenceMs = 1200, ttsSpeedPercent = 115,
+        )
+        val output = ByteArrayOutputStream()
+        serializer.writeTo(selected, output)
+        assertEquals(selected, serializer.readFrom(output.toByteArray().inputStream()))
     }
 
     @Test fun storedIntegersRoundTripWithoutApplyingRuntimeBoundsOrPickerSteps() = runBlocking<Unit> {
@@ -87,10 +82,8 @@ class AppSettingsSerializerTest {
         }
         for (component in listOf("missing.provider/.RecognitionService", "missing.provider/missing.provider.RecognitionService",
             "p/.${"S".repeat(509)}")) {
-            val selected = AppSettingsTestFixtures.selected.copy(speechRecognitionService = component)
-            val output = ByteArrayOutputStream()
-            serializer.writeTo(selected, output)
-            assertEquals(selected, serializer.readFrom(output.toByteArray().inputStream()))
+            val legacy = document().put("speechRecognitionService", component)
+            assertNull(serializer.readFrom(legacy.toString().byteInputStream()).speechRecognitionService)
         }
     }
 

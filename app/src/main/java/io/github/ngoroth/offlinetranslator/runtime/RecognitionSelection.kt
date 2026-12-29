@@ -2,33 +2,29 @@ package io.github.ngoroth.offlinetranslator.runtime
 
 import android.content.Context
 import io.github.ngoroth.offlinetranslator.core.*
-import io.github.ngoroth.offlinetranslator.sherpa.WhisperConversationRecognitionEngine
-import io.github.ngoroth.offlinetranslator.speech.AndroidConversationRecognitionEngine
+import io.github.ngoroth.offlinetranslator.sherpa.TinyAsr
 import io.github.ngoroth.offlinetranslator.speechmodels.SpeechModelStore
 
 /** The installed ASR resource, its recognizer and the Listening capabilities qualified with it. */
 internal enum class RecognitionSelection(
-    val modelId: String?,
     val segmentedListeningPreview: Boolean = false,
     val segmentedListeningOverlap: Boolean = false,
 ) {
-    SYSTEM_OFFLINE(null),
-    WHISPER_SMALL(WhisperConversationRecognitionEngine.MODEL_ID,
-        segmentedListeningPreview = true, segmentedListeningOverlap = true);
+    SYSTEM_OFFLINE,
+    TINY_ASR(segmentedListeningPreview = true, segmentedListeningOverlap = true);
 
     fun createEngine(
         context: Context, store: SpeechModelStore, pair: LanguagePair, speechRecognitionService: String?,
-        listening: Boolean = false, overlapListeningStages: Boolean = false,
-    ): ConversationRecognitionEngine = when (this) {
-        SYSTEM_OFFLINE -> AndroidConversationRecognitionEngine(context, pair, speechRecognitionService)
-        WHISPER_SMALL -> WhisperConversationRecognitionEngine(store, pair, listening, overlapListeningStages,
-            modelId = requireNotNull(modelId))
+        listening: Boolean = false,
+    ): ConversationRecognitionEngine {
+        require(this == TINY_ASR && speechRecognitionService == null) { "Stale recognition selection" }
+        return TinyAsr.createEngine(context, store, pair, listening)
     }
 
     companion object {
         fun forBackend(backend: SpeechRecognitionBackend): RecognitionSelection = when (backend) {
             SpeechRecognitionBackend.SYSTEM_OFFLINE -> SYSTEM_OFFLINE
-            SpeechRecognitionBackend.WHISPER -> WHISPER_SMALL
+            SpeechRecognitionBackend.TINY_ASR -> TINY_ASR
         }
     }
 }
@@ -51,7 +47,8 @@ internal class ListeningSelection(
     val vadMinSilenceMs = settings.vadMinSilenceMs
     val recognition = RecognitionSelection.forBackend(settings.speechRecognitionBackend)
     val speechRecognitionService = settings.speechRecognitionService
-    val modelId = recognition.modelId
+    // Only explicit rolling Whisper qualification requests supply a legacy model ID.
+    val modelId = (request as? ListeningCaptureRequest.Rolling)?.modelId
     val rolling = request is ListeningCaptureRequest.Rolling
     val observer = (request as? ListeningCaptureRequest.Rolling)?.observer
     val preview = !rolling && recognition.segmentedListeningPreview
@@ -59,7 +56,8 @@ internal class ListeningSelection(
 
     init {
         if (request is ListeningCaptureRequest.Rolling) {
-            require(request.pair == pair && request.modelId == modelId) {
+            require(request.pair == pair && recognition == RecognitionSelection.TINY_ASR &&
+                request.modelId == io.github.ngoroth.offlinetranslator.sherpa.WhisperConversationRecognitionEngine.MODEL_ID) {
                 "Rolling capture must use the selected Whisper model and Listening direction"
             }
         }

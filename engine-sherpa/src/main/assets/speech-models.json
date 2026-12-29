@@ -152,7 +152,7 @@
       "archiveSha256": "879bc365cb14d1380e3f5ed6044162ccf54c99f6161871569b7f830aec3ce841",
       "maxUnpackedBytes": 63223149,
       "suffixHex": "72120a0a6d6f64656c5f7479706512047669747372100a07636f6d6d656e741205706970657272130a086c616e677561676512075275737369616e720b0a05766f69636512027275720c0a0776657273696f6e120131720f0a0a6861735f65737065616b120131720d0a086861735f67327077120130720f0a0a6e5f737065616b65727312013172140a0b73616d706c655f7261746512053232303530",
-      "sidecarText": "_ 0\n^ 1\n$ 2\n  3\n! 4\n' 5\n( 6\n) 7\n, 8\n- 9\n. 10\n: 11\n; 12\n? 13\na 14\nb 15\nc 16\nd 17\ne 18\nf 19\nh 20\ni 21\nj 22\nk 23\nl 24\nm 25\nn 26\no 27\np 28\nq 29\nr 30\ns 31\nt 32\nu 33\nv 34\nw 35\nx 36\ny 37\nz 38\n\u00e6 39\n\u00e7 40\n\u00f0 41\n\u00f8 42\n\u0127 43\n\u014b 44\n\u0153 45\n\u01c0 46\n\u01c1 47\n\u01c2 48\n\u01c3 49\n\u0250 50\n\u0251 51\n\u0252 52\n\u0253 53\n\u0254 54\n\u0255 55\n\u0256 56\n\u0257 57\n\u0258 58\n\u0259 59\n\u025a 60\n\u025b 61\n\u025c 62\n\u025e 63\n\u025f 64\n\u0260 65\n\u0261 66\n\u0262 67\n\u0263 68\n\u0264 69\n\u0265 70\n\u0266 71\n\u0267 72\n\u0268 73\n\u026a 74\n\u026b 75\n\u026c 76\n\u026d 77\n\u026e 78\n\u026f 79\n\u0270 80\n\u0271 81\n\u0272 82\n\u0273 83\n\u0274 84\n\u0275 85\n\u0276 86\n\u0278 87\n\u0279 88\n\u027a 89\n\u027b 90\n\u027d 91\n\u027e 92\n\u0280 93\n\u0281 94\n\u0282 95\n\u0283 96\n\u0284 97\n\u0288 98\n\u0289 99\n\u028a 100\n\u028b 101\n\u028c 102\n\u028d 103\n\u028e 104\n\u028f 105\n\u0290 106\n\u0291 107\n\u0292 108\n\u0294 109\n\u0295 110\n\u0298 111\n\u0299 112\n\u029b 113\n\u029c 114\n\u029d 115\n\u029f 116\n\u02a1 117\n\u02a2 118\n\u02b2 119\n\u02c8 120\n\u02cc 121\n\u02d0 122\n\u02d1 123\n\u02de 124\n\u03b2 125\n\u03b8 126\n\u03c7 127\n\u1d7b 128\n\u2c71 129\n0 130\n1 131\n2 132\n3 133\n4 134\n5 135\n6 136\n7 137\n8 138\n9 139\n\u0327 140\n\u0303 141\n\u032a 142\n\u032f 143\n\u0329 144\n\u02b0 145\n\u02e4 146\n\u03b5 147\n\u2193 148\n# 149\n\" 150\n\u2191 151\n\u033a 152\n\u033b 153\ng 154\n\u02a6 155\nX 156\n\u031d 157\n\u030a 158\n\u025d 159\n\u02b7 160\n\ue000 161\n\ue001 162\n\ue002 163\n\ue003 164\n\ue004 165\n",
+      "sidecarText": "_ 0\n^ 1\n$ 2\n  3\n! 4\n' 5\n( 6\n) 7\n, 8\n- 9\n. 10\n: 11\n; 12\n? 13\na 14\nb 15\nc 16\nd 17\ne 18\nf 19\nh 20\ni 21\nj 22\nk 23\nl 24\nm 25\nn 26\no 27\np 28\nq 29\nr 30\ns 31\nt 32\nu 33\nv 34\nw 35\nx 36\ny 37\nz 38\næ 39\nç 40\nð 41\nø 42\nħ 43\nŋ 44\nœ 45\nǀ 46\nǁ 47\nǂ 48\nǃ 49\nɐ 50\nɑ 51\nɒ 52\nɓ 53\nɔ 54\nɕ 55\nɖ 56\nɗ 57\nɘ 58\nə 59\nɚ 60\nɛ 61\nɜ 62\nɞ 63\nɟ 64\nɠ 65\nɡ 66\nɢ 67\nɣ 68\nɤ 69\nɥ 70\nɦ 71\nɧ 72\nɨ 73\nɪ 74\nɫ 75\nɬ 76\nɭ 77\nɮ 78\nɯ 79\nɰ 80\nɱ 81\nɲ 82\nɳ 83\nɴ 84\nɵ 85\nɶ 86\nɸ 87\nɹ 88\nɺ 89\nɻ 90\nɽ 91\nɾ 92\nʀ 93\nʁ 94\nʂ 95\nʃ 96\nʄ 97\nʈ 98\nʉ 99\nʊ 100\nʋ 101\nʌ 102\nʍ 103\nʎ 104\nʏ 105\nʐ 106\nʑ 107\nʒ 108\nʔ 109\nʕ 110\nʘ 111\nʙ 112\nʛ 113\nʜ 114\nʝ 115\nʟ 116\nʡ 117\nʢ 118\nʲ 119\nˈ 120\nˌ 121\nː 122\nˑ 123\n˞ 124\nβ 125\nθ 126\nχ 127\nᵻ 128\nⱱ 129\n0 130\n1 131\n2 132\n3 133\n4 134\n5 135\n6 136\n7 137\n8 138\n9 139\ņ 140\ñ 141\n̪ 142\n̯ 143\n̩ 144\nʰ 145\nˤ 146\nε 147\n↓ 148\n# 149\n\" 150\n↑ 151\n̺ 152\n̻ 153\ng 154\nʦ 155\nX 156\n̝ 157\n̊ 158\nɝ 159\nʷ 160\n 161\n 162\n 163\n 164\n 165\n",
       "files": [
         {
           "path": "ru_RU-denis-medium.onnx",
@@ -181,7 +181,7 @@
       "archiveSha256": "abf4b998e34045cbd00eaf050de2de620f81ded6eb8b85a24b022a1c2b3f08d2",
       "maxUnpackedBytes": 63223152,
       "suffixHex": "72120a0a6d6f64656c5f7479706512047669747372100a07636f6d6d656e741205706970657272130a086c616e67756167651207456e676c697368720e0a05766f6963651205656e2d7573720c0a0776657273696f6e120131720f0a0a6861735f65737065616b120131720d0a086861735f67327077120130720f0a0a6e5f737065616b65727312013172140a0b73616d706c655f7261746512053232303530",
-      "sidecarText": "_ 0\n^ 1\n$ 2\n  3\n! 4\n' 5\n( 6\n) 7\n, 8\n- 9\n. 10\n: 11\n; 12\n? 13\na 14\nb 15\nc 16\nd 17\ne 18\nf 19\nh 20\ni 21\nj 22\nk 23\nl 24\nm 25\nn 26\no 27\np 28\nq 29\nr 30\ns 31\nt 32\nu 33\nv 34\nw 35\nx 36\ny 37\nz 38\n\u00e6 39\n\u00e7 40\n\u00f0 41\n\u00f8 42\n\u0127 43\n\u014b 44\n\u0153 45\n\u01c0 46\n\u01c1 47\n\u01c2 48\n\u01c3 49\n\u0250 50\n\u0251 51\n\u0252 52\n\u0253 53\n\u0254 54\n\u0255 55\n\u0256 56\n\u0257 57\n\u0258 58\n\u0259 59\n\u025a 60\n\u025b 61\n\u025c 62\n\u025e 63\n\u025f 64\n\u0260 65\n\u0261 66\n\u0262 67\n\u0263 68\n\u0264 69\n\u0265 70\n\u0266 71\n\u0267 72\n\u0268 73\n\u026a 74\n\u026b 75\n\u026c 76\n\u026d 77\n\u026e 78\n\u026f 79\n\u0270 80\n\u0271 81\n\u0272 82\n\u0273 83\n\u0274 84\n\u0275 85\n\u0276 86\n\u0278 87\n\u0279 88\n\u027a 89\n\u027b 90\n\u027d 91\n\u027e 92\n\u0280 93\n\u0281 94\n\u0282 95\n\u0283 96\n\u0284 97\n\u0288 98\n\u0289 99\n\u028a 100\n\u028b 101\n\u028c 102\n\u028d 103\n\u028e 104\n\u028f 105\n\u0290 106\n\u0291 107\n\u0292 108\n\u0294 109\n\u0295 110\n\u0298 111\n\u0299 112\n\u029b 113\n\u029c 114\n\u029d 115\n\u029f 116\n\u02a1 117\n\u02a2 118\n\u02b2 119\n\u02c8 120\n\u02cc 121\n\u02d0 122\n\u02d1 123\n\u02de 124\n\u03b2 125\n\u03b8 126\n\u03c7 127\n\u1d7b 128\n\u2c71 129\n0 130\n1 131\n2 132\n3 133\n4 134\n5 135\n6 136\n7 137\n8 138\n9 139\n\u0327 140\n\u0303 141\n\u032a 142\n\u032f 143\n\u0329 144\n\u02b0 145\n\u02e4 146\n\u03b5 147\n\u2193 148\n# 149\n\" 150\n\u2191 151\n\u033a 152\n\u033b 153\ng 154\n\u02a6 155\nX 156\n\u031d 157\n\u030a 158\n\u025d 159\n\u02b7 160\n\ue000 161\n\ue001 162\n\ue002 163\n\ue003 164\n\ue004 165\n",
+      "sidecarText": "_ 0\n^ 1\n$ 2\n  3\n! 4\n' 5\n( 6\n) 7\n, 8\n- 9\n. 10\n: 11\n; 12\n? 13\na 14\nb 15\nc 16\nd 17\ne 18\nf 19\nh 20\ni 21\nj 22\nk 23\nl 24\nm 25\nn 26\no 27\np 28\nq 29\nr 30\ns 31\nt 32\nu 33\nv 34\nw 35\nx 36\ny 37\nz 38\næ 39\nç 40\nð 41\nø 42\nħ 43\nŋ 44\nœ 45\nǀ 46\nǁ 47\nǂ 48\nǃ 49\nɐ 50\nɑ 51\nɒ 52\nɓ 53\nɔ 54\nɕ 55\nɖ 56\nɗ 57\nɘ 58\nə 59\nɚ 60\nɛ 61\nɜ 62\nɞ 63\nɟ 64\nɠ 65\nɡ 66\nɢ 67\nɣ 68\nɤ 69\nɥ 70\nɦ 71\nɧ 72\nɨ 73\nɪ 74\nɫ 75\nɬ 76\nɭ 77\nɮ 78\nɯ 79\nɰ 80\nɱ 81\nɲ 82\nɳ 83\nɴ 84\nɵ 85\nɶ 86\nɸ 87\nɹ 88\nɺ 89\nɻ 90\nɽ 91\nɾ 92\nʀ 93\nʁ 94\nʂ 95\nʃ 96\nʄ 97\nʈ 98\nʉ 99\nʊ 100\nʋ 101\nʌ 102\nʍ 103\nʎ 104\nʏ 105\nʐ 106\nʑ 107\nʒ 108\nʔ 109\nʕ 110\nʘ 111\nʙ 112\nʛ 113\nʜ 114\nʝ 115\nʟ 116\nʡ 117\nʢ 118\nʲ 119\nˈ 120\nˌ 121\nː 122\nˑ 123\n˞ 124\nβ 125\nθ 126\nχ 127\nᵻ 128\nⱱ 129\n0 130\n1 131\n2 132\n3 133\n4 134\n5 135\n6 136\n7 137\n8 138\n9 139\ņ 140\ñ 141\n̪ 142\n̯ 143\n̩ 144\nʰ 145\nˤ 146\nε 147\n↓ 148\n# 149\n\" 150\n↑ 151\n̺ 152\n̻ 153\ng 154\nʦ 155\nX 156\n̝ 157\n̊ 158\nɝ 159\nʷ 160\n 161\n 162\n 163\n 164\n 165\n",
       "files": [
         {
           "path": "en_US-joe-medium.onnx",
@@ -223,7 +223,10 @@
       "source": "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/tree/8f3c18b358db4d1f2fc1eae49d75cd20989e4309",
       "license": "Whisper upstream: MIT",
       "url": "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/8f3c18b358db4d1f2fc1eae49d75cd20989e4309/small-encoder.int8.onnx",
-      "allowedRedirectHosts": ["huggingface.co", "us.aws.cdn.hf.co"],
+      "allowedRedirectHosts": [
+        "huggingface.co",
+        "us.aws.cdn.hf.co"
+      ],
       "format": "raw",
       "archiveBytes": 112442483,
       "archiveSha256": "4cbe7b22fa9026b843b60a68640c747de05bafb1a11b57edc0e66c232d9f33a9",
@@ -243,7 +246,10 @@
       "source": "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/tree/8f3c18b358db4d1f2fc1eae49d75cd20989e4309",
       "license": "Whisper upstream: MIT",
       "url": "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/8f3c18b358db4d1f2fc1eae49d75cd20989e4309/small-decoder.int8.onnx",
-      "allowedRedirectHosts": ["huggingface.co", "us.aws.cdn.hf.co"],
+      "allowedRedirectHosts": [
+        "huggingface.co",
+        "us.aws.cdn.hf.co"
+      ],
       "format": "raw",
       "archiveBytes": 262226114,
       "archiveSha256": "acad50b5c782696e91b55914cc5ab4f756f1532f76e22aa6fc615f39fb69a8ee",
@@ -263,7 +269,9 @@
       "source": "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/tree/8f3c18b358db4d1f2fc1eae49d75cd20989e4309",
       "license": "Whisper upstream: MIT",
       "url": "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/8f3c18b358db4d1f2fc1eae49d75cd20989e4309/small-tokens.txt",
-      "allowedRedirectHosts": ["huggingface.co"],
+      "allowedRedirectHosts": [
+        "huggingface.co"
+      ],
       "format": "raw",
       "archiveBytes": 816730,
       "archiveSha256": "b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126",
@@ -274,6 +282,270 @@
           "path": "small-tokens.txt",
           "bytes": 816730,
           "sha256": "b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126"
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-en-es-it-pt",
+      "displayName": "TinyASR · en-es-it-pt",
+      "source": "https://huggingface.co/TelegramMessenger/TinyASR",
+      "license": "GPL-3.0-or-later with app store exception",
+      "url": "https://huggingface.co/TelegramMessenger/TinyASR/resolve/fd84d0d9d53869464859e521b7e783ddae89f056/models/en-es-it-pt.tzf.gz",
+      "allowedRedirectHosts": [
+        "huggingface.co",
+        "us.aws.cdn.hf.co"
+      ],
+      "format": "raw",
+      "archiveBytes": 32201841,
+      "archiveSha256": "7f2dcfcf16abd076769291aff538afa48ae08697c1ec69b90c7b9896f28b2e20",
+      "maxUnpackedBytes": 32201841,
+      "files": [
+        {
+          "path": "en-es-it-pt.tzf.gz",
+          "bytes": 32201841,
+          "sha256": "7f2dcfcf16abd076769291aff538afa48ae08697c1ec69b90c7b9896f28b2e20"
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-fr-de",
+      "displayName": "TinyASR · fr-de",
+      "source": "https://huggingface.co/TelegramMessenger/TinyASR",
+      "license": "GPL-3.0-or-later with app store exception",
+      "url": "https://huggingface.co/TelegramMessenger/TinyASR/resolve/fd84d0d9d53869464859e521b7e783ddae89f056/models/fr-de.tzf.gz",
+      "allowedRedirectHosts": [
+        "huggingface.co",
+        "us.aws.cdn.hf.co"
+      ],
+      "format": "raw",
+      "archiveBytes": 32274593,
+      "archiveSha256": "bad824503ae2250abab9004e36e863746e540209e01200a2294314e185a6b226",
+      "maxUnpackedBytes": 32274593,
+      "files": [
+        {
+          "path": "fr-de.tzf.gz",
+          "bytes": 32274593,
+          "sha256": "bad824503ae2250abab9004e36e863746e540209e01200a2294314e185a6b226"
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-pl-cs-sk",
+      "displayName": "TinyASR · pl-cs-sk",
+      "source": "https://huggingface.co/TelegramMessenger/TinyASR",
+      "license": "GPL-3.0-or-later with app store exception",
+      "url": "https://huggingface.co/TelegramMessenger/TinyASR/resolve/fd84d0d9d53869464859e521b7e783ddae89f056/models/pl-cs-sk.tzf.gz",
+      "allowedRedirectHosts": [
+        "huggingface.co",
+        "us.aws.cdn.hf.co"
+      ],
+      "format": "raw",
+      "archiveBytes": 31813763,
+      "archiveSha256": "66ecf9a7b787e9dc77e8b1eb56357e38f309101ea8c531825b34961f8da891fd",
+      "maxUnpackedBytes": 31813763,
+      "files": [
+        {
+          "path": "pl-cs-sk.tzf.gz",
+          "bytes": 31813763,
+          "sha256": "66ecf9a7b787e9dc77e8b1eb56357e38f309101ea8c531825b34961f8da891fd"
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-vi",
+      "displayName": "TinyASR · vi",
+      "source": "https://huggingface.co/TelegramMessenger/TinyASR",
+      "license": "GPL-3.0-or-later with app store exception",
+      "url": "https://huggingface.co/TelegramMessenger/TinyASR/resolve/fd84d0d9d53869464859e521b7e783ddae89f056/models/vi.tzf.gz",
+      "allowedRedirectHosts": [
+        "huggingface.co",
+        "us.aws.cdn.hf.co"
+      ],
+      "format": "raw",
+      "archiveBytes": 36794068,
+      "archiveSha256": "57435cb0ccc03aabd571b15fe550dcb5474f7abc75d4e7f541aaa7d5cf6d25fe",
+      "maxUnpackedBytes": 36794068,
+      "files": [
+        {
+          "path": "vi.tzf.gz",
+          "bytes": 36794068,
+          "sha256": "57435cb0ccc03aabd571b15fe550dcb5474f7abc75d4e7f541aaa7d5cf6d25fe"
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-id-ms",
+      "displayName": "TinyASR · id-ms",
+      "source": "https://huggingface.co/TelegramMessenger/TinyASR",
+      "license": "GPL-3.0-or-later with app store exception",
+      "url": "https://huggingface.co/TelegramMessenger/TinyASR/resolve/fd84d0d9d53869464859e521b7e783ddae89f056/models/id-ms.tzf.gz",
+      "allowedRedirectHosts": [
+        "huggingface.co",
+        "us.aws.cdn.hf.co"
+      ],
+      "format": "raw",
+      "archiveBytes": 31307736,
+      "archiveSha256": "5f4dc3a9a59b4ffbac3dfcef3cbd487c1859cb3967f38c1400e7a85230ae7eac",
+      "maxUnpackedBytes": 31307736,
+      "files": [
+        {
+          "path": "id-ms.tzf.gz",
+          "bytes": 31307736,
+          "sha256": "5f4dc3a9a59b4ffbac3dfcef3cbd487c1859cb3967f38c1400e7a85230ae7eac"
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-zh",
+      "displayName": "TinyASR · zh",
+      "source": "https://huggingface.co/TelegramMessenger/TinyASR",
+      "license": "GPL-3.0-or-later with app store exception",
+      "url": "https://huggingface.co/TelegramMessenger/TinyASR/resolve/fd84d0d9d53869464859e521b7e783ddae89f056/models/zh.tzf.gz",
+      "allowedRedirectHosts": [
+        "huggingface.co",
+        "us.aws.cdn.hf.co"
+      ],
+      "format": "raw",
+      "archiveBytes": 37248428,
+      "archiveSha256": "533cd1ccf30fc6f4e0308dfa81f80f0323bacc51a927c1850a24e7a8e176bb59",
+      "maxUnpackedBytes": 37248428,
+      "files": [
+        {
+          "path": "zh.tzf.gz",
+          "bytes": 37248428,
+          "sha256": "533cd1ccf30fc6f4e0308dfa81f80f0323bacc51a927c1850a24e7a8e176bb59"
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-ko",
+      "displayName": "TinyASR · ko",
+      "source": "https://huggingface.co/TelegramMessenger/TinyASR",
+      "license": "GPL-3.0-or-later with app store exception",
+      "url": "https://huggingface.co/TelegramMessenger/TinyASR/resolve/fd84d0d9d53869464859e521b7e783ddae89f056/models/ko.tzf.gz",
+      "allowedRedirectHosts": [
+        "huggingface.co",
+        "us.aws.cdn.hf.co"
+      ],
+      "format": "raw",
+      "archiveBytes": 37771646,
+      "archiveSha256": "90628502ceb88b0d06f7d47a0d01f2a2c5be7ff5df940050c8a58837396a24f0",
+      "maxUnpackedBytes": 37771646,
+      "files": [
+        {
+          "path": "ko.tzf.gz",
+          "bytes": 37771646,
+          "sha256": "90628502ceb88b0d06f7d47a0d01f2a2c5be7ff5df940050c8a58837396a24f0"
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-th-lo",
+      "displayName": "TinyASR · th-lo",
+      "source": "https://huggingface.co/TelegramMessenger/TinyASR",
+      "license": "GPL-3.0-or-later with app store exception",
+      "url": "https://huggingface.co/TelegramMessenger/TinyASR/resolve/fd84d0d9d53869464859e521b7e783ddae89f056/models/th-lo.tzf.gz",
+      "allowedRedirectHosts": [
+        "huggingface.co",
+        "us.aws.cdn.hf.co"
+      ],
+      "format": "raw",
+      "archiveBytes": 36804870,
+      "archiveSha256": "0293cfe94a3a344c308365e348570427d6436f7bcc737da961d69eedc4c2b7d8",
+      "maxUnpackedBytes": 36804870,
+      "files": [
+        {
+          "path": "th-lo.tzf.gz",
+          "bytes": 36804870,
+          "sha256": "0293cfe94a3a344c308365e348570427d6436f7bcc737da961d69eedc4c2b7d8"
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-tr-az",
+      "displayName": "TinyASR · tr-az",
+      "source": "https://huggingface.co/TelegramMessenger/TinyASR",
+      "license": "GPL-3.0-or-later with app store exception",
+      "url": "https://huggingface.co/TelegramMessenger/TinyASR/resolve/fd84d0d9d53869464859e521b7e783ddae89f056/models/tr-az.tzf.gz",
+      "allowedRedirectHosts": [
+        "huggingface.co",
+        "us.aws.cdn.hf.co"
+      ],
+      "format": "raw",
+      "archiveBytes": 31313496,
+      "archiveSha256": "8c24de3262e4615cb0734a32be7ebf9e48eaddf60d9a9bfd4f95d16bb0691a78",
+      "maxUnpackedBytes": 31313496,
+      "files": [
+        {
+          "path": "tr-az.tzf.gz",
+          "bytes": 31313496,
+          "sha256": "8c24de3262e4615cb0734a32be7ebf9e48eaddf60d9a9bfd4f95d16bb0691a78"
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-hi-mr-ur",
+      "displayName": "TinyASR · hi-mr-ur",
+      "source": "https://huggingface.co/TelegramMessenger/TinyASR",
+      "license": "GPL-3.0-or-later with app store exception",
+      "url": "https://huggingface.co/TelegramMessenger/TinyASR/resolve/fd84d0d9d53869464859e521b7e783ddae89f056/models/hi-mr-ur.tzf.gz",
+      "allowedRedirectHosts": [
+        "huggingface.co",
+        "us.aws.cdn.hf.co"
+      ],
+      "format": "raw",
+      "archiveBytes": 31845582,
+      "archiveSha256": "e3e961db0dfb0fc7508b70015280a1e7aae97d5a458840ca08b7d475e59a94ed",
+      "maxUnpackedBytes": 31845582,
+      "files": [
+        {
+          "path": "hi-mr-ur.tzf.gz",
+          "bytes": 31845582,
+          "sha256": "e3e961db0dfb0fc7508b70015280a1e7aae97d5a458840ca08b7d475e59a94ed"
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-ja",
+      "displayName": "TinyASR · ja",
+      "source": "https://huggingface.co/TelegramMessenger/TinyASR",
+      "license": "GPL-3.0-or-later with app store exception",
+      "url": "https://huggingface.co/TelegramMessenger/TinyASR/resolve/fd84d0d9d53869464859e521b7e783ddae89f056/models/ja.tzf.gz",
+      "allowedRedirectHosts": [
+        "huggingface.co",
+        "us.aws.cdn.hf.co"
+      ],
+      "format": "raw",
+      "archiveBytes": 38764152,
+      "archiveSha256": "a45ae9ceefd835f445129186d305162ee40a2c7603b2c8bd762e4a51cbb303d7",
+      "maxUnpackedBytes": 38764152,
+      "files": [
+        {
+          "path": "ja.tzf.gz",
+          "bytes": 38764152,
+          "sha256": "a45ae9ceefd835f445129186d305162ee40a2c7603b2c8bd762e4a51cbb303d7"
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-nl-sv-no-da-is-af",
+      "displayName": "TinyASR · nl-sv-no-da-is-af",
+      "source": "https://huggingface.co/TelegramMessenger/TinyASR",
+      "license": "GPL-3.0-or-later with app store exception",
+      "url": "https://huggingface.co/TelegramMessenger/TinyASR/resolve/fd84d0d9d53869464859e521b7e783ddae89f056/models/nl-sv-no-da-is-af.tzf.gz",
+      "allowedRedirectHosts": [
+        "huggingface.co",
+        "us.aws.cdn.hf.co"
+      ],
+      "format": "raw",
+      "archiveBytes": 38278216,
+      "archiveSha256": "f3953e13b986071c11fc333ae6d9ca973fc0a67e9364fb5203e4ac7082e8d234",
+      "maxUnpackedBytes": 38278216,
+      "files": [
+        {
+          "path": "nl-sv-no-da-is-af.tzf.gz",
+          "bytes": 38278216,
+          "sha256": "f3953e13b986071c11fc333ae6d9ca973fc0a67e9364fb5203e4ac7082e8d234"
         }
       ]
     }
@@ -431,8 +703,23 @@
       "displayName": "Whisper Small INT8 multilingual (offline)",
       "role": "ASR",
       "languages": [
-        "en", "vi", "id", "de", "fr", "es", "it", "pt", "zh",
-        "ko", "pl", "th", "tr", "ru", "hi", "ja", "nl"
+        "en",
+        "vi",
+        "id",
+        "de",
+        "fr",
+        "es",
+        "it",
+        "pt",
+        "zh",
+        "ko",
+        "pl",
+        "th",
+        "tr",
+        "ru",
+        "hi",
+        "ja",
+        "nl"
       ],
       "sampleRateHz": 16000,
       "adapter": {
@@ -452,6 +739,201 @@
         "tailPaddings": 300,
         "numThreads": 4,
         "featureDim": 80
+      }
+    },
+    {
+      "id": "tinyasr-en-es-it-pt",
+      "displayName": "TinyASR · en-es-it-pt",
+      "role": "ASR",
+      "languages": [
+        "es",
+        "it",
+        "pt"
+      ],
+      "sampleRateHz": 16000,
+      "adapter": {
+        "family": "tinyAsr",
+        "model": {
+          "packageId": "tinyasr-en-es-it-pt",
+          "path": "en-es-it-pt.tzf.gz"
+        }
+      }
+    },
+    {
+      "id": "tinyasr-fr-de",
+      "displayName": "TinyASR · fr-de",
+      "role": "ASR",
+      "languages": [
+        "de",
+        "fr"
+      ],
+      "sampleRateHz": 16000,
+      "adapter": {
+        "family": "tinyAsr",
+        "model": {
+          "packageId": "tinyasr-fr-de",
+          "path": "fr-de.tzf.gz"
+        }
+      }
+    },
+    {
+      "id": "tinyasr-pl-cs-sk",
+      "displayName": "TinyASR · pl-cs-sk",
+      "role": "ASR",
+      "languages": [
+        "pl"
+      ],
+      "sampleRateHz": 16000,
+      "adapter": {
+        "family": "tinyAsr",
+        "model": {
+          "packageId": "tinyasr-pl-cs-sk",
+          "path": "pl-cs-sk.tzf.gz"
+        }
+      }
+    },
+    {
+      "id": "tinyasr-vi",
+      "displayName": "TinyASR · vi",
+      "role": "ASR",
+      "languages": [
+        "vi"
+      ],
+      "sampleRateHz": 16000,
+      "adapter": {
+        "family": "tinyAsr",
+        "model": {
+          "packageId": "tinyasr-vi",
+          "path": "vi.tzf.gz"
+        }
+      }
+    },
+    {
+      "id": "tinyasr-id-ms",
+      "displayName": "TinyASR · id-ms",
+      "role": "ASR",
+      "languages": [
+        "id"
+      ],
+      "sampleRateHz": 16000,
+      "adapter": {
+        "family": "tinyAsr",
+        "model": {
+          "packageId": "tinyasr-id-ms",
+          "path": "id-ms.tzf.gz"
+        }
+      }
+    },
+    {
+      "id": "tinyasr-zh",
+      "displayName": "TinyASR · zh",
+      "role": "ASR",
+      "languages": [
+        "zh"
+      ],
+      "sampleRateHz": 16000,
+      "adapter": {
+        "family": "tinyAsr",
+        "model": {
+          "packageId": "tinyasr-zh",
+          "path": "zh.tzf.gz"
+        }
+      }
+    },
+    {
+      "id": "tinyasr-ko",
+      "displayName": "TinyASR · ko",
+      "role": "ASR",
+      "languages": [
+        "ko"
+      ],
+      "sampleRateHz": 16000,
+      "adapter": {
+        "family": "tinyAsr",
+        "model": {
+          "packageId": "tinyasr-ko",
+          "path": "ko.tzf.gz"
+        }
+      }
+    },
+    {
+      "id": "tinyasr-th-lo",
+      "displayName": "TinyASR · th-lo",
+      "role": "ASR",
+      "languages": [
+        "th"
+      ],
+      "sampleRateHz": 16000,
+      "adapter": {
+        "family": "tinyAsr",
+        "model": {
+          "packageId": "tinyasr-th-lo",
+          "path": "th-lo.tzf.gz"
+        }
+      }
+    },
+    {
+      "id": "tinyasr-tr-az",
+      "displayName": "TinyASR · tr-az",
+      "role": "ASR",
+      "languages": [
+        "tr"
+      ],
+      "sampleRateHz": 16000,
+      "adapter": {
+        "family": "tinyAsr",
+        "model": {
+          "packageId": "tinyasr-tr-az",
+          "path": "tr-az.tzf.gz"
+        }
+      }
+    },
+    {
+      "id": "tinyasr-hi-mr-ur",
+      "displayName": "TinyASR · hi-mr-ur",
+      "role": "ASR",
+      "languages": [
+        "hi"
+      ],
+      "sampleRateHz": 16000,
+      "adapter": {
+        "family": "tinyAsr",
+        "model": {
+          "packageId": "tinyasr-hi-mr-ur",
+          "path": "hi-mr-ur.tzf.gz"
+        }
+      }
+    },
+    {
+      "id": "tinyasr-ja",
+      "displayName": "TinyASR · ja",
+      "role": "ASR",
+      "languages": [
+        "ja"
+      ],
+      "sampleRateHz": 16000,
+      "adapter": {
+        "family": "tinyAsr",
+        "model": {
+          "packageId": "tinyasr-ja",
+          "path": "ja.tzf.gz"
+        }
+      }
+    },
+    {
+      "id": "tinyasr-nl-sv-no-da-is-af",
+      "displayName": "TinyASR · nl-sv-no-da-is-af",
+      "role": "ASR",
+      "languages": [
+        "nl"
+      ],
+      "sampleRateHz": 16000,
+      "adapter": {
+        "family": "tinyAsr",
+        "model": {
+          "packageId": "tinyasr-nl-sv-no-da-is-af",
+          "path": "nl-sv-no-da-is-af.tzf.gz"
+        }
       }
     }
   ]

@@ -7,14 +7,14 @@ enum class SpeechOutputBackend(val persistedId: String) {
 
 enum class SpeechRecognitionBackend(val persistedId: String) {
     SYSTEM_OFFLINE("system-offline"),
-    WHISPER("whisper"),
+    TINY_ASR("tinyasr"),
 }
 
 data class AppSettings(
     val languagePair: LanguagePair = LanguagePair(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH),
     val speechOutputBackend: SpeechOutputBackend = SpeechOutputBackend.SYSTEM_OFFLINE,
     val speechOutputEnabled: Boolean = true,
-    val speechRecognitionBackend: SpeechRecognitionBackend = SpeechRecognitionBackend.WHISPER,
+    val speechRecognitionBackend: SpeechRecognitionBackend = SpeechRecognitionBackend.TINY_ASR,
     val translationEngineId: String = "tencent",
     val translationSetupComplete: Boolean = false,
     val vadModelId: String = "vad-silero-6.2.2",

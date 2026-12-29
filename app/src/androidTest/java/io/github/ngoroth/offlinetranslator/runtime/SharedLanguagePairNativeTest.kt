@@ -104,7 +104,7 @@ class SharedLanguagePairNativeTest {
         val frEs = LanguagePair(LanguageCatalog.FRENCH, LanguageCatalog.SPANISH)
         runBlocking { commitNativeSettings(runtime, original.copy(languagePair = frEs,
             translationEngineId = "tencent", translationSetupComplete = true,
-            speechRecognitionBackend = SpeechRecognitionBackend.WHISPER,
+            speechRecognitionBackend = SpeechRecognitionBackend.TINY_ASR,
             speechOutputBackend = SpeechOutputBackend.PIPER)) }
         showHome()
         // A valid text-only pair remains editable on Conversation without native capture construction.
@@ -136,7 +136,7 @@ class SharedLanguagePairNativeTest {
     @Test fun selectedSystemAndPiperCompleteOfficialBothDirectionsStopAndReopenIdle() {
         runBlocking { commitNativeSettings(runtime, original.copy(languagePair = ruEn,
             translationEngineId = "tencent", translationSetupComplete = true,
-            speechRecognitionBackend = SpeechRecognitionBackend.WHISPER,
+            speechRecognitionBackend = SpeechRecognitionBackend.TINY_ASR,
             speechOutputBackend = SpeechOutputBackend.SYSTEM_OFFLINE)) }
         showHome()
         for (backend in listOf(SpeechOutputBackend.SYSTEM_OFFLINE, SpeechOutputBackend.PIPER)) {
@@ -168,24 +168,24 @@ class SharedLanguagePairNativeTest {
     @Test fun speechOutputChoiceKeepsTheLiveOwnerAndPersistsSilentTurnsAfterReopen() {
         runBlocking { commitNativeSettings(runtime, original.copy(languagePair = ruEn,
             translationEngineId = "tencent", translationSetupComplete = true,
-            speechRecognitionBackend = SpeechRecognitionBackend.WHISPER,
+            speechRecognitionBackend = SpeechRecognitionBackend.TINY_ASR,
             speechOutputBackend = SpeechOutputBackend.SYSTEM_OFFLINE, speechOutputEnabled = true)) }
         val observation = TurnObservation()
         showHome(observation.decorators, productionWindow = true)
         awaitPreparedConversationIdle(speechOutputEnabled = true)
-        recordRecognitionSurface(SpeechRecognitionBackend.WHISPER, "conversation-output-idle",
+        recordRecognitionSurface(SpeechRecognitionBackend.TINY_ASR, "conversation-output-idle",
             captureStatus = R.string.conversation_capture_off)
         compose.onNodeWithTag(ConversationTestTags.SPEECH_OUTPUT).assertIsOn().performClick()
         awaitSpeechOutputChoice(false)
         compose.onNodeWithTag(ConversationTestTags.SPEECH_OUTPUT).assertIsOff()
         startCapture()
-        recordRecognitionSurface(SpeechRecognitionBackend.WHISPER, "conversation-output-active",
+        recordRecognitionSurface(SpeechRecognitionBackend.TINY_ASR, "conversation-output-active",
             captureStatus = R.string.conversation_capture_active)
         replayAndAwaitComplete("speech-en-fixture.wav", ruEn.reverse())
         val liveCapture = requireNotNull(capture)
         compose.onNodeWithTag(ConversationTestTags.CAPTURE_STATUS)
             .assertTextContains(context.getString(R.string.conversation_capture_active))
-        recordRecognitionSurface(SpeechRecognitionBackend.WHISPER, "conversation-output-silent",
+        recordRecognitionSurface(SpeechRecognitionBackend.TINY_ASR, "conversation-output-silent",
             captureStatus = R.string.conversation_capture_active)
 
         compose.onNodeWithTag(ConversationTestTags.SPEECH_OUTPUT).performClick()
@@ -208,12 +208,12 @@ class SharedLanguagePairNativeTest {
             val reasonScrolls = compose.onAllNodes(reasonTag and hasAnyAncestor(hasTestTag(ConversationTestTags.CONTENT)),
                 useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
             if (reasonScrolls) {
-                recordRecognitionSurface(SpeechRecognitionBackend.WHISPER, "conversation-output-processing-header",
+                recordRecognitionSurface(SpeechRecognitionBackend.TINY_ASR, "conversation-output-processing-header",
                     captureStatus = R.string.conversation_capture_wait, captureReason = R.string.conversation_translating)
                 reason.performScrollTo()
             }
             reason.assertIsDisplayed()
-            recordRecognitionSurface(SpeechRecognitionBackend.WHISPER, "conversation-output-processing",
+            recordRecognitionSurface(SpeechRecognitionBackend.TINY_ASR, "conversation-output-processing",
                 captureStatus = R.string.conversation_capture_wait, captureReason = R.string.conversation_translating,
                 observation = "Real Tencent translation returned; the test holds its result before the pipeline consumes it.")
             turn.releaseTranslation.complete(Unit)
@@ -223,7 +223,7 @@ class SharedLanguagePairNativeTest {
             assertFalse(playback.measured)
             awaitCaptureWait(liveCapture, R.string.conversation_speaking)
             showCurrentTranslation()
-            recordRecognitionSurface(SpeechRecognitionBackend.WHISPER, "conversation-output-speaking",
+            recordRecognitionSurface(SpeechRecognitionBackend.TINY_ASR, "conversation-output-speaking",
                 captureStatus = R.string.conversation_capture_wait, captureReason = R.string.conversation_speaking,
                 observation = "Real System utterance start callback observed; the test holds pipeline settlement, not audible playback.")
             compose.onNodeWithTag(ConversationTestTags.SPEECH_OUTPUT).performClick()
@@ -243,7 +243,7 @@ class SharedLanguagePairNativeTest {
         showCurrentTranslation()
         compose.onNode(hasTestTag(ConversationTestTags.CURRENT_TURN) and
             hasAnyDescendant(hasText(translated))).assertExists()
-        recordRecognitionSurface(SpeechRecognitionBackend.WHISPER, "conversation-output-muted-live",
+        recordRecognitionSurface(SpeechRecognitionBackend.TINY_ASR, "conversation-output-muted-live",
             captureStatus = R.string.conversation_capture_active)
         runBlocking { liveCapture.awaitReplay() }
         replayAndAwaitComplete("speech-ru-fixture.wav", ruEn)
@@ -256,25 +256,25 @@ class SharedLanguagePairNativeTest {
         assertFalse(runBlocking { runtime.settings.current().speechOutputEnabled })
         assertFalse(requireNotNull(capture).running)
         compose.onNodeWithTag(ConversationTestTags.CURRENT_TURN).assertDoesNotExist()
-        recordRecognitionSurface(SpeechRecognitionBackend.WHISPER, "conversation-output-reopened-off",
+        recordRecognitionSurface(SpeechRecognitionBackend.TINY_ASR, "conversation-output-reopened-off",
             captureStatus = R.string.conversation_capture_off)
         val listening = compose.onNodeWithText(context.getString(R.string.mode_listening))
         clickHomeControl(listening)
         listening.assertIsSelected()
         compose.onNodeWithTag("listening_source").assertExists()
-        recordRecognitionSurface(SpeechRecognitionBackend.WHISPER, "listening-idle")
+        recordRecognitionSurface(SpeechRecognitionBackend.TINY_ASR, "listening-idle")
         val text = compose.onNodeWithText(context.getString(R.string.mode_text))
         clickHomeControl(text)
         text.assertIsSelected()
         compose.onNodeWithTag(TranslationTestTags.INPUT).assertExists()
-        recordRecognitionSurface(SpeechRecognitionBackend.WHISPER, "text-idle")
+        recordRecognitionSurface(SpeechRecognitionBackend.TINY_ASR, "text-idle")
     }
 
     @Test fun unavailablePiperEnableKeepsTheSelectedPairAndCapturesAnotherSilentTurn() {
         val nlEn = LanguagePair(LanguageCatalog.DUTCH, LanguageCatalog.ENGLISH)
         runBlocking { commitNativeSettings(runtime, original.copy(languagePair = nlEn,
             translationEngineId = "tencent", translationSetupComplete = true,
-            speechRecognitionBackend = SpeechRecognitionBackend.WHISPER,
+            speechRecognitionBackend = SpeechRecognitionBackend.TINY_ASR,
             speechOutputBackend = SpeechOutputBackend.PIPER, speechOutputEnabled = false)) }
         showHome()
         prepareConversationFromMainControls()
@@ -296,14 +296,14 @@ class SharedLanguagePairNativeTest {
         assertEquals(nlEn, selected.languagePair)
         assertEquals(SpeechOutputBackend.PIPER, selected.speechOutputBackend)
         assertFalse(selected.speechOutputEnabled)
-        recordRecognitionSurface(SpeechRecognitionBackend.WHISPER, "conversation-output-piper-unavailable")
+        recordRecognitionSurface(SpeechRecognitionBackend.TINY_ASR, "conversation-output-piper-unavailable")
         runBlocking { liveCapture.awaitReplay() }
         replayAndAwaitComplete("speech-en-fixture.wav", nlEn.reverse())
         assertTrue(liveCapture.running)
         compose.onNodeWithTag(ConversationTestTags.SESSION_ACTION).performClick()
         compose.waitUntil(30_000) { capture?.running == false }
         compose.onNodeWithTag(ConversationTestTags.OUTPUT_SETTINGS).performScrollTo().assertIsDisplayed().assertIsEnabled()
-        recordRecognitionSurface(SpeechRecognitionBackend.WHISPER, "conversation-output-piper-idle-recovery")
+        recordRecognitionSurface(SpeechRecognitionBackend.TINY_ASR, "conversation-output-piper-idle-recovery")
     }
 
     private fun prepareConversationFromMainControls() {
@@ -325,7 +325,7 @@ class SharedLanguagePairNativeTest {
     }
 
     @Test fun whisperUsesSelectedPairAndRealOfflineVoicesInBothDirectionsForDutchEnglishRussian() {
-        val backend = SpeechRecognitionBackend.WHISPER
+        val backend = SpeechRecognitionBackend.TINY_ASR
         val nlEn = LanguagePair(LanguageCatalog.DUTCH, LanguageCatalog.ENGLISH)
         runBlocking { commitNativeSettings(runtime, original.copy(languagePair = nlEn,
             translationEngineId = "tencent", translationSetupComplete = true,

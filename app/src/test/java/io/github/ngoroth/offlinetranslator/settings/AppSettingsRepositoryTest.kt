@@ -163,30 +163,26 @@ class AppSettingsRepositoryTest {
         }
     }
 
-    @Test
-    fun explicitWhisperSurvivesRestartWithHiddenPreferencesAndCanReturnToEverySavedBackend() = runBlocking {
-        val file = File(temp.root, "whisper-settings.json")
-        val previous = AppSettingsTestFixtures.selected.copy(
-            speechRecognitionService = "missing.provider/.RecognitionService",
-            vadMinSilenceMs = 1200,
-            ttsSpeedPercent = 115,
-        )
-        for (backend in listOf(SpeechRecognitionBackend.SYSTEM_OFFLINE)) {
-            val saved = previous.copy(speechRecognitionBackend = backend)
-            val selected = saved.copy(speechRecognitionBackend = SpeechRecognitionBackend.WHISPER)
-            val first = AppSettingsRepository(file)
+    @Test fun previousRecognitionChoicesKeepOtherSettingsWithoutReactivatingAService() = runBlocking {
+        for (backend in listOf("whisper", "system-offline", "tinyasr")) {
+            val file = File(temp.root, "$backend.json")
+            file.writeText(AppSettingsTestFixtures.document()
+                .put("speechRecognitionBackend", backend)
+                .put("speechRecognitionService", "missing.provider/.RecognitionService")
+                .put("speechOutputEnabled", false)
+                .put("listeningLanguagePair", JSONObject().put("source", "fr").put("target", "en"))
+                .toString())
+            val expected = AppSettingsTestFixtures.selected.copy(speechOutputEnabled = false,
+                listeningLanguagePair = LanguagePair(LanguageCatalog.FRENCH, LanguageCatalog.ENGLISH))
+            val repository = AppSettingsRepository(file)
             try {
-                first.save(saved)
-                assertEquals(selected, first.save(selected))
-            } finally { first.closeAndJoin() }
-            val reopened = AppSettingsRepository(file)
-            try {
-                assertEquals(selected, reopened.current())
-                assertFalse(reopened.corruptionNotice.value)
-                assertEquals(saved, reopened.save(reopened.current().copy(speechRecognitionBackend = backend)))
-            } finally { reopened.closeAndJoin() }
-            val restored = AppSettingsRepository(file)
-            try { assertEquals(saved, restored.current()) } finally { restored.closeAndJoin() }
+                assertEquals(expected, repository.current())
+                assertFalse(repository.corruptionNotice.value)
+                repository.save(repository.current().copy(ttsSpeedPercent = 115))
+            } finally { repository.closeAndJoin() }
+            val saved = JSONObject(file.readText())
+            assertEquals("tinyasr", saved.getString("speechRecognitionBackend"))
+            assertTrue(saved.isNull("speechRecognitionService"))
         }
     }
 
@@ -334,7 +330,7 @@ internal object AppSettingsTestFixtures {
     val selected = AppSettings(
         languagePair = LanguagePair(LanguageCatalog.ENGLISH, LanguageCatalog.RUSSIAN),
         speechOutputBackend = SpeechOutputBackend.PIPER,
-        speechRecognitionBackend = SpeechRecognitionBackend.SYSTEM_OFFLINE,
+        speechRecognitionBackend = SpeechRecognitionBackend.TINY_ASR,
         translationEngineId = "tencent",
         translationSetupComplete = true,
         vadMinSilenceMs = 900,
@@ -342,6 +338,6 @@ internal object AppSettingsTestFixtures {
     )
 
     fun document(): JSONObject = JSONObject(
-        """{"schemaVersion":7,"languagePair":{"source":"en","target":"ru"},"speechOutputBackend":"piper","speechRecognitionBackend":"system-offline","speechRecognitionService":null,"translationEngineId":"tencent","translationSetupComplete":true,"vadModelId":"vad-silero-6.2.2","vadMinSilenceMs":900,"ttsSpeedPercent":110}""",
+        """{"schemaVersion":7,"languagePair":{"source":"en","target":"ru"},"speechOutputBackend":"piper","speechRecognitionBackend":"tinyasr","speechRecognitionService":null,"translationEngineId":"tencent","translationSetupComplete":true,"vadModelId":"vad-silero-6.2.2","vadMinSilenceMs":900,"ttsSpeedPercent":110}""",
     )
 }

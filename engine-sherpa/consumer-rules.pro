@@ -2,3 +2,8 @@
 -keep class io.github.ngoroth.offlinetranslator.sherpa.WhisperWindowNativeResult {
     <init>(byte[], byte[], float[], float[], byte[][], boolean);
 }
+
+# JNI exports are resolved by their fully qualified names.
+-keepclasseswithmembernames,includedescriptorclasses class io.github.ngoroth.offlinetranslator.sherpa.TinyAsrNative {
+    native <methods>;
+}

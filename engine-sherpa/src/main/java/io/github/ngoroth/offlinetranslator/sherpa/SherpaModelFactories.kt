@@ -160,7 +160,7 @@ object SherpaModelFactories {
         pair: LanguagePair,
         listening: Boolean,
         overlapListeningStages: Boolean,
-    ): NativeWhisperRecognizer {
+    ): NativeConversationRecognizer {
         require(definition.adapter is SherpaSpeechModelAdapter.WhisperMultilingual) {
             "Model is not a multilingual Whisper ASR"
         }
@@ -267,11 +267,11 @@ private class PairedWhisperAsr(
     private val native: OfflineRecognizer,
     pair: LanguagePair,
     private val listening: Boolean,
-) : NativeWhisperRecognizer {
+) : NativeConversationRecognizer {
     private val languageOption = if (listening) "language" else "language_candidates"
     private val languages = if (listening) pair.source.value else "${pair.source.value},${pair.target.value}"
 
-    override suspend fun recognize(samples: FloatArray, ensureActive: suspend () -> Unit): NativeWhisperResult {
+    override suspend fun recognize(samples: FloatArray, ensureActive: suspend () -> Unit): NativeConversationRecognitionResult {
         ensureActive()
         val stream = native.createStream()
         return try {
@@ -283,7 +283,7 @@ private class PairedWhisperAsr(
             native.decode(stream)
             ensureActive()
             val result = native.getResult(stream)
-            NativeWhisperResult(result.text, result.lang)
+            NativeConversationRecognitionResult(result.text, result.lang)
         } finally { stream.release() }
     }
 

@@ -183,7 +183,8 @@ private fun LicenseDocuments(history: List<String>, openUri: (String) -> Unit, o
             // Native AARs also contain non-license assets. Only include the notice trees and license files.
             val mozilla = collect("mozilla-native/licenses")
             val tencent = collect("tencent-native").filter { it.substringAfterLast('/').startsWith("LICENSE") }
-            (notices + mozilla + tencent).sortedWith(compareBy({ it != "licenses/THIRD_PARTY_NOTICES.md" }, { it }))
+            val tiny = listOf("LICENSE", "LICENSE-EXCEPTION.md", "NOTICE.txt").map { "tinyasr/$it" }
+            (notices + mozilla + tencent + tiny).sortedWith(compareBy({ it != "licenses/THIRD_PARTY_NOTICES.md" }, { it }))
         }
     }
     val listState = rememberLazyListState()

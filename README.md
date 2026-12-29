@@ -59,7 +59,7 @@ You can change the translator in Settings without downloading models automatical
 <details>
 <summary>Supported languages</summary>
 
-Chinese (Mainland Simplified Mandarin), Dutch, English, French, German, Hindi, Indonesian, Italian, Japanese, Korean, Polish, Portuguese, Russian, Spanish, Thai, Turkish and Vietnamese. Android recognition and voice availability depend on the device and installed services.
+Chinese (Mainland Simplified Mandarin), Dutch, English, French, German, Hindi, Indonesian, Italian, Japanese, Korean, Polish, Portuguese, Russian, Spanish, Thai, Turkish and Vietnamese. Android voice availability depends on the device and installed services.
 
 </details>
 
@@ -68,10 +68,11 @@ Chinese (Mainland Simplified Mandarin), Dutch, English, French, German, Hindi, I
 
 - **Tencent Hy-MT3** uses one multilingual model (**1.35 GB** over Wi-Fi). Conversation with Tencent targets **8 GiB RAM or more**. An installed, working Hy-MT2 remains usable until an explicit **Update model** succeeds. [Model identity and terms](engine-tencent/THIRD_PARTY.md) · [Update and verification details](docs/testing/verify-translator.md#tencent-specific-preparation-and-native-checks).
 - **Mozilla** downloads what it needs for the selected pair. It translates directly when English is one of the languages and through English otherwise. [Model provenance and terms](engine-mozilla/THIRD_PARTY.md).
-- **Whisper** is the default recognizer. Its shared Small INT8 download is about **375 MB** and needs additional installation space. Android on-device recognition is an alternative in Advanced settings and requires both recognition languages to be installed. [Android recognition service requirements](docs/EXTENSIBILITY.md#selected-recognition-and-request-local-routing).
-- **Speech output** uses installed offline voices from Android's default text-to-speech engine, or optional Piper voices for Russian (Denis) and US English (Joe). If you used Irina and Lessac in 0.3.0, prepare the new pair over Wi-Fi before going offline (126.4 MB). Keep enough free space for both pairs during the update. Recognition and speech output are separate choices. [Speech output details](docs/EXTENSIBILITY.md#selected-speech-output-and-truthful-timing).
+- **TinyASR** recognizes Russian and English with the included language pack. For other languages, prepare shared packs over Wi-Fi. Conversation uses TinyLID to select one of the two languages. Listening recognizes the chosen source language incrementally and checks the complete segment before committing it. [Recognition and routing](docs/EXTENSIBILITY.md#selected-recognition-and-request-local-routing).
+- **Appearance** follows the phone by default. Choose Light, Dark or the system setting in Settings. It applies immediately and persists independently of translation settings.
+- **Speech output** uses installed offline voices from Android's default text-to-speech engine, or optional Piper voices for Russian (Denis) and US English (Joe). If you used Irina and Lessac in 0.3.0, prepare the new pair over Wi-Fi before going offline (126.4 MB). Keep enough free space for both pairs during the update. Speech output is independent of recognition. [Speech output details](docs/EXTENSIBILITY.md#selected-speech-output-and-truthful-timing).
 
-Models are not bundled in the APK. Opening the app, changing providers and translating never start model downloads.
+Translation models and Piper voices are not bundled in the APK. Opening the app, changing providers and translating never start model downloads.
 
 </details>
 
@@ -79,12 +80,15 @@ Models are not bundled in the APK. Opening the app, changing providers and trans
 
 Install **JDK 17**, Android SDK **`platforms;android-37.0`**, Build Tools **36.0.0** and current SDK command-line tools. Set `JAVA_HOME` and `ANDROID_HOME`. Native preparation requires network access and Linux x86_64 with **Python 3.12+**; on Windows, use PowerShell 7 and WSL Ubuntu. See [development environment](CONTRIBUTING.md#development-environment) for full prerequisites and macOS limitations.
 
-From the repository root, prepare the native libraries and assemble the APK:
+Install rustup and Python on the build host. From the repository root, prepare the native libraries and assemble the APK:
 
 <details>
 <summary>Windows (PowerShell)</summary>
 
 ```powershell
+rustup toolchain install 1.92.0 --profile minimal --target aarch64-linux-android,x86_64-linux-android
+$env:RUSTUP_TOOLCHAIN = "1.92.0"
+python tools/android/prepare-tinyasr.py
 pwsh -File tools/android/prepare-tencent-native.ps1
 pwsh -File tools/android/prepare-mozilla-native.ps1
 .\gradlew.bat :engine-sherpa:prepareSherpaArchive --console=plain
@@ -97,6 +101,9 @@ pwsh -File tools/android/prepare-mozilla-native.ps1
 <summary>Linux</summary>
 
 ```bash
+rustup toolchain install 1.92.0 --profile minimal --target aarch64-linux-android,x86_64-linux-android
+export RUSTUP_TOOLCHAIN=1.92.0
+python3 tools/android/prepare-tinyasr.py
 python3 tools/android/prepare-tencent-native.py
 python3 tools/android/prepare-mozilla-native.py --installed-tools engine-tencent/.native-cache/tools
 bash ./gradlew :engine-sherpa:prepareSherpaArchive --console=plain

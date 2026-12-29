@@ -137,14 +137,11 @@
     <string name="system_install_voices">Installa dati vocali di sistema</string>
     <string name="system_recheck">Verifica di nuovo le voci offline</string>
     <string name="system_voice_install_error">Il motore vocale selezionato non ha potuto aprire la schermata di installazione delle voci. Verifica di nuovo il motore e i suoi dati vocali locali.</string>
-    <string name="settings_advanced_reset_explanation">Ripristina la traduzione Tencent per Testo e Conversazione, il riconoscimento vocale Whisper e la sintesi vocale di sistema offline. Le lingue di traduzione e la lingua dell’interfaccia rimangono invariate.</string>
+    <string name="settings_advanced_reset_explanation">Ripristina la traduzione Tencent per Testo e Conversazione, il riconoscimento vocale TinyASR e la sintesi vocale di sistema offline. Le lingue di traduzione e la lingua dell’interfaccia rimangono invariate.</string>
     <string name="settings_output_backend">Sintesi vocale</string>
     <string name="settings_output_system">Sintesi vocale di sistema offline</string>
     <string name="settings_output_piper">Voci locali Piper · solo russo/inglese</string>
     <string name="settings_teardown_error">Impossibile fermare in sicurezza l’ambiente di esecuzione precedente. Non è stato salvato nulla. Riavvia l’app prima di applicare le impostazioni.</string>
-    <string name="settings_recognition_backend">Riconoscimento vocale</string>
-    <string name="settings_recognition_system">Riconoscimento Android sul dispositivo</string>
-    <string name="settings_recognition_whisper">Whisper · riconoscimento offline</string>
     <string name="conversation_recognition_ready">I modelli di riconoscimento offline selezionati sono pronti.</string>
     <string name="conversation_recognition_missing_model">Manca un modello di riconoscimento offline. Prepara le lingue selezionate.</string>
     <string name="conversation_recognition_unsupported">Il riconoscimento offline di Android non supporta questa coppia. Non viene scelto automaticamente nessun altro motore.</string>
@@ -177,9 +174,6 @@
     <string name="language_name_nl">Olandese</string>
     <string name="model_vad_silero">Silero VAD 6.2.2</string>
     <string name="model_asr_gigaam">GigaAM v1 CTC · russo · offline</string>
-    <string name="model_asr_whisper_en">Whisper tiny.en · inglese · offline</string>
-    <string name="model_asr_whisper_multilingual">Whisper tiny multilingue · inglese · offline</string>
-    <string name="model_asr_whisper_small_multilingual">Whisper Small INT8 · multilingue · offline</string>
     <string name="model_tts_denis">Piper Denis medium · russo</string>
     <string name="model_tts_joe">Piper Joe medium · inglese</string>
     <string name="translation_verifying">Verifica dell’integrità del modello di traduzione…</string>
@@ -202,7 +196,6 @@
     <string name="translation_artifact_update_action">Aggiorna modello</string>
     <string name="mozilla_model_download_hint">Modelli delle lingue scelte · download tramite Wi-Fi</string>
     <string name="mozilla_model_explanation">Prepara tramite Wi-Fi i modelli per entrambe le direzioni delle lingue scelte. Le coppie senza inglese passano per l’inglese. Cambiare fornitore mantiene i modelli scaricati e non modifica le parole riconosciute.</string>
-    <string name="settings_recognition_service">Servizio di riconoscimento vocale</string>
     <string name="recognition_service_on_device">Servizio locale di Android</string>
     <string name="conversation_recognition_incompatible_service">Il servizio di riconoscimento selezionato non è stato verificato per le conversazioni offline. Scegli un servizio compatibile nelle impostazioni avanzate.</string>
     <string name="conversation_install_recognition_data">Installa i dati delle lingue per il riconoscimento</string>
@@ -222,4 +215,10 @@
     <string name="listening_interrupted">Ascolto interrotto. Ricomincia.</string>
     <string name="listening_help">Leggi la traduzione mentre la persona parla. Quando interrompi, il parlato ricevuto viene tradotto. Restano solo le traduzioni recenti; nulla viene salvato o letto ad alta voce.</string>
     <string name="listening_finishing_translation">Completamento della traduzione prima di aprire le impostazioni…</string>
+    <string name="speech_storage_error">Spazio insufficiente per il riconoscimento vocale. Libera spazio e riprova.</string>
+    <string name="speech_package_error">Impossibile preparare il riconoscimento vocale: %1$s.</string>
+    <string name="settings_theme">Tema</string>
+    <string name="theme_system">Predefinito di sistema</string>
+    <string name="theme_light">Chiaro</string>
+    <string name="theme_dark">Scuro</string>
 </resources>

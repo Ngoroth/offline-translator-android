@@ -26,7 +26,7 @@ Locally, install the named packages with the official SDK Manager and review and
 
 Host checks run for branch pushes, pull requests and manual dispatch. Tag-only pushes do not start this workflow; publish release tags only after checking their branch commit.
 
-The app compiles against API 37, targets API 36, requires API 34 (Android 14), and packages `arm64-v8a` and `x86_64`. Explicit native preparation and build/dependency downloads require network access on a clean checkout; host checks need neither translation/speech model weights nor an emulator.
+The app compiles against API 37, targets API 36, requires API 34 (Android 14), and packages `arm64-v8a` and `x86_64`. Explicit native preparation and build/dependency downloads require network access on a clean checkout; host checks require the three pinned bundled TinyASR assets, but no user-installed models or emulator.
 
 After the host checks, CI runs three layout checks on a separate API 35 emulator. They check the spacing between mode buttons and Settings, large-font wrapping and the Conversation footer behind system navigation. To run these checks locally on a prepared emulator, install both debug APKs and run `ConversationScreenTest` with `androidx.test.runner.AndroidJUnitRunner`. No speech or translation models are required.
 
@@ -40,6 +40,9 @@ Before changing behavior, record the relevant baseline and distinguish existing 
 $env:JAVA_HOME = "C:\Program Files\Java\jdk-17"
 $env:ANDROID_HOME = "C:\Users\<user>\AppData\Local\Android\Sdk"
 
+rustup toolchain install 1.92.0 --profile minimal --target aarch64-linux-android,x86_64-linux-android
+$env:RUSTUP_TOOLCHAIN = "1.92.0"
+python tools/android/prepare-tinyasr.py
 pwsh -File tools/android/prepare-tencent-native.ps1
 pwsh -File tools/android/prepare-mozilla-native.ps1
 .\gradlew.bat :engine-sherpa:prepareSherpaArchive --console=plain
@@ -56,6 +59,9 @@ pwsh -File tools/android/prepare-mozilla-native.ps1
 export JAVA_HOME="/path/to/jdk-17"
 export ANDROID_HOME="/path/to/android-sdk"
 
+rustup toolchain install 1.92.0 --profile minimal --target aarch64-linux-android,x86_64-linux-android
+export RUSTUP_TOOLCHAIN=1.92.0
+python3 tools/android/prepare-tinyasr.py
 python3 tools/android/prepare-tencent-native.py
 python3 tools/android/prepare-mozilla-native.py --installed-tools engine-tencent/.native-cache/tools
 bash ./gradlew :engine-sherpa:prepareSherpaArchive --console=plain
@@ -67,6 +73,8 @@ bash ./gradlew -p build-logic test --console=plain
 ```
 
 Using `bash ./gradlew` works even when the wrapper is not executable. Run the separate build-logic tests from a real repository checkout with valid Git metadata: existing recovery fixtures use the repository's `.git`. An export without Git metadata is not an equivalent test environment.
+
+Install rustup and Python 3.12+ on the build host (including Windows, outside WSL). Keep `RUSTUP_TOOLCHAIN` set when running Gradle. `prepare-tinyasr.py` verifies the pinned Rust source, C headers and compressed assets in `engine-sherpa/.native-cache/tinyasr` against `engine-sherpa/tinyasr.lock`. CMake builds both Android targets without Cargo downloads.
 
 Prepare the native dependencies explicitly before the application host gate. The Sherpa task acquires two unmodified official release assets in `engine-sherpa/libs/`: `sherpa-onnx-2.0.2.aar` and `piper-phonemize-1.5.9.aar`. It checks size and SHA-256 and reuses valid copies offline. Ordinary builds verify both archives locally and fail on missing or altered input without downloading, repairing or recompiling it. Do not submit the AARs or generated caches. See [Sherpa and Piper Phonemize provenance and redistribution conditions](engine-sherpa/THIRD_PARTY.md).
 

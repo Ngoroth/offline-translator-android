@@ -56,14 +56,14 @@ class RuntimeConfigurationTest {
 
     @Test fun snapshotOwnsCollectionsAndRoutesIdentifiedSourceWithoutDefaulting() {
         val settings = AppSettings(
-            speechRecognitionBackend = SpeechRecognitionBackend.WHISPER,
+            speechRecognitionBackend = SpeechRecognitionBackend.TINY_ASR,
             speechOutputBackend = SpeechOutputBackend.PIPER,
         )
         val languages = listOf(settings.languagePair.source, settings.languagePair.target).toMutableList()
         val snapshot = ConversationSessionConfig(
             languages = languages,
             engineId = "tencent",
-            speechRecognitionBackend = SpeechRecognitionBackend.WHISPER,
+            speechRecognitionBackend = SpeechRecognitionBackend.TINY_ASR,
             vadModelId = settings.vadModelId,
             vadMinSilenceMs = 900,
             ttsSpeedPercent = 110,
@@ -105,7 +105,7 @@ class RuntimeConfigurationTest {
     @Test fun whisperRoutesEitherParticipantWithoutChangingSystemServiceChoice() {
         val settings = AppSettings(
             languagePair = LanguagePair(LanguageCatalog.DUTCH, LanguageCatalog.RUSSIAN),
-            speechRecognitionBackend = SpeechRecognitionBackend.WHISPER,
+            speechRecognitionBackend = SpeechRecognitionBackend.TINY_ASR,
             speechRecognitionService = "missing.provider/.RecognitionService",
         )
         val config = settings.conversationConfig()

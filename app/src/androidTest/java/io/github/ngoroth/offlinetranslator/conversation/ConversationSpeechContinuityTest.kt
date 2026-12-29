@@ -161,7 +161,7 @@ class ConversationSpeechContinuityTest {
 
     private val config = ConversationSessionConfig(
         languages = listOf(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH), engineId = "tencent",
-        speechRecognitionBackend = SpeechRecognitionBackend.WHISPER, vadModelId = "vad-silero-6.2.2",
+        speechRecognitionBackend = SpeechRecognitionBackend.TINY_ASR, vadModelId = "vad-silero-6.2.2",
         vadMinSilenceMs = 700, ttsSpeedPercent = 100, speechOutputBackend = SpeechOutputBackend.PIPER,
     )
     private val root by lazy { File(context.filesDir, "conversation-proof/continuity") }

@@ -6,7 +6,50 @@ This is the current entry point for running checks, not a record of a passing de
 
 Run the existing [host commands in CONTRIBUTING](../../CONTRIBUTING.md#baseline-host-checks), including the separate build-logic tests. Record the source/build identity, complete command output, JUnit results and lint findings. An assembled instrumentation APK has **not** run its tests. Reused outputs are not fresh execution evidence.
 
-Host checks do not require a device or speech-model downloads. They do not prove JNI inference, installed system speech resources, translation quality, real audio, content-log privacy or phone performance.
+Prepare the pinned TinyASR sources and bundled assets first. Host checks do not require a device or any additional language packs. They do not prove JNI inference, installed system speech resources, translation quality, real audio, content-log privacy or phone performance.
+
+## TinyASR device qualification (1.0.0)
+
+Use a disposable QA installation on an authorized existing emulator. Instrument the `.qa` package with its debug Android test APK. The selectors below are relative to `io.github.ngoroth.offlinetranslator`. Prepare only authorized non-sensitive fixtures. Never distribute recordings, private app files or model caches as part of the test report.
+
+- `runtime.TinyAsrDownloadTest#prepareConversationSpeechCapture` with `-e checkDownload online` checks the default pair in a fresh private directory including the separate Silero capture download. `#prepareMissingFrench` accepts `online` or `offline`; verify the Wi-Fi prompt offline.
+- Prepare the language packs, VAD and selected voices first. For English/Russian, `runtime.TinyAsrQualificationTest#prepareMozilla` with `-e prepareTinyMozilla true` explicitly allows a validated Wi-Fi download. Prepare Hy-MT3 separately. Disconnect all networks and verify the absence of an active default network before inference.
+- `runtime.TinyAsrQualificationTest#offlinePlayback` with `-e tinyPlayback tencent` or `-e tinyPlayback mozilla` runs the packaged negation examples through TinyASR, translation and Piper. It checks a playback callback, not audible output. The microphone is bypassed.
+- `runtime.TinyAsrQualificationTest#mozillaRecoversAfterRejectedDraft` with `-e tinyPlayback mozilla` checks a real native expansion limit on installed Russian → English models. The rejected input must not produce a partial translation. The same engine must translate the next short input offline. The paced lecture below also exercises draft cancellation.
+- Short Conversation inputs: on Windows with licensed Microsoft Irina, David and Zira Desktop SAPI voices, run `python tools/android/make-short-conversation-fixture.py build/short-qa` with a new output directory. Stage its contents under private `files/short-qa/` on the disposable QA installation. Run `runtime.TinyAsrQualificationTest#shortConversationUtterances` with `-e shortTinyFixtures true`. The 144 PCM files cover 24 prompts at normal speed per voice and 12 at each of two alternate rates. Check input hashes when comparing different hosts. Inspect `files/short-results.tsv` for empty results, wrong directions and normalized text differences (digits vs words also count). The assertions on Russian yes/no are regression checks, not a pass threshold for all utterances. Synthetic, presegmented clips bypass the microphone and capture VAD.
+- For the paced Listening lecture use `listening.ListeningProductionIntegrationTest#earlyBoundaryLecture` with English → Russian, 700 ms endpoint silence and `vad-silero-6.2.2`. Grant microphone permission, but supply only the pinned 300 s `listening-latency.wav` from the fixture generator in private `files/listening-proof/inputs/`. Run offline once per installed translator. Save `files/listening-proof/draft-performance-early-lecture.jsonl` separately after each successful invocation. Verify `prepared`, `captureMode.incrementalDrafts`, 4,800,000 accepted samples and the final state. Review the last completed original and translation for each row ID across all render commits, not just the final screen. Compare all 30 facts against `test-data/corpus/listening-latency/en.txt`. This check does not exercise live microphone input or speech output.
+- `runtime.TinyAsrQualificationTest#conversationPairs` with `-e tinyFixtures true` reads mono 16 kHz little-endian signed PCM16 from private `files/qa/<language-code>_1.raw` for each catalog language. Prepare all packs beforehand. Inspect private `files/directions.tsv` for the expected and observed language and output length. This does not measure translation quality.
+- `runtime.TinyAsrLiveTest` with `-e tinyFixtures true` also requires `en_4.raw` for incremental listening and `en-2.raw` for cache recovery. Use `-e tinySoak true` and `en_2.raw` to include accelerated repetition of a single recording for 30 minutes of input per mode. This is not a real-time thermal test. Use the exact listening clip below: the test checks the final content and rejects duplication. For `en-2.raw`, decode the packaged `en-2.wav` fixture without the WAV header.
+- `ui.InterfaceLanguageNativeTest#themeChangesImmediatelyAndPersistsAcrossRelaunch` checks the appearance setting. Also switch the device theme in System mode, then confirm each explicit override is independent of the device theme.
+
+<details>
+<summary>External input manifest for the 17-language direction and listening checks</summary>
+
+Obtain the specified [Google FLEURS](https://huggingface.co/datasets/google/fleurs) test examples under their dataset terms, not recordings from users. For each configuration, locate the WAV in `data/<config>/audio/test.tar.gz`. Convert with `ffmpeg -i INPUT.wav -ar 16000 -ac 1 -f s16le OUTPUT.raw` and verify the SHA-256 of the decoded bytes before staging. Do not include the clips in the app or its reports.
+
+| Output | Config | Input | SHA-256 |
+|---|---|---|---|
+| `de_1.raw` | `de_de` | `10014044777125235464.wav` | `d4d39db558f867c56f6e8fa4a8bd9bc6d61dbec23b0ec3d0bbf9f190e66b2471` |
+| `en_1.raw` | `en_us` | `10052240106321793346.wav` | `2946f3dc16c1db94e4ad64e5929ae9775cf809d05450c80f79267b1dccf1d0db` |
+| `en_2.raw` | `en_us` | `10167324587744183095.wav` | `ac952716a273beb237600afe266fe9708c39007f2ba884f55915bfaa135e4f23` |
+| `en_4.raw` | `en_us` | `10233995782544396174.wav` | `eca1c4af94264f4a27f6ac0086ea92995b93185f6fad7fe7a05dcd7746b3453d` |
+| `es_1.raw` | `es_419` | `1008205615316519958.wav` | `b1941aaaf3ed4233036c3b00c89e3deb017ed96adc34f04a70132ed0a69175c0` |
+| `fr_1.raw` | `fr_fr` | `10138021779681596478.wav` | `24955ecd0bf94214056a0bd4f109cb4ff5f24930d0fef2a1ab584a644265bfd4` |
+| `hi_1.raw` | `hi_in` | `10027305580492162464.wav` | `60ebd92c1bdd48ffdc3decd45a519e26c2c64efc99cff5dd991eb920b802dfed` |
+| `id_1.raw` | `id_id` | `10002490060307670158.wav` | `4ab07c8b7f705dd81ca5cded7baf9004dcafab16b1ba36ccad178ff9b8479dbf` |
+| `it_1.raw` | `it_it` | `10017896147709177739.wav` | `48d9a0afbfdb2d470c249ff6d3acd1c7b6984736f252219da93cea60c39de32e` |
+| `ja_1.raw` | `ja_jp` | `10112379500600537933.wav` | `053f53aeb489e9d204debcecb5f0741b6d8bbeeebbaef85d928fbd867393f332` |
+| `ko_1.raw` | `ko_kr` | `1007237877117014760.wav` | `19ec2945112b2dca942caa666fe1596d0dc0d910867a38297d3853426b88b130` |
+| `nl_1.raw` | `nl_nl` | `1004717084892689357.wav` | `0514580794a86a7285f77c49fcee61029a68258e595b57e8f119cd0ff05c3859` |
+| `pl_1.raw` | `pl_pl` | `10013271501230525766.wav` | `c10eb3670bc1c37227cb5642c3632a562202e0265207f17b7b3869cb445e70b2` |
+| `pt_1.raw` | `pt_br` | `10103427908302527934.wav` | `95d7682ea0b6f062d6f8746a8d91aa6aa3ba34cee338bdfe470b825d5bdd7739` |
+| `ru_1.raw` | `ru_ru` | `10008070632189747443.wav` | `60978082f310d5e22adf49cba2c09ab441fc2904ea6e98f8d1e25c4de65fd551` |
+| `th_1.raw` | `th_th` | `10026868752543983818.wav` | `f7d7021a77513c4f0984d887b29ccb3fbf0274020f03a2cbacdc3c194c5cecc9` |
+| `tr_1.raw` | `tr_tr` | `10067972835475076305.wav` | `21bf516a579bff8feb21d66e0a287f218512ca9467cb1e73ed16e5d3ab7685a5` |
+| `vi_1.raw` | `vi_vn` | `10072308967409148015.wav` | `f6102b9ba8730e4190b16e01c6a28ebfd867c0e8ed4286308cb02f7b6d95ff81` |
+| `zh_1.raw` | `cmn_hans_cn` | `10040380210557600780.wav` | `592ae7580525209d848444859de4b4aa77fbcd1dd86a21405bbf328d7f2ceb39` |
+
+</details>
 
 ## Optimized release verification
 
@@ -44,7 +87,7 @@ Compare the retained Sherpa result constructors, JNI-read fields and descriptor
 classes, Piper static native methods and boxed `invoke([F)Ljava/lang/Integer;`
 to the pinned JNI source and keep rules. Check both packaged ABI closures,
 16 KiB ELF LOAD and `zipalign -c -P 16 4` alignment, the Piper AAR's eSpeak
-assets and absence of model weights. This does not require signing and is not
+assets and the three pinned `assets/tinyasr` data files. Confirm no translation model, additional language pack or Piper voice weights are bundled. This does not require signing and is not
 optimized-device execution.
 
 Use a persistent, artifact-specific `$EvidenceDir` outside the checkout and
@@ -108,7 +151,7 @@ receipt. If switching from an older Tencent recipe, move its three
 `engine-tencent/.native-cache/build-*` directories aside before preparation:
 the old recipe stripped the linker outputs in place. Ordinary Gradle assembly
 still uses the stripped AARs and does not need the sidecars.
-For `liblistening_whisper.so`, the release build embeds function symbols for
+For `libtinyasr.so`, the release build embeds function symbols for
 both ABIs in the AAB metadata. The packager reads them from that same AAB,
 not from an intermediate directory or a later build. Missing or mismatched
 symbols fail packaging.
@@ -133,7 +176,7 @@ Retain `native-debug-symbols.zip`, `native-debug-symbols.json` and the exact
 AAB together, with that release's R8 mapping kept separately. The JSON records
 both SHA-256 hashes, matching ELF Build IDs, function resolutions and each
 packaged third-party ABI/library without matching symbols. The ZIP covers the
-ten app-built library/ABI pairs (six Tencent, two Mozilla and two Listening)
+ten app-built library/ABI pairs (six Tencent, two Mozilla and two TinyASR)
 at function level, not source lines.
 
 With separate authorization, select the same release artifact in Play
@@ -181,7 +224,9 @@ app data and prepared packs. A signing conflict is a blocker, not permission to
 uninstall. Debug instrumentation or successful bundle validation cannot prove
 release JNI behavior.
 
-Explicitly prepare pinned Tencent, Whisper, VAD and RU/EN voices before disabling
+On an isolated emulator with prepared models, launch the optimized APK twice in succession using `adb -s SERIAL shell am start -W -n io.github.ngoroth.offlinetranslator/.MainActivity` without force-stopping between launches. Verify that the newer activity can translate in Text and prepare Conversation after the previous one stops. Background all windows and return; the microphone must stay off until Start. Repeat on a fresh test install with Wi-Fi and explicitly prepare the missing translation resources after the second launch.
+
+Explicitly prepare pinned Tencent, TinyASR, VAD and RU/EN voices before disabling
 networking and verifying connectivity absence. On the actual release UI, exercise
 offline Text and multi-turn Conversation in both RU/EN directions, Stop/restart
 and an actual process force-stop/reopen. Exercise genuine local System output
@@ -220,7 +265,9 @@ owner grant of exclusive, disposable emulator use may waive restoration and perm
 RAM/state changes; record the actual configuration and do not extend that grant
 to host backups, another worktree, release keys or another device.
 
-## 0.3.1 regression checks
+## 0.3.1 regression checks (historical prerequisites)
+
+The release catalog keeps only TinyASR for recognition. The debug catalog retains comparison models and a separate native Whisper library for explicit qualification. References to earlier Whisper and Android recognition choices describe legacy test paths, not the 1.0.0 interface. Use TinyASR for current product tests; do not count legacy or skipped cases as TinyASR coverage.
 
 Use the prerequisites above and the installation procedure below. Record the build type, version, device, network state and result for each check. A debug run does not qualify an optimized distribution build.
 
@@ -304,13 +351,13 @@ selected runner, actual positive test count and fail-closed transport/completion
 result. An app-only receipt cannot prove module tests. Keep resource preparation,
 steady inference and actual optimized-release execution evidence separate.
 
-Settings initially shows only the shared translation choice, interface language
-and voice speed. Expand Advanced for Whisper/System recognition, conditional
-System service, System/Piper output, silence and Reset. Recovery links must open
+Settings shows the shared translation choice, interface language, app theme
+and voice speed. Expand Advanced for System/Piper output, silence and Reset.
+TinyASR is automatic; there must be no recognition backend selector. Recovery links must open
 Advanced directly. Verify Apply versus Close/Back, immediate locale changes,
 and reachable actions in portrait, landscape and font scale2.
 
-Reset immediately restores Tencent/Whisper/System and speech output on while
+Reset immediately restores Tencent/TinyASR/System and speech output on while
 preserving pair, locale and completed setup; Close must not undo it or reopen setup.
 Ordinary Apply and pair changes preserve the latest speaker choice. Schema7 is
 the current-only format; documents without `speechOutputEnabled` default to true,
@@ -559,7 +606,7 @@ the next command:
 
 ```powershell
 # H1
-.\gradlew.bat --offline :core:testDebugUnitTest --tests '*SpeechSegmentTest' :engine-sherpa:testDebugUnitTest --tests '*WhisperConversationRecognitionEngineTest'
+.\gradlew.bat --offline :core:testDebugUnitTest --tests '*SpeechSegmentTest' :engine-sherpa:testDebugUnitTest --tests '*NativeConversationRecognitionEngineTest'
 # H2
 .\gradlew.bat --offline :core:testDebugUnitTest --tests '*ConversationPipelineTest' :app:testDebugUnitTest --tests '*ConversationViewModelTest' --tests '*RuntimeOwnerTest' --tests '*AndroidRecognitionPreparationIntegrationTest' --tests '*AndroidConversationRecognitionEngineTest' --tests '*SystemConversationSpeechOutputTest' --tests '*InterfaceLanguageTest'
 # H3
@@ -991,22 +1038,9 @@ After that public preparation check, the existing selected-resource inventory pr
 
 Preparation can download resources and requires connectivity. It is separate from the offline proof. Preserve the original provider errors; do not retry or swap fixtures to turn a failure into a pass.
 
-## Whisper selected-pair checks
+## Selected-pair checks
 
-Prepare the pinned Sherpa and Piper AARs and the Tencent and Mozilla native
-distributions as documented in [Build and run](../../README.md#build-and-run).
-Ordinary Gradle rejects missing or changed native inputs; it does not repair them.
-Record APK SHA-256 and confirm the installed artifact before attributing results.
-
-In the actual app, confirm **Whisper · offline recognition** in Advanced Settings.
-Choose the pair and use **Prepare languages**. Whisper uses one shared
-375,485,327-byte model, not Android recognition packs or a separate language-ID
-model. Prepare genuine local voices and Tencent translation resources separately;
-automatic provider selection does not install these models.
-Metadata coverage alone cannot enable a usable spoken conversation.
-
-After verifying complete connectivity absence, run the Whisper-specific real
-production UI/VAD/recognition/MT/output case:
+Follow [TinyASR device qualification](#tinyasr-device-qualification-100) and [Build and run](../../README.md#build-and-run). Choose the pair and use **Prepare languages**. RU/EN recognition is bundled. The capture detector, other recognition packs, translation models and offline voices are separate resources. Wait until preparation completes before disabling networking. A legacy method name does not establish which engine ran. Verify the actual backend and prerequisites before using any historical test as release evidence.
 
 ```powershell
 pwsh -NoProfile -File tools/android/run-device-gate.ps1 `

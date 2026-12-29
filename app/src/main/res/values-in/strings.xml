@@ -137,14 +137,11 @@
     <string name="system_install_voices">Pasang data suara sistem</string>
     <string name="system_recheck">Periksa lagi suara offline</string>
     <string name="system_voice_install_error">Mesin suara yang dipilih tidak dapat membuka layar pemasangan suara. Periksa lagi mesin dan data suara lokalnya.</string>
-    <string name="settings_advanced_reset_explanation">Memulihkan terjemahan Tencent untuk Teks dan Percakapan, pengenalan suara Whisper, dan keluaran suara sistem offline. Bahasa terjemahan dan bahasa antarmuka Anda tidak berubah.</string>
+    <string name="settings_advanced_reset_explanation">Memulihkan terjemahan Tencent untuk Teks dan Percakapan, pengenalan suara TinyASR, dan keluaran suara sistem offline. Bahasa terjemahan dan bahasa antarmuka Anda tidak berubah.</string>
     <string name="settings_output_backend">Keluaran suara</string>
     <string name="settings_output_system">Suara sistem offline</string>
     <string name="settings_output_piper">Suara lokal Piper · hanya Rusia/Inggris</string>
     <string name="settings_teardown_error">Lingkungan eksekusi sebelumnya tidak dapat dihentikan dengan aman. Tidak ada yang disimpan. Mulai ulang aplikasi sebelum menerapkan pengaturan.</string>
-    <string name="settings_recognition_backend">Pengenalan ucapan</string>
-    <string name="settings_recognition_system">Pengenalan di perangkat Android</string>
-    <string name="settings_recognition_whisper">Whisper · pengenalan offline</string>
     <string name="conversation_recognition_ready">Model pengenalan offline yang dipilih sudah siap.</string>
     <string name="conversation_recognition_missing_model">Model pengenalan offline belum tersedia. Siapkan bahasa yang dipilih.</string>
     <string name="conversation_recognition_unsupported">Pengenalan offline Android tidak mendukung pasangan ini. Tidak ada mesin lain yang dipilih secara otomatis.</string>
@@ -177,9 +174,6 @@
     <string name="language_name_nl">Belanda</string>
     <string name="model_vad_silero">Silero VAD 6.2.2</string>
     <string name="model_asr_gigaam">GigaAM v1 CTC · Rusia · offline</string>
-    <string name="model_asr_whisper_en">Whisper tiny.en · Inggris · offline</string>
-    <string name="model_asr_whisper_multilingual">Whisper tiny multibahasa · Inggris · offline</string>
-    <string name="model_asr_whisper_small_multilingual">Whisper Small INT8 · multibahasa · offline</string>
     <string name="model_tts_denis">Piper Denis medium · Rusia</string>
     <string name="model_tts_joe">Piper Joe medium · Inggris</string>
     <string name="translation_verifying">Memverifikasi integritas model terjemahan…</string>
@@ -202,7 +196,6 @@
     <string name="translation_artifact_update_action">Perbarui model</string>
     <string name="mozilla_model_download_hint">Model bahasa pilihan · unduh lewat Wi-Fi</string>
     <string name="mozilla_model_explanation">Siapkan model untuk kedua arah bahasa pilihan melalui Wi-Fi. Pasangan tanpa bahasa Inggris diterjemahkan melalui bahasa Inggris. Mengganti penyedia mempertahankan model yang diunduh dan tidak mengubah kata yang dikenali.</string>
-    <string name="settings_recognition_service">Layanan pengenalan ucapan</string>
     <string name="recognition_service_on_device">Layanan di perangkat Android</string>
     <string name="conversation_recognition_incompatible_service">Layanan pengenalan yang dipilih belum diverifikasi untuk percakapan offline. Pilih layanan yang kompatibel di setelan lanjutan.</string>
     <string name="conversation_install_recognition_data">Instal data bahasa pengenalan</string>
@@ -222,4 +215,10 @@
     <string name="listening_interrupted">Sesi terputus. Mulai lagi.</string>
     <string name="listening_help">Baca terjemahan selagi pembicara melanjutkan. Saat dihentikan, ucapan yang sudah diterima tetap diterjemahkan. Hanya terjemahan terbaru yang tampil; tidak ada yang disimpan atau dibacakan.</string>
     <string name="listening_finishing_translation">Menyelesaikan terjemahan sebelum membuka setelan…</string>
+    <string name="speech_storage_error">Ruang penyimpanan tidak cukup. Kosongkan ruang dan coba lagi.</string>
+    <string name="speech_package_error">Pengenalan ucapan tidak dapat disiapkan: %1$s.</string>
+    <string name="settings_theme">Tema aplikasi</string>
+    <string name="theme_system">Ikuti sistem</string>
+    <string name="theme_light">Terang</string>
+    <string name="theme_dark">Gelap</string>
 </resources>

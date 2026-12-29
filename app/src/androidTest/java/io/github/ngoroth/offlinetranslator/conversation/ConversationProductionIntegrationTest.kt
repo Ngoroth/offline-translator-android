@@ -29,7 +29,7 @@ class ConversationProductionIntegrationTest {
     private val defaultConfig = ConversationSessionConfig(
         languages = listOf(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH),
         engineId = "tencent",
-        speechRecognitionBackend = SpeechRecognitionBackend.WHISPER,
+        speechRecognitionBackend = SpeechRecognitionBackend.TINY_ASR,
         vadModelId = "vad-silero-6.2.2",
         vadMinSilenceMs = 700,
         ttsSpeedPercent = 100,

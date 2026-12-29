@@ -24,7 +24,6 @@ import io.github.ngoroth.offlinetranslator.conversation.recognitionReadinessLabe
 import io.github.ngoroth.offlinetranslator.core.*
 import io.github.ngoroth.offlinetranslator.runtime.AppRuntime
 import io.github.ngoroth.offlinetranslator.runtime.ListeningRuntimeOwner
-import io.github.ngoroth.offlinetranslator.speech.AndroidRecognitionDataInstaller
 import io.github.ngoroth.offlinetranslator.runtime.ListeningCaptureRequest
 import io.github.ngoroth.offlinetranslator.ui.*
 import kotlinx.coroutines.*
@@ -189,11 +188,17 @@ internal fun ListeningRoute(runtime: AppRuntime, captureFactory: ListeningCaptur
         val error = if (failed) R.string.language_pair_teardown_error else notice ?: vm.error ?: state?.error?.let {
             when (it.stage) {
                 SpeechFailureStage.CAPTURE -> if (it.reason == SpeechFailureReason.PERMISSION_DENIED) R.string.listening_permission else R.string.conversation_failure_capture
+                SpeechFailureStage.RECOGNITION -> R.string.conversation_failure_recognition
                 SpeechFailureStage.MODELS -> R.string.conversation_failure_models
                 else -> R.string.listening_interrupted
             }
         }
-        error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
+        error?.let {
+            val message = if (it == R.string.speech_package_error)
+                stringResource(it, io.github.ngoroth.offlinetranslator.ui.languageName(pair.source))
+            else stringResource(it)
+            Text(message, color = MaterialTheme.colorScheme.error)
+        }
         if (!failed && problem == null && owner == null && vm.error != null) TextButton({ attempt++ }) { Text(stringResource(R.string.retry_action)) }
         if (owner != null && !vm.ready) {
             Card(Modifier.fillMaxWidth()) {
@@ -213,16 +218,6 @@ internal fun ListeningRoute(runtime: AppRuntime, captureFactory: ListeningCaptur
                         }
                     }
                     TextButton({ vm.checkReady(false) }, enabled = editable) { Text(stringResource(R.string.retry_action)) }
-                    if (settings.speechRecognitionBackend == SpeechRecognitionBackend.SYSTEM_OFFLINE) {
-                        if (vm.checked && settings.speechRecognitionService != null &&
-                            recognition in listOf(SpeechRecognitionReadiness.MISSING_LOCAL_MODEL, SpeechRecognitionReadiness.SCHEDULED)
-                        ) {
-                            TextButton({ vm.installer(AndroidRecognitionDataInstaller(context)::install) }, enabled = editable) {
-                                Text(stringResource(R.string.conversation_install_recognition_data))
-                            }
-                        }
-                        TextButton(onOpenSettings, enabled = editable) { Text(stringResource(R.string.conversation_recognition_settings_action)) }
-                    }
                 }
             }
         }

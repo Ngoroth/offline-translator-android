@@ -36,6 +36,7 @@ interface ConversationSpeechCaptureListener : SpeechCaptureListener {
 
 /** Opt-in for the active Listening session. Snapshots and final callbacks are ordered on the reader. */
 interface ListeningDraftCaptureListener : SpeechCaptureListener {
+    val incrementalDrafts: Boolean get() = false
     fun onListeningDraft(snapshot: ListeningDraftSnapshot)
 
     /** Optional cuts must not add work when earlier speech is still queued. */

@@ -58,7 +58,7 @@ class ConversationSpeechOutputNativeTest {
 
     private suspend fun proveOutputControl(backend: SpeechOutputBackend) {
         val selected = original.copy(languagePair = pair, translationEngineId = "tencent",
-            translationSetupComplete = true, speechRecognitionBackend = SpeechRecognitionBackend.WHISPER,
+            translationSetupComplete = true, speechRecognitionBackend = SpeechRecognitionBackend.TINY_ASR,
             speechOutputBackend = backend, speechOutputEnabled = false)
         commitNativeSettings(runtime, selected)
         val config = selected.conversationConfig()

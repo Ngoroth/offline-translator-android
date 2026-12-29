@@ -289,6 +289,7 @@ class SpeechToTextPipeline(
             capture.start(when {
                 listeningStream -> streamListener(session, listener)
                 initialListeningPreview && listeningDraftEpoch != null -> object : ListeningDraftCaptureListener, SpeechCaptureListener by listener {
+                    override val incrementalDrafts = recognition.incrementalDrafts
                     override fun onListeningDraft(snapshot: ListeningDraftSnapshot) = acceptListeningDraft(session, snapshot)
 
                     override fun canSplitListeningSegment(): Boolean = overlapListeningStages && synchronized(session) {
@@ -480,10 +481,14 @@ class SpeechToTextPipeline(
 
     private fun acceptListeningDraft(session: Session, snapshot: ListeningDraftSnapshot) {
         synchronized(session) {
-            // Only the first snapshot, and only if it arrived before the first final cut.
-            if (session.initialPreviewOffered || session.listeningDraftGeneration != 0L ||
-                !isListeningDraftCurrentLocked(session, snapshot)) return
-            session.initialPreviewOffered = true
+            if (!isListeningDraftCurrentLocked(session, snapshot)) return
+            if (recognition.incrementalDrafts) {
+                // Never queue previews behind final work. At most one replacement can wait.
+                if (session.queue.isNotEmpty() || session.pendingRetry != null) return
+            } else {
+                if (session.initialPreviewOffered || session.listeningDraftGeneration != 0L) return
+                session.initialPreviewOffered = true
+            }
             session.pendingListeningDraft = snapshot
             session.wake.trySend(Unit)
         }
@@ -493,7 +498,7 @@ class SpeechToTextPipeline(
     private fun isListeningDraftCurrentLocked(session: Session, snapshot: ListeningDraftSnapshot) =
         !revoked && activeSession === session && session.accepting &&
             session.listeningDraftEpoch == listeningDraftTranslation?.listeningDraftEpoch?.value &&
-            (snapshot.generation == session.listeningDraftGeneration || overlapListeningStages && snapshot.generation == 0L)
+            (snapshot.generation == session.listeningDraftGeneration || !recognition.incrementalDrafts && overlapListeningStages && snapshot.generation == 0L)
 
     private fun canProcessListeningDraftLocked(session: Session, snapshot: ListeningDraftSnapshot) =
         isListeningDraftCurrentLocked(session, snapshot) && mutableState.value.captureActive &&
@@ -610,7 +615,7 @@ class SpeechToTextPipeline(
             if (!session.accepting && !terminal && !policy.acceptLiveSegmentsDuringStop) return
             val draft = if (session.listeningDraftEpoch != null) {
                 session.listeningDraftGeneration++
-                if (overlapListeningStages) null else clearListeningDraftLocked(session, speculativeOnly = true)
+                if (overlapListeningStages && !recognition.incrementalDrafts) null else clearListeningDraftLocked(session, speculativeOnly = true)
             } else null
             if (!enqueueLocked(session, segment, terminal)) {
                 mutableState.update { current -> current.copy(
@@ -712,7 +717,7 @@ class SpeechToTextPipeline(
         val inference = launch(start = CoroutineStart.LAZY) {
             if (!synchronized(session) { canProcessListeningDraftLocked(session, snapshot) }) return@launch
             val original = try {
-                recognition.recognize(session.direction, snapshot.segment).trim()
+                recognition.recognizeListeningDraft(session.direction, snapshot).trim()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -751,7 +756,7 @@ class SpeechToTextPipeline(
             } catch (_: Exception) {
                 // A preview failure never consumes a final.
             } finally {
-                if (!publishedResult && overlapListeningStages) synchronized(session) { clearListeningDraftLocked(session) }
+                if (!publishedResult && overlapListeningStages && !recognition.incrementalDrafts) synchronized(session) { clearListeningDraftLocked(session) }
             }
         }
         val registered = synchronized(session) {

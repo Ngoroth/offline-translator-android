@@ -19,6 +19,11 @@ object SherpaSpeechModelCatalog {
         fun threads() = intRange("numThreads", 1..16)
         fun features() = intRange("featureDim", 80..80)
         when (text("family")) {
+            "tinyAsr" -> {
+                fields("family", "model")
+                require(role == SpeechModelRole.ASR && sampleRateHz == 16_000 && languages.isNotEmpty())
+                SherpaSpeechModelAdapter.TinyAsr(ref("model"))
+            }
             "silero" -> {
                 fields("family", "model", "numThreads", "threshold", "minSpeechDuration", "maxSpeechDuration", "windowSize")
                 require(role == SpeechModelRole.VAD && languages.isEmpty() && sampleRateHz == 16_000) { "Invalid Silero role/language/rate" }

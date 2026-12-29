@@ -4,8 +4,6 @@ import androidx.compose.runtime.*
 import io.github.ngoroth.offlinetranslator.R
 import io.github.ngoroth.offlinetranslator.core.*
 import io.github.ngoroth.offlinetranslator.runtime.*
-import io.github.ngoroth.offlinetranslator.speech.AndroidConversationRecognitionEngine
-import io.github.ngoroth.offlinetranslator.speech.AndroidRecognitionDataInstallRequest
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 
@@ -73,8 +71,14 @@ internal class ListeningViewModel(private val runtime: AppRuntime, private val f
             catch (e: CancellationException) {
                 if (available()) { confirmed = false; error = R.string.conversation_recognition_check_failed }
                 throw e
-            } catch (_: PreparationFailure.WifiRequired) {
-                if (available()) { confirmed = false; checked = true; error = R.string.error_wifi_required }
+            } catch (_: PreparationFailure.Recognition) {
+                if (available()) { confirmed = false; checked = true; error = R.string.speech_package_error }
+            } catch (failure: TranslationFailure) {
+                if (available()) {
+                    confirmed = false
+                    checked = true
+                    error = io.github.ngoroth.offlinetranslator.ui.translationFailureLabel(failure)
+                }
             } catch (failure: Exception) {
                 android.util.Log.e("Listening", "Listening operation failed", failure)
                 if (available()) { confirmed = false; error = R.string.error_preparation_failed }
@@ -114,14 +118,6 @@ internal class ListeningViewModel(private val runtime: AppRuntime, private val f
             operation?.join()
         }
         selected.pipeline.state.first { !it.sessionActive }
-    }
-
-    fun installer(launch: (AndroidRecognitionDataInstallRequest) -> Boolean) = action { selected ->
-        if (selected.isBusy) return@action
-        val service = selected.recognition as? AndroidConversationRecognitionEngine ?: return@action
-        val request = service.recognitionDataInstallRequest()
-        currentCoroutineContext().ensureActive()
-        if (available() && (request == null || !launch(request))) error = R.string.conversation_recognition_install_error
     }
 
     fun revoke(): SpeechPipelineState? {

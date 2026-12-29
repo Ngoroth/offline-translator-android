@@ -29,7 +29,7 @@ class AutomaticLanguageVoicesNativeTest {
         val original = runtime.settings.current()
         try {
             commitNativeSettings(runtime, original.copy(languagePair = selectedPair,
-                speechRecognitionBackend = SpeechRecognitionBackend.WHISPER,
+                speechRecognitionBackend = SpeechRecognitionBackend.TINY_ASR,
                 speechOutputBackend = SpeechOutputBackend.PIPER))
             val owner = runtime.createConversationOwner(runtime.settings.current().conversationConfig())
             try {
@@ -51,7 +51,7 @@ class AutomaticLanguageVoicesNativeTest {
             commitNativeSettings(runtime, original.copy(
                 languagePair = LanguagePair(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH),
                 speechOutputBackend = SpeechOutputBackend.PIPER,
-                speechRecognitionBackend = SpeechRecognitionBackend.WHISPER,
+                speechRecognitionBackend = SpeechRecognitionBackend.TINY_ASR,
             ))
             val config = runtime.settings.current().conversationConfig()
             val store = SpeechModelStore(context, SherpaSpeechModelCatalog.fromAssets(context))

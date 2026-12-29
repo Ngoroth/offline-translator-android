@@ -33,6 +33,8 @@ class ListeningSegmenter internal constructor(
     private var closed = false
     private var generation = 0L
     private var previewOffered = false
+    internal var incrementalDrafts = false
+    private var cut = Any()
     var acceptedSampleCount = 0L
         private set
     /** Absolute scheduled boundary of the current active interval (diagnostic, not an emission). */
@@ -96,7 +98,11 @@ class ListeningSegmenter internal constructor(
         } else if (earlyBoundaries && canSplit != null && active && positive && !flushed &&
             size >= EARLY_MIN + 2 * PAUSE && hasQuietPause() && canSplit()) {
             split(size - PAUSE - PAUSE / 2, onSegment)
-        } else if (onListeningDraft != null && !previewOffered && !flushed && active && generation == 0L &&
+        } else if (incrementalDrafts && onListeningDraft != null && active && positive && !flushed &&
+            size >= 50 * FRAME && size % (25 * FRAME) == 0) {
+            // Supply an immutable prefix. The consumer can skip stale snapshots without losing audio.
+            onListeningDraft(ListeningDraftSnapshot.fromPcm(generation, acceptedSampleCount, pcm, 0, size, cut))
+        } else if (!incrementalDrafts && onListeningDraft != null && !previewOffered && !flushed && active && generation == 0L &&
             (size == INITIAL_PREVIEW || size == EARLY_PREVIEW && earlyBoundaries && canSplit?.invoke() == true)) {
             previewOffered = true
             onListeningDraft(ListeningDraftSnapshot.fromPcm(generation, acceptedSampleCount, pcm, 0, size))
@@ -155,6 +161,7 @@ class ListeningSegmenter internal constructor(
             forced = checkpoint
             pendingSilenceSamples = boundarySilence
             generation++
+            cut = Any()
             onSegment(SpeechSegment.fromPcm(pcm, sampleCount = length))
         }
         size = 0

@@ -49,6 +49,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -241,9 +242,12 @@ fun ConversationScreen(
             }
         else -> R.string.conversation_capture_paused
     }
+    val darkSurface = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val (backdrop, footer) = when (captureStatus) {
-        R.string.conversation_capture_active -> Color(0xFFF1F6EE) to Color(0xFFDCE9D6)
-        R.string.conversation_capture_wait -> Color(0xFFFAF5EA) to Color(0xFFF1E3C6)
+        R.string.conversation_capture_active -> if (darkSurface) Color(0xFF152419) to Color(0xFF243B2A)
+            else Color(0xFFF1F6EE) to Color(0xFFDCE9D6)
+        R.string.conversation_capture_wait -> if (darkSurface) Color(0xFF282114) to Color(0xFF413419)
+            else Color(0xFFFAF5EA) to Color(0xFFF1E3C6)
         else -> MaterialTheme.colorScheme.surface.let { it to it }
     }
 
@@ -421,7 +425,7 @@ fun ConversationScreen(
                 if (configurationProblem == null && preparationRecoveryVisible) {
                     Card(Modifier.fillMaxWidth().testTag(ConversationTestTags.PREPARATION)) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            if (preparation == ConversationPreparation.ERROR || confirmedMissing) {
+                            if (preparationFailure == null && (preparation == ConversationPreparation.ERROR || confirmedMissing)) {
                                 Text(stringResource(preparationLabel(preparation)), style = MaterialTheme.typography.bodyMedium,
                                     color = if (preparation == ConversationPreparation.ERROR) MaterialTheme.colorScheme.error
                                         else MaterialTheme.colorScheme.onSurface)
@@ -433,7 +437,10 @@ fun ConversationScreen(
                                 Text(stringResource(io.github.ngoroth.offlinetranslator.ui.translationFailureLabel(it)), color = MaterialTheme.colorScheme.error)
                             }
                             preparationFailure?.let {
-                                Text(stringResource(io.github.ngoroth.offlinetranslator.ui.translationFailureLabel(it)), color = MaterialTheme.colorScheme.error)
+                                val message = if (it is io.github.ngoroth.offlinetranslator.core.PreparationFailure.Recognition) {
+                                    stringResource(R.string.speech_package_error, io.github.ngoroth.offlinetranslator.ui.languageName(it.language))
+                                } else stringResource(io.github.ngoroth.offlinetranslator.ui.translationFailureLabel(it))
+                                Text(message, color = MaterialTheme.colorScheme.error)
                             }
                             if (speechWorkVisible) {
                                 val systemDownload = systemRecognition &&

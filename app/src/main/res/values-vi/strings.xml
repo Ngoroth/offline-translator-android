@@ -137,14 +137,11 @@
     <string name="system_install_voices">Cài dữ liệu giọng đọc hệ thống</string>
     <string name="system_recheck">Kiểm tra lại giọng đọc ngoại tuyến</string>
     <string name="system_voice_install_error">Bộ máy giọng nói đã chọn không thể mở màn hình cài đặt giọng đọc. Hãy kiểm tra lại bộ máy và dữ liệu giọng đọc cục bộ.</string>
-    <string name="settings_advanced_reset_explanation">Khôi phục bản dịch Tencent cho Văn bản và Hội thoại, nhận dạng giọng nói Whisper và đầu ra giọng nói ngoại tuyến của hệ thống. Ngôn ngữ dịch và ngôn ngữ giao diện của bạn không thay đổi.</string>
+    <string name="settings_advanced_reset_explanation">Khôi phục bản dịch Tencent cho Văn bản và Hội thoại, nhận dạng giọng nói TinyASR và đầu ra giọng nói ngoại tuyến của hệ thống. Ngôn ngữ dịch và ngôn ngữ giao diện của bạn không thay đổi.</string>
     <string name="settings_output_backend">Đầu ra giọng nói</string>
     <string name="settings_output_system">Giọng đọc ngoại tuyến của hệ thống</string>
     <string name="settings_output_piper">Giọng đọc cục bộ Piper · chỉ tiếng Nga/tiếng Anh</string>
     <string name="settings_teardown_error">Môi trường thực thi trước đó không thể dừng an toàn. Chưa lưu gì. Hãy khởi động lại ứng dụng trước khi áp dụng cài đặt.</string>
-    <string name="settings_recognition_backend">Nhận dạng giọng nói</string>
-    <string name="settings_recognition_system">Nhận dạng trên thiết bị của Android</string>
-    <string name="settings_recognition_whisper">Whisper · nhận dạng ngoại tuyến</string>
     <string name="conversation_recognition_ready">Các mô hình nhận dạng ngoại tuyến đã chọn đã sẵn sàng.</string>
     <string name="conversation_recognition_missing_model">Thiếu mô hình nhận dạng ngoại tuyến. Hãy chuẩn bị các ngôn ngữ đã chọn.</string>
     <string name="conversation_recognition_unsupported">Nhận dạng ngoại tuyến của Android không hỗ trợ cặp ngôn ngữ này. Không tự động chọn bộ máy khác.</string>
@@ -177,9 +174,6 @@
     <string name="language_name_nl">Tiếng Hà Lan</string>
     <string name="model_vad_silero">Silero VAD 6.2.2</string>
     <string name="model_asr_gigaam">GigaAM v1 CTC · tiếng Nga · ngoại tuyến</string>
-    <string name="model_asr_whisper_en">Whisper tiny.en · tiếng Anh · ngoại tuyến</string>
-    <string name="model_asr_whisper_multilingual">Whisper tiny multilingual · tiếng Anh · ngoại tuyến</string>
-    <string name="model_asr_whisper_small_multilingual">Whisper Small INT8 · đa ngôn ngữ · ngoại tuyến</string>
     <string name="model_tts_denis">Piper Denis medium · tiếng Nga</string>
     <string name="model_tts_joe">Piper Joe medium · tiếng Anh</string>
     <string name="translation_verifying">Đang kiểm tra tính toàn vẹn của mô hình dịch…</string>
@@ -202,7 +196,6 @@
     <string name="translation_artifact_update_action">Cập nhật mô hình</string>
     <string name="mozilla_model_download_hint">Mô hình cho ngôn ngữ đã chọn · tải qua Wi-Fi</string>
     <string name="mozilla_model_explanation">Chuẩn bị mô hình cho cả hai chiều của ngôn ngữ đã chọn qua Wi-Fi. Các cặp không có tiếng Anh được dịch qua tiếng Anh. Đổi nhà cung cấp vẫn giữ mô hình đã tải và không thay đổi lời đã nhận dạng.</string>
-    <string name="settings_recognition_service">Dịch vụ nhận dạng giọng nói</string>
     <string name="recognition_service_on_device">Dịch vụ trên thiết bị của Android</string>
     <string name="conversation_recognition_incompatible_service">Dịch vụ nhận dạng đã chọn chưa được xác nhận phù hợp cho hội thoại ngoại tuyến. Hãy chọn dịch vụ tương thích trong cài đặt nâng cao.</string>
     <string name="conversation_install_recognition_data">Cài đặt dữ liệu ngôn ngữ nhận dạng</string>
@@ -222,4 +215,10 @@
     <string name="listening_interrupted">Phiên nghe bị gián đoạn. Hãy bắt đầu lại.</string>
     <string name="listening_help">Đọc bản dịch khi người nói tiếp tục. Khi dừng, phần lời nói đã nhận vẫn được dịch hết. Chỉ các bản dịch gần đây còn hiển thị; không lưu hay đọc thành tiếng.</string>
     <string name="listening_finishing_translation">Đang hoàn tất bản dịch trước khi mở phần cài đặt…</string>
+    <string name="speech_storage_error">Không đủ dung lượng để nhận dạng giọng nói. Hãy giải phóng dung lượng rồi thử lại.</string>
+    <string name="speech_package_error">Không thể chuẩn bị nhận dạng giọng nói: %1$s.</string>
+    <string name="settings_theme">Giao diện</string>
+    <string name="theme_system">Theo hệ thống</string>
+    <string name="theme_light">Sáng</string>
+    <string name="theme_dark">Tối</string>
 </resources>
