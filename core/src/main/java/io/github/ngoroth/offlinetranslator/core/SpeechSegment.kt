@@ -69,11 +69,13 @@ class ListeningDraftSnapshot private constructor(
     val generation: Long,
     val endSampleExclusive: Long,
     val segment: SpeechSegment,
+    /** Identity is local to this open interval, even after a Stop and restart at sample zero. */
+    val cut: Any,
 ) {
     val startSample: Long get() = endSampleExclusive - segment.sampleCount
 
     companion object {
-        fun fromPcm(generation: Long, endSampleExclusive: Long, pcm: ShortArray, start: Int, end: Int) =
-            ListeningDraftSnapshot(generation, endSampleExclusive, SpeechSegment.fromPcmWindow(pcm, start, end))
+        fun fromPcm(generation: Long, endSampleExclusive: Long, pcm: ShortArray, start: Int, end: Int, cut: Any = Any()) =
+            ListeningDraftSnapshot(generation, endSampleExclusive, SpeechSegment.fromPcmWindow(pcm, start, end), cut)
     }
 }

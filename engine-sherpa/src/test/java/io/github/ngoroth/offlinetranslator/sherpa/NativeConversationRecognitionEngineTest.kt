@@ -21,14 +21,14 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
-class WhisperConversationRecognitionEngineTest {
+class NativeConversationRecognitionEngineTest {
     private val pair = LanguagePair(LanguageId("en"), LanguageId("nl"))
     private fun segment() = SpeechSegment.fromPcm(shortArrayOf(Short.MIN_VALUE, 0, Short.MAX_VALUE))
 
     @Test fun closeDuringPostInstallCheckCannotPublishLateReadiness(): Unit = runBlocking {
         val entered = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
-        val engine = WhisperConversationRecognitionEngine(pair, {
+        val engine = NativeConversationRecognitionEngine(pair, {
             entered.complete(Unit)
             release.await()
             true
@@ -51,14 +51,14 @@ class WhisperConversationRecognitionEngineTest {
     }
 
     private fun assertCloseDuringDecode(
-        decode: suspend (WhisperConversationRecognitionEngine) -> RecognizedUtterance,
+        decode: suspend (NativeConversationRecognitionEngine) -> RecognizedUtterance,
     ): Unit = runBlocking {
         val entered = CountDownLatch(1)
         val release = CountDownLatch(1)
         val native = Recognizer()
-        val engine = WhisperConversationRecognitionEngine(pair, { true }, {}, { native })
+        val engine = NativeConversationRecognitionEngine(pair, { true }, {}, { native })
         engine.prepare()
-        native.result = NativeWhisperResult("Late but readable", "nl")
+        native.result = NativeConversationRecognitionResult("Late but readable", "nl")
         native.block = { entered.countDown(); check(release.await(5, TimeUnit.SECONDS)) }
         val recognition = async(Dispatchers.Default) { runCatching { decode(engine) } }
         try {
@@ -78,7 +78,7 @@ class WhisperConversationRecognitionEngineTest {
         val native = Recognizer()
         var creates = 0
         var checks = 0
-        val engine = WhisperConversationRecognitionEngine(pair, { checks++; true }, { error("Inference cannot install") }, {
+        val engine = NativeConversationRecognitionEngine(pair, { checks++; true }, { error("Inference cannot install") }, {
             creates++; native
         })
         try {
@@ -88,7 +88,7 @@ class WhisperConversationRecognitionEngineTest {
             assertEquals(1, native.calls)
             assertArrayEquals(FloatArray(16_000), native.samples, 0f)
             assertEquals(1, checks)
-            native.result = NativeWhisperResult("  Go! Go!  ", "en")
+            native.result = NativeConversationRecognitionResult("  Go! Go!  ", "en")
             val first = engine.recognize(segment())
             assertEquals(pair, first.direction)
             assertEquals("  Go! Go!  ", first.text)
@@ -96,9 +96,9 @@ class WhisperConversationRecognitionEngineTest {
             expected[0] = -1f
             expected[2] = 32767f / 32768
             assertArrayEquals(expected, native.samples, 0f)
-            native.result = NativeWhisperResult("Kom hier!", "nl")
+            native.result = NativeConversationRecognitionResult("Kom hier!", "nl")
             assertEquals(pair.reverse(), engine.recognize(segment()).direction)
-            native.result = NativeWhisperResult("Come here!", "en")
+            native.result = NativeConversationRecognitionResult("Come here!", "en")
             assertEquals(pair, engine.recognize(segment()).direction)
             assertEquals(4, native.calls) // One warmup and one call per turn.
             assertEquals(1, creates)
@@ -109,10 +109,10 @@ class WhisperConversationRecognitionEngineTest {
 
     @Test fun standalonePaddingUsesCapturedSampleCountWithoutMillisecondRounding(): Unit = runBlocking {
         val native = Recognizer()
-        val engine = WhisperConversationRecognitionEngine(pair, { true }, {}, { native })
+        val engine = NativeConversationRecognitionEngine(pair, { true }, {}, { native })
         try {
             engine.prepare()
-            native.result = NativeWhisperResult("One", "en")
+            native.result = NativeConversationRecognitionResult("One", "en")
             var calls = 1
             for ((count, size) in listOf(
                 1 to 6_401, 39_999 to 46_399, 40_000 to 46_400, 40_001 to 40_001, 240_000 to 240_000,
@@ -129,11 +129,11 @@ class WhisperConversationRecognitionEngineTest {
     @Test fun shortSuffixAndSegmentedListeningKeepOnlyCapturedSamples(): Unit = runBlocking {
         for (listening in listOf(false, true)) {
             val native = Recognizer()
-            val engine = WhisperConversationRecognitionEngine(pair, { true }, {}, { native }, listening = listening)
+            val engine = NativeConversationRecognitionEngine(pair, { true }, {}, { native }, listening = listening)
             try {
                 engine.prepare()
                 assertArrayEquals(FloatArray(16_000), native.samples, 0f)
-                native.result = NativeWhisperResult("  Go! Go!  ", "en")
+                native.result = NativeConversationRecognitionResult("  Go! Go!  ", "en")
                 val result = if (listening) engine.recognize(segment()) else engine.recognizePart(segment())
                 assertEquals(RecognizedUtterance(pair, "  Go! Go!  "), result)
                 assertArrayEquals(floatArrayOf(-1f, 0f, 32767f / 32768), native.samples, 0f)
@@ -144,10 +144,10 @@ class WhisperConversationRecognitionEngineTest {
 
     @Test fun joinedStoragePreservesTheSeamInOneDecodeAndRejectsOneSampleOverBeforeInference(): Unit = runBlocking {
         val native = Recognizer()
-        val engine = WhisperConversationRecognitionEngine(pair, { true }, {}, { native })
+        val engine = NativeConversationRecognitionEngine(pair, { true }, {}, { native })
         try {
             engine.prepare()
-            native.result = NativeWhisperResult("  Kom, kom!  ", "nl")
+            native.result = NativeConversationRecognitionResult("  Kom, kom!  ", "nl")
             val first = ShortArray(166_400) { it.toShort() }
             val second = ShortArray(166_400) { (first.size + it).toShort() }
             first[first.lastIndex] = Short.MIN_VALUE
@@ -170,38 +170,38 @@ class WhisperConversationRecognitionEngineTest {
     @Test fun reversedSelectionRoutesTheSameTranscriptByDetectedLanguage(): Unit = runBlocking {
         val native = Recognizer()
         val selected = pair.reverse()
-        val engine = WhisperConversationRecognitionEngine(selected, { true }, {}, { native })
+        val engine = NativeConversationRecognitionEngine(selected, { true }, {}, { native })
         try {
             engine.prepare()
-            native.result = NativeWhisperResult("OK", selected.source.value)
+            native.result = NativeConversationRecognitionResult("OK", selected.source.value)
             assertEquals(selected, engine.recognize(segment()).direction)
-            native.result = NativeWhisperResult("OK", selected.target.value)
+            native.result = NativeConversationRecognitionResult("OK", selected.target.value)
             assertEquals(pair, engine.recognize(segment()).direction)
         } finally { engine.closeAndJoin() }
     }
 
     @Test fun missingOrForeignLanguageAndBlankTurnFailClosedWithoutDiscardingTheOwner(): Unit = runBlocking {
         val native = Recognizer()
-        val engine = WhisperConversationRecognitionEngine(pair, { true }, {}, { native })
+        val engine = NativeConversationRecognitionEngine(pair, { true }, {}, { native })
         try {
             engine.prepare()
-            for (result in listOf(NativeWhisperResult("", ""), NativeWhisperResult("Readable text", ""))) {
+            for (result in listOf(NativeConversationRecognitionResult("", ""), NativeConversationRecognitionResult("Readable text", ""))) {
                 native.result = result
                 assertThrows(IllegalStateException::class.java) { runBlocking { engine.recognize(segment()) } }
             }
             for (language in listOf("ru", "EN", "en-US")) {
-                native.result = NativeWhisperResult("Readable text", language)
+                native.result = NativeConversationRecognitionResult("Readable text", language)
                 assertThrows(UnsupportedSpeechLanguageException::class.java) { runBlocking { engine.recognize(segment()) } }
             }
             for (text in listOf("", " \n\t")) {
-                native.result = NativeWhisperResult(text, "en")
+                native.result = NativeConversationRecognitionResult(text, "en")
                 assertThrows(IllegalStateException::class.java) { runBlocking { engine.recognize(segment()) } }
             }
-            native.result = NativeWhisperResult("x".repeat(ConversationPipeline.MAX_TEXT_CHARACTERS + 1), "en")
+            native.result = NativeConversationRecognitionResult("x".repeat(ConversationPipeline.MAX_TEXT_CHARACTERS + 1), "en")
             assertThrows(SpeechTooLongException::class.java) { runBlocking { engine.recognize(segment()) } }
             assertThrows(SpeechTooLongException::class.java) { runBlocking { engine.recognizePart(segment()) } }
             assertThrows(SpeechTooLongException::class.java) { runBlocking { engine.recognizeJoined(segment(), segment()) } }
-            native.result = NativeWhisperResult("x".repeat(ConversationPipeline.MAX_TEXT_CHARACTERS), "nl")
+            native.result = NativeConversationRecognitionResult("x".repeat(ConversationPipeline.MAX_TEXT_CHARACTERS), "nl")
             assertEquals(pair.reverse(), engine.recognize(segment()).direction)
             assertEquals(0, native.closes.get())
         } finally { engine.closeAndJoin() }
@@ -209,13 +209,13 @@ class WhisperConversationRecognitionEngineTest {
 
     @Test fun failedWarmupDisposesUnpublishedOwnerAndRetryRequiresSelectedLanguage(): Unit = runBlocking {
         for (invalid in listOf(
-            NativeWhisperResult("", ""),
-            NativeWhisperResult("", "ru"),
+            NativeConversationRecognitionResult("", ""),
+            NativeConversationRecognitionResult("", "ru"),
         )) {
             val rejected = Recognizer().also { it.result = invalid }
             val replacement = Recognizer()
             var creates = 0
-            val engine = WhisperConversationRecognitionEngine(pair, { true }, {}, {
+            val engine = NativeConversationRecognitionEngine(pair, { true }, {}, {
                 if (creates++ == 0) rejected else replacement
             })
             try {
@@ -224,7 +224,7 @@ class WhisperConversationRecognitionEngineTest {
                 assertEquals(SpeechRecognitionReadiness.CHECK_FAILED, engine.readinessState.value)
                 assertThrows(IllegalStateException::class.java) { runBlocking { engine.recognize(segment()) } }
                 engine.prepare() // Empty warmup text is allowed when Whisper returned a selected language.
-                replacement.result = NativeWhisperResult("Ready", "en")
+                replacement.result = NativeConversationRecognitionResult("Ready", "en")
                 assertEquals(pair, engine.recognize(segment()).direction)
                 assertEquals(2, creates)
             } finally { engine.closeAndJoin() }
@@ -237,7 +237,7 @@ class WhisperConversationRecognitionEngineTest {
         val release = CountDownLatch(1)
         val native = Recognizer()
         val creates = AtomicInteger()
-        val engine = WhisperConversationRecognitionEngine(pair, { true }, {}, {
+        val engine = NativeConversationRecognitionEngine(pair, { true }, {}, {
             creates.incrementAndGet()
             entered.countDown()
             check(release.await(5, TimeUnit.SECONDS))
@@ -267,7 +267,7 @@ class WhisperConversationRecognitionEngineTest {
         val entered = CountDownLatch(1)
         val release = CountDownLatch(1)
         val native = Recognizer()
-        val engine = WhisperConversationRecognitionEngine(pair, { true }, {}, {
+        val engine = NativeConversationRecognitionEngine(pair, { true }, {}, {
             entered.countDown()
             check(release.await(5, TimeUnit.SECONDS))
             native
@@ -292,7 +292,7 @@ class WhisperConversationRecognitionEngineTest {
         val rejected = Recognizer()
         val replacement = Recognizer()
         var creates = 0
-        val engine = WhisperConversationRecognitionEngine(pair, { true }, {}, {
+        val engine = NativeConversationRecognitionEngine(pair, { true }, {}, {
             if (creates++ == 0) {
                 entered.complete(Unit)
                 release.await()
@@ -310,7 +310,7 @@ class WhisperConversationRecognitionEngineTest {
             assertEquals(0, rejected.calls)
             assertThrows(IllegalStateException::class.java) { runBlocking { engine.recognize(segment()) } }
             engine.prepare()
-            replacement.result = NativeWhisperResult("Recovered", "nl")
+            replacement.result = NativeConversationRecognitionResult("Recovered", "nl")
             assertEquals(pair.reverse(), engine.recognize(segment()).direction)
         } finally { release.complete(Unit); preparation.cancelAndJoin(); engine.closeAndJoin() }
     }
@@ -319,7 +319,7 @@ class WhisperConversationRecognitionEngineTest {
         val entered = CountDownLatch(1)
         val release = CountDownLatch(1)
         val native = Recognizer().also { it.block = { entered.countDown(); check(release.await(5, TimeUnit.SECONDS)) } }
-        val engine = WhisperConversationRecognitionEngine(pair, { true }, {}, { native })
+        val engine = NativeConversationRecognitionEngine(pair, { true }, {}, { native })
         val preparation = async(Dispatchers.Default) { engine.prepare() }
         try {
             assertTrue(entered.await(5, TimeUnit.SECONDS))
@@ -338,15 +338,15 @@ class WhisperConversationRecognitionEngineTest {
     }
 
     private fun assertCancelledDecodeKeepsLease(
-        decode: suspend (WhisperConversationRecognitionEngine) -> RecognizedUtterance,
-        queuedDecode: suspend (WhisperConversationRecognitionEngine) -> RecognizedUtterance,
+        decode: suspend (NativeConversationRecognitionEngine) -> RecognizedUtterance,
+        queuedDecode: suspend (NativeConversationRecognitionEngine) -> RecognizedUtterance,
     ): Unit = runBlocking {
         val entered = CountDownLatch(1)
         val release = CountDownLatch(1)
         val native = Recognizer()
-        val engine = WhisperConversationRecognitionEngine(pair, { true }, {}, { native })
+        val engine = NativeConversationRecognitionEngine(pair, { true }, {}, { native })
         engine.prepare()
-        native.result = NativeWhisperResult("Late result", "en")
+        native.result = NativeConversationRecognitionResult("Late result", "en")
         native.block = { entered.countDown(); check(release.await(5, TimeUnit.SECONDS)) }
         val recognition = async(Dispatchers.Default) { decode(engine) }
         var queued: kotlinx.coroutines.Deferred<Result<*>>? = null
@@ -377,7 +377,7 @@ class WhisperConversationRecognitionEngineTest {
         var failCreation = true
         var creates = 0
         val native = Recognizer()
-        val engine = WhisperConversationRecognitionEngine(pair, { present }, { present = true }, {
+        val engine = NativeConversationRecognitionEngine(pair, { present }, { present = true }, {
             creates++
             if (failCreation) error("Construction failed") else native
         })
@@ -390,21 +390,21 @@ class WhisperConversationRecognitionEngineTest {
             assertThrows(IllegalStateException::class.java) { runBlocking { engine.recognize(segment()) } }
             failCreation = false
             engine.prepare()
-            native.result = NativeWhisperResult("Recovered", "en")
+            native.result = NativeConversationRecognitionResult("Recovered", "en")
             assertEquals(pair, engine.recognize(segment()).direction)
             assertEquals(2, creates)
         } finally { engine.closeAndJoin() }
     }
 
-    private class Recognizer : NativeWhisperRecognizer {
-        var result = NativeWhisperResult("", "en")
+    private class Recognizer : NativeConversationRecognizer {
+        var result = NativeConversationRecognitionResult("", "en")
         var calls = 0
         var samples: FloatArray? = null
         var block: (() -> Unit)? = null
         val closes = AtomicInteger()
         private var active = false
         var releasedDuringCall = false
-        override suspend fun recognize(samples: FloatArray, ensureActive: suspend () -> Unit): NativeWhisperResult {
+        override suspend fun recognize(samples: FloatArray, ensureActive: suspend () -> Unit): NativeConversationRecognitionResult {
             ensureActive()
             calls++
             this.samples = samples

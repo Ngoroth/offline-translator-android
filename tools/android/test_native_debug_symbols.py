@@ -19,8 +19,8 @@ TENCENT = (
     "x86_64/libtencent_cpu_features.so", "x86_64/libtencent_jni.so", "x86_64/libtencent_jni_simd.so",
 )
 MOZILLA = ("arm64-v8a/libmozilla_jni.so", "x86_64/libmozilla_jni.so")
-LISTENING = ("arm64-v8a/liblistening_whisper.so", "x86_64/liblistening_whisper.so")
-OWNED = TENCENT + MOZILLA + LISTENING
+TINY_ASR = ("arm64-v8a/libtinyasr.so", "x86_64/libtinyasr.so")
+OWNED = TENCENT + MOZILLA + TINY_ASR
 SYMBOL_METADATA = "BUNDLE-METADATA/com.android.tools.build.debugsymbols/"
 THIRD_PARTY = ("base/lib/arm64-v8a/libthird.so", "feature/lib/x86_64/libother.so")
 
@@ -73,7 +73,7 @@ class NativeDebugSymbolsTest(unittest.TestCase):
         self.mozilla = self.directory / "mozilla.symbols.zip"
         self.output = self.directory / "proof"
         self.bundle_members = {f"base/lib/{name}": data for name, data in self.runtime.items()}
-        self.bundle_members.update({f"{SYMBOL_METADATA}{name}.sym": self.symbols[name] for name in LISTENING})
+        self.bundle_members.update({f"{SYMBOL_METADATA}{name}.sym": self.symbols[name] for name in TINY_ASR})
         self.bundle_members.update({name: self.runtime[TENCENT[0 if "arm64" in name else 3]] for name in THIRD_PARTY})
         self.tencent_members = {name: self.symbols[name] for name in TENCENT}
         self.write_zip(self.bundle, self.bundle_members.items())
@@ -120,21 +120,26 @@ class NativeDebugSymbolsTest(unittest.TestCase):
                 self.assertEqual("fixture_local" if private else "fixture_export", info["function"])
         self.assertEqual(sorted(OWNED), [info["symbol_entry"] for info in report["owned"]])
 
-    def test_missing_listening_symbols(self) -> None:
-        self.bundle_members.pop(f"{SYMBOL_METADATA}{LISTENING[1]}.sym")
+    def test_rejects_comparison_library(self) -> None:
+        self.bundle_members["base/lib/arm64-v8a/liblistening_whisper.so"] = self.runtime[TINY_ASR[0]]
         self.write_zip(self.bundle, self.bundle_members.items())
-        self.rejects("Missing Listening symbols: ['x86_64/liblistening_whisper.so']")
+        self.rejects("Comparison library in release bundle")
 
-    def test_mismatched_listening_symbols(self) -> None:
-        self.bundle_members[f"{SYMBOL_METADATA}{LISTENING[0]}.sym"] = self.symbols[MOZILLA[0]]
+    def test_missing_tiny_asr_symbols(self) -> None:
+        self.bundle_members.pop(f"{SYMBOL_METADATA}{TINY_ASR[0]}.sym")
+        self.write_zip(self.bundle, self.bundle_members.items())
+        self.rejects("Missing bundled symbols: ['arm64-v8a/libtinyasr.so']")
+
+    def test_mismatched_tiny_asr_symbols(self) -> None:
+        self.bundle_members[f"{SYMBOL_METADATA}{TINY_ASR[0]}.sym"] = self.symbols[MOZILLA[0]]
         self.write_zip(self.bundle, self.bundle_members.items())
         self.rejects("ELF Build ID mismatch")
 
-    def test_duplicate_listening_symbols(self) -> None:
-        key = f"{SYMBOL_METADATA}{LISTENING[0]}.sym"
+    def test_duplicate_tiny_asr_symbols(self) -> None:
+        key = f"{SYMBOL_METADATA}{TINY_ASR[0]}.sym"
         with self.assertWarns(UserWarning):
-            self.write_zip(self.bundle, [*self.bundle_members.items(), (key, self.symbols[LISTENING[0]])])
-        self.rejects("Invalid or duplicate Listening symbols")
+            self.write_zip(self.bundle, [*self.bundle_members.items(), (key, self.symbols[TINY_ASR[0]])])
+        self.rejects("Invalid or duplicate bundled symbols")
 
     def test_missing_sidecar(self) -> None:
         self.tencent.unlink()

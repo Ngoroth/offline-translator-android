@@ -1,18 +1,22 @@
 package io.github.ngoroth.offlinetranslator
 
-import android.graphics.Color
 import android.content.res.Configuration
 import android.os.Bundle
 import android.view.ViewTreeObserver
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
+import androidx.core.view.WindowCompat
+import io.github.ngoroth.offlinetranslator.ui.AppTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -33,15 +37,30 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         InterfaceLanguage.ensureDefault(this)
         super.onCreate(savedInstanceState)
-        val lightSystemBars = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
-        enableEdgeToEdge(statusBarStyle = lightSystemBars, navigationBarStyle = lightSystemBars)
+        enableEdgeToEdge()
         updateLocaleReadiness()
         window.decorView.viewTreeObserver.addOnPreDrawListener(localeDrawGate)
         setContent {
-            MaterialTheme(colorScheme = lightColorScheme()) {
+            var theme by remember { mutableStateOf(AppTheme.current(this)) }
+            val dark = when (theme) {
+                AppTheme.SYSTEM -> isSystemInDarkTheme()
+                AppTheme.DARK -> true
+                AppTheme.LIGHT -> false
+            }
+            val colors = remember(dark) { if (dark) darkColorScheme() else lightColorScheme() }
+            SideEffect {
+                WindowCompat.getInsetsController(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = !dark
+                    isAppearanceLightNavigationBars = !dark
+                }
+            }
+            MaterialTheme(colorScheme = colors) {
                 if (initialLocaleReady) {
                     // This branch latches once: subsequent locale changes never unmount route state.
-                    TranslatorHome(screenAwake = screenAwake)
+                    TranslatorHome(screenAwake = screenAwake, appTheme = theme, onAppThemeSelected = {
+                        it.save(this)
+                        theme = it
+                    })
                 } else {
                     Box(Modifier.fillMaxSize())
                 }
@@ -54,12 +73,12 @@ class MainActivity : ComponentActivity() {
         updateLocaleReadiness()
         super.onStart()
         screenAwake.setStarted(true)
-        io.github.ngoroth.offlinetranslator.runtime.AppRuntime.get(this).enterForeground()
+        io.github.ngoroth.offlinetranslator.runtime.AppRuntime.get(this).activityStarted()
     }
 
     override fun onStop() {
         screenAwake.setStarted(false)
-        io.github.ngoroth.offlinetranslator.runtime.AppRuntime.get(this).leaveForeground()
+        io.github.ngoroth.offlinetranslator.runtime.AppRuntime.get(this).activityStopped()
         super.onStop()
     }
 

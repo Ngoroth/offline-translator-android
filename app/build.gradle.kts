@@ -26,7 +26,7 @@ val fixtureAliases = layout.buildDirectory.dir("generated/androidTestOfficialFix
 val generateDebugAndroidTestOfficialFixtureAliases = tasks.register<Sync>("generateDebugAndroidTestOfficialFixtureAliases") {
     val translationSourceDirectory = translationFixtureSources.asFile
     from(canonicalSmoke) {
-        include("ru-official-0.wav", "en-official-0.wav")
+        include("ru-2.wav", "en-2.wav", "ru-official-0.wav", "en-official-0.wav")
         rename("ru-official-0.wav", "speech-ru-fixture.wav")
         rename("en-official-0.wav", "speech-en-fixture.wav")
     }
@@ -52,6 +52,8 @@ val generateDebugAndroidTestOfficialFixtureAliases = tasks.register<Sync>("gener
     into(fixtureAliases)
     doFirst {
         mapOf(
+            "ru-2.wav" to (84750L to "b87fd606f933a92630f7661d57f244579fc627e213dc20f09e8c72d86b5f686d"),
+            "en-2.wav" to (69006L to "2a1ea06dac28e6b1f695ddec090fcf111c4ed48628f8657b3c66b7dc43eaa9b7"),
             "ru-official-0.wav" to (101804L to "980b4327e684725859e437f05d15dfa4ec8afb994ef2e8fb356365af76547c41"),
             "en-official-0.wav" to (212044L to "6bc58a4efdf20daac252b6b1502632601a71efe0308f6757dc1eda34891a7e4f"),
             "common_voice_ru_18878647.wav" to (96812L to "c56d2b49c92ff19fb3779b9644b4e9da21aff5919ef4efed20b1054c78a5aac8"),
@@ -92,7 +94,7 @@ android {
         minSdk = 34
         targetSdk = 36
         versionCode = 11
-        versionName = "0.3.1"
+        versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += setOf("arm64-v8a", "x86_64") }
     }

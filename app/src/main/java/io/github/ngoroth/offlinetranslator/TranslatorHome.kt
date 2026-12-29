@@ -8,6 +8,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
+import io.github.ngoroth.offlinetranslator.ui.AppTheme
 import io.github.ngoroth.offlinetranslator.ui.InterfaceLanguage
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -29,7 +30,6 @@ import io.github.ngoroth.offlinetranslator.settings.SettingsSheet
 import io.github.ngoroth.offlinetranslator.settings.SettingsViewModel
 import io.github.ngoroth.offlinetranslator.settings.TranslationSetupGate
 import io.github.ngoroth.offlinetranslator.translation.TranslationRoute
-import io.github.ngoroth.offlinetranslator.speech.AndroidRecognitionServices
 import io.github.ngoroth.offlinetranslator.ui.ScreenAwake
 
 @Composable
@@ -40,10 +40,11 @@ internal fun TranslatorHome(
     listeningCaptureFactory: ListeningCaptureRequest =
         AppRuntime.get(LocalContext.current).listeningCaptureFactory,
     delegateDecorators: ConversationDelegateDecorators? = null,
+    appTheme: AppTheme = AppTheme.SYSTEM,
+    onAppThemeSelected: (AppTheme) -> Unit = {},
 ) {
     val context = LocalContext.current
     val runtime = remember(context) { AppRuntime.get(context) }
-    val discoveryContext = context.applicationContext
     val settingsVm: SettingsViewModel = viewModel {
         SettingsViewModel(
             repository = runtime.settings,
@@ -53,7 +54,6 @@ internal fun TranslatorHome(
             persist = runtime::applySettings,
             persistReset = runtime::resetSettings,
             teardownFailed = runtime.owners.teardownFailed,
-            recognitionServices = { AndroidRecognitionServices.choices(discoveryContext).map { it.component to it.label } },
         )
     }
     val settingsState by settingsVm.state.collectAsStateWithLifecycle()
@@ -76,9 +76,6 @@ internal fun TranslatorHome(
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { listeningSettingsRequested = false }
     val configuration = LocalConfiguration.current
     val interfaceLanguage = remember(context, configuration) { InterfaceLanguage.current(context) }
-    LifecycleEventEffect(Lifecycle.Event.ON_START) {
-        if (settingsOpen) settingsVm.refreshRecognitionServices()
-    }
 
     TranslationSetupGate(
         state = settingsState,
@@ -147,6 +144,8 @@ internal fun TranslatorHome(
                 settingsVm.cancelDraft()
                 settingsOpen = false
             },
+            appTheme = appTheme,
+            onAppThemeSelected = onAppThemeSelected,
             interfaceLanguage = interfaceLanguage,
             onInterfaceLanguageSelected = { language ->
                 interfaceLanguageError = try {

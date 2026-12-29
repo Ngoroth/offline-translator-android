@@ -724,7 +724,7 @@ class MozillaConversationQualificationTest {
 
     private fun configuration() = ConversationSessionConfig(
         languages = listOf(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH), engineId = "mozilla",
-        speechRecognitionBackend = SpeechRecognitionBackend.WHISPER, vadModelId = "vad-silero-6.2.2",
+        speechRecognitionBackend = SpeechRecognitionBackend.TINY_ASR, vadModelId = "vad-silero-6.2.2",
         vadMinSilenceMs = 700, ttsSpeedPercent = 100, speechOutputBackend = SpeechOutputBackend.PIPER,
     )
 

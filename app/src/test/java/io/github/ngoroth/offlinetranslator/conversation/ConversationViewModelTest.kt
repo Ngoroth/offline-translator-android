@@ -2212,7 +2212,7 @@ class ConversationViewModelTest {
             vadMinSilenceMs = 900,
             ttsSpeedPercent = 100,
             speechOutputBackend = speechOutputBackend,
-            speechRecognitionBackend = if (recognition is JoinedRecognition) SpeechRecognitionBackend.WHISPER
+            speechRecognitionBackend = if (recognition is JoinedRecognition) SpeechRecognitionBackend.TINY_ASR
                 else SpeechRecognitionBackend.SYSTEM_OFFLINE,
         )
         val owner = controller.replace {

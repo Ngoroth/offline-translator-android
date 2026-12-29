@@ -86,7 +86,7 @@ class ListeningProductionIntegrationTest {
         val settings = runBlocking { runtime.settings.current() }
         assertEquals(if (lecture) pair else pair.reverse(), settings.listeningLanguagePair)
         assertEquals("tencent", settings.translationEngineId)
-        assertEquals(SpeechRecognitionBackend.WHISPER, settings.speechRecognitionBackend)
+        assertEquals(SpeechRecognitionBackend.TINY_ASR, settings.speechRecognitionBackend)
         val network = context.getSystemService(ConnectivityManager::class.java)
         assertNull(network.activeNetwork)
         var capture: PacedCapture? = null
@@ -191,10 +191,10 @@ class ListeningProductionIntegrationTest {
         assertSilent()
         val selected = runBlocking { runtime.settings.current() }
         assertEquals(pair, selected.listeningLanguagePair)
-        assertEquals(SpeechRecognitionBackend.WHISPER, selected.speechRecognitionBackend)
+        assertEquals(SpeechRecognitionBackend.TINY_ASR, selected.speechRecognitionBackend)
         assertEquals("vad-silero-6.2.2", selected.vadModelId)
         assertEquals(700, selected.vadMinSilenceMs)
-        val modelId = requireNotNull(RecognitionSelection.forBackend(selected.speechRecognitionBackend).modelId)
+        val modelId = io.github.ngoroth.offlinetranslator.sherpa.WhisperConversationRecognitionEngine.MODEL_ID
         assertEquals("asr-whisper-small-multilingual-int8", modelId)
         assertEquals("tencent", selected.translationEngineId)
         assertTrue(selected.translationSetupComplete)
@@ -339,7 +339,7 @@ class ListeningProductionIntegrationTest {
                         listening = true, whisperDirection = config.pair, openPcm = { paced.also { it.begin() } },
                         whisperModelId = requireNotNull(config.modelId), streamObserver = config.observer)
                 }, null, true, { mounted }, {}, {}) { settings, factory, fresh ->
-                    check(settings.speechRecognitionBackend == SpeechRecognitionBackend.WHISPER)
+                    check(settings.speechRecognitionBackend == SpeechRecognitionBackend.TINY_ASR)
                     runtime.createListeningOwner(settings, factory, fresh).also { owner = it }
                 }
             }
@@ -475,15 +475,15 @@ class ListeningProductionIntegrationTest {
             assertTrue(audio.activePlaybackConfigurations.isEmpty())
             val selected = runBlocking { runtime.settings.current() }
             assertEquals(pair, selected.listeningLanguagePair)
-            assertEquals(SpeechRecognitionBackend.WHISPER, selected.speechRecognitionBackend)
+            assertEquals(SpeechRecognitionBackend.TINY_ASR, selected.speechRecognitionBackend)
             assertEquals("vad-silero-6.2.2", selected.vadModelId)
             assertEquals(700, selected.vadMinSilenceMs)
-            val modelId = requireNotNull(RecognitionSelection.forBackend(selected.speechRecognitionBackend).modelId)
+            val modelId = io.github.ngoroth.offlinetranslator.sherpa.WhisperConversationRecognitionEngine.MODEL_ID
             assertEquals("asr-whisper-small-multilingual-int8", modelId)
             if (!earlyBoundaries) assertEquals("tencent", selected.translationEngineId)
             assertTrue(selected.translationSetupComplete)
             trace.record("settings", "source" to pair.source.value, "target" to pair.target.value, "silenceMs" to selected.vadMinSilenceMs,
-                "vad" to selected.vadModelId, "asr" to modelId, "network" to "offline")
+                "vad" to selected.vadModelId, "asr" to (if (earlyBoundaries) "tinyasr" else modelId), "network" to "offline")
             compose.setContent {
                 if (mounted) CompositionLocalProvider(LocalListeningRenderObserver provides render) {
                     MaterialTheme {
@@ -499,7 +499,8 @@ class ListeningProductionIntegrationTest {
                                 streamObserver = config.observer, openPcm = { source.also { it.open = true } })
                         }
                         ListeningRoute(runtime, request, null, true, { mounted }, {}, {}) { settings, factory, fresh ->
-                            runtime.createListeningOwner(settings, factory, fresh, trace::observe, trace::observe)?.also {
+                            // Wrapping the native recognizer in a final-text-only decorator disables TinyASR drafts.
+                            runtime.createListeningOwner(settings, factory, fresh, trace::observe)?.also {
                                 owner = it
                                 if (earlyBoundaries && settings.translationEngineId == "mozilla") {
                                     // Objects are staged and verified by the real engine with the network disabled.
@@ -524,6 +525,9 @@ class ListeningProductionIntegrationTest {
             action.performClick()
             compose.waitUntil(180_000) { activeOwner.pipeline.state.value.captureActive }
             val segmented = segmentedCapture
+            if (earlyBoundaries) check((segmented?.listener as? ListeningDraftCaptureListener)?.incrementalDrafts == true) {
+                "The TinyASR lecture must exercise incremental recognition"
+            }
             val activeCapture = capture
             fun accepted() = segmented?.accepted ?: requireNotNull(activeCapture).accepted
             fun captureOpen() = segmented?.open ?: requireNotNull(activeCapture).open
@@ -664,12 +668,12 @@ class ListeningProductionIntegrationTest {
     @Test fun compareAisleRecognitionContexts() = runBlocking {
         context.getSystemService(ConnectivityManager::class.java).requireNoNetworks { AssertionError("Listening proof requires an offline device") }
         val selected = runtime.settings.current()
-        assertEquals(SpeechRecognitionBackend.WHISPER, selected.speechRecognitionBackend)
+        assertEquals(SpeechRecognitionBackend.TINY_ASR, selected.speechRecognitionBackend)
         assertEquals(pair, selected.listeningLanguagePair)
         assertEquals(700, selected.vadMinSilenceMs)
         val config = ListeningSelection(selected, runtime.listeningCaptureFactory, runtime.registry::supportsOverlappedListening)
         val engine = config.recognition.createEngine(context, runtime.speechModels, config.pair,
-            config.speechRecognitionService, listening = true, overlapListeningStages = config.overlap)
+            config.speechRecognitionService, listening = true)
         try {
             engine.prepare()
             suspend fun observe(case: String, segment: SpeechSegment) {
@@ -1032,7 +1036,8 @@ class ListeningProductionIntegrationTest {
         private val adaptive: Boolean = true,
     ) : SpeechCaptureEngine {
         private lateinit var segmenter: ListeningSegmenter
-        private lateinit var listener: SpeechCaptureListener
+        lateinit var listener: SpeechCaptureListener
+            private set
         val boundaries = java.util.concurrent.CopyOnWriteArrayList<Boundary>()
         @Volatile var open = false
         @Volatile var stopTime = 0L
@@ -1054,7 +1059,9 @@ class ListeningProductionIntegrationTest {
             segmenter = SherpaSpeechSegmenter.createListening(store, config.vadModelId, config.vadMinSilenceMs,
                 onDraft, earlyBoundaries, if (adaptive && listener is ListeningDraftCaptureListener) {
                     listener::canSplitListeningSegment
-                } else null)
+                } else null, incrementalDrafts = (listener as? ListeningDraftCaptureListener)?.incrementalDrafts == true)
+            draftTrace?.record("captureMode", "incrementalDrafts" to
+                ((listener as? ListeningDraftCaptureListener)?.incrementalDrafts == true))
             released = false; clockStart = 0L; accepted = 0
             this.listener = listener; open = true
             draftTrace?.record("captureStarted")

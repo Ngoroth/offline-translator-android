@@ -1,6 +1,7 @@
 package io.github.ngoroth.offlinetranslator.speechmodels
 
 import android.content.Context
+import io.github.ngoroth.offlinetranslator.core.PreparationFailure
 import android.os.StatFs
 import android.system.Os
 import io.github.ngoroth.offlinetranslator.core.SpeechModelInstallState
@@ -312,7 +313,7 @@ class SpeechModelStore private constructor(
         val available = availableBytes(base)
         val needed = pkg.archiveBytes + pkg.maxUnpackedBytes + 32L * 1_024 * 1_024 -
             File(stage, "archive.part").length().coerceIn(0L, pkg.archiveBytes)
-        require(available >= needed) { "Insufficient storage for speech model" }
+        if (available < needed) throw PreparationFailure.SpeechStorage()
         publish(pkg, SpeechModelInstallState.DOWNLOADING)
         val archive = downloader.download(pkg, stage) { downloaded ->
             check(!closed.get()) { "Model store closed during install" }

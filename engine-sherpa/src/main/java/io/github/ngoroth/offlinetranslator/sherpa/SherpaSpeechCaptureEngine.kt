@@ -123,7 +123,8 @@ class SherpaSpeechCaptureEngine internal constructor(
             direction != null || conversation != null -> null
             listening -> PcmCaptureCallbacks.listening(listener) { onDraft, canSplit ->
                 SherpaSpeechSegmenter.createListening(requireNotNull(models), vadModelId, vadMinSilenceMs, onDraft,
-                    earlyBoundaries = true, canSplit = canSplit)
+                    earlyBoundaries = true, canSplit = canSplit,
+                    incrementalDrafts = (listener as? ListeningDraftCaptureListener)?.incrementalDrafts == true)
             }
             else -> PcmCaptureCallbacks(createSegmenter { mic?.speechEndTime(it) }, listener)
         }

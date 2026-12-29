@@ -137,14 +137,11 @@
     <string name="system_install_voices">Install system voice data</string>
     <string name="system_recheck">Recheck offline voices</string>
     <string name="system_voice_install_error">The selected speech engine could not open its voice installation screen. Recheck the engine and its local voice data.</string>
-    <string name="settings_advanced_reset_explanation">Restores Tencent translation for Text and Conversation, Whisper speech recognition, and system offline speech output. Your translation languages and interface language stay unchanged.</string>
+    <string name="settings_advanced_reset_explanation">Restores Tencent translation for Text and Conversation, TinyASR speech recognition, and system offline speech output. Your translation languages and interface language stay unchanged.</string>
     <string name="settings_output_backend">Speech output</string>
     <string name="settings_output_system">System offline speech</string>
     <string name="settings_output_piper">Piper local voices · Russian/English only</string>
     <string name="settings_teardown_error">The previous runtime could not stop safely. Nothing was saved. Restart the app before applying settings.</string>
-    <string name="settings_recognition_backend">Speech recognition</string>
-    <string name="settings_recognition_system">Android on-device recognition</string>
-    <string name="settings_recognition_whisper">Whisper · offline recognition</string>
     <string name="conversation_recognition_ready">Selected offline recognition models are ready.</string>
     <string name="conversation_recognition_missing_model">An offline recognition model is missing. Prepare the selected languages.</string>
     <string name="conversation_recognition_unsupported">Android offline recognition does not support this pair. No other engine is chosen automatically.</string>
@@ -177,9 +174,6 @@
     <string name="language_name_nl">Dutch</string>
     <string name="model_vad_silero">Silero VAD 6.2.2</string>
     <string name="model_asr_gigaam">GigaAM v1 CTC · Russian · offline</string>
-    <string name="model_asr_whisper_en">Whisper tiny.en · English · offline</string>
-    <string name="model_asr_whisper_multilingual">Whisper tiny multilingual · English · offline</string>
-    <string name="model_asr_whisper_small_multilingual">Whisper Small INT8 · multilingual · offline</string>
     <string name="model_tts_denis">Piper Denis medium · Russian</string>
     <string name="model_tts_joe">Piper Joe medium · English</string>
     <string name="translation_verifying">Verifying translation model integrity…</string>
@@ -202,7 +196,6 @@
     <string name="translation_artifact_update_action">Update model</string>
     <string name="mozilla_model_download_hint">Models for selected languages · Wi-Fi download</string>
     <string name="mozilla_model_explanation">Prepare models for both directions of your selected languages over Wi-Fi. Pairs without English translate through English. Switching providers keeps downloaded models; recognized words stay unchanged.</string>
-    <string name="settings_recognition_service">Recognition service</string>
     <string name="recognition_service_on_device">Android on-device service</string>
     <string name="conversation_recognition_incompatible_service">The selected recognition service is not qualified for offline conversation. Choose a compatible service in advanced settings.</string>
     <string name="conversation_install_recognition_data">Install recognition language data</string>
@@ -222,4 +215,10 @@
     <string name="listening_interrupted">Listening interrupted. Start again.</string>
     <string name="listening_help">Read translations as the speaker continues. Stop finishes accepted speech. Only recent translations stay on this tab; nothing is saved or read aloud.</string>
     <string name="listening_finishing_translation">Finishing the translation before opening settings…</string>
+    <string name="speech_storage_error">Not enough space for speech recognition. Free up storage and retry.</string>
+    <string name="speech_package_error">Could not prepare speech recognition: %1$s.</string>
+    <string name="settings_theme">App theme</string>
+    <string name="theme_system">System default</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
 </resources>

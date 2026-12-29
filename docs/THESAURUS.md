@@ -28,6 +28,7 @@ skill: ubiquitous-language
 ## Index
 
 - **App settings** `AppSettings` kind:value
+- **App theme** `AppTheme` kind:value
 - **Conversation** `ConversationPipeline` kind:process
 - **Conversation failure** `ConversationFailure` kind:state
 - **Conversation phase** `ConversationPhase` kind:state
@@ -59,6 +60,8 @@ skill: ubiquitous-language
 - **Speech resource package** `SpeechModelPackage` kind:entity
 - **Speech segment** `SpeechSegment` kind:value
 - **System voice** `TtsVoice` kind:value
+- **TinyASR** `TinyAsr` kind:service
+- **TinyLID** `TinyLid` kind:service
 - **Translate** `Translate` kind:command
 - **Translation artifact** `TranslationArtifact` kind:entity
 - **Translation artifact update** `TranslationArtifactUpdate` kind:process
@@ -78,9 +81,12 @@ skill: ubiquitous-language
 
 ### App settings
 - **Definition**: Persisted user choices for the shared language pair, common translation engine, explicit Translation setup completion, speech output backend, whether speech output is enabled, and speech-processing parameters.
-- **NOT**: Installed models or the current processing phase; Whisper handles the selected recognition pair and Piper voices are selected automatically from the languages.
+- **NOT**: Installed models or the current processing phase; TinyASR handles the selected recognition pair and Piper voices are selected automatically from the languages.
 - **Related**: Language pair, Speech output backend.
 - **Evidence**: `core/src/main/java/io/github/ngoroth/offlinetranslator/core/AppSettings.kt:13-35`.
+
+### App theme
+- **Definition**: The interface color preference: follow the system, always light or always dark. It is independent of the translation languages and engines.
 
 ### Conversation
 - **Definition**: Sequential processing of utterances in two selected languages with automatic translation direction and optional half-duplex speech output.
@@ -173,7 +179,7 @@ skill: ubiquitous-language
 - **Evidence**: `core/src/main/java/io/github/ngoroth/offlinetranslator/core/TranslationEngine.kt` (`prepare`), `ConversationEngines.kt:49,66` in the same directory.
 
 ### Recognition backend
-- **Definition**: A choice between Android system offline and joint Whisper recognition, independent of the Speech output backend.
+- **Definition**: The recognition implementation for speech input. The application uses TinyASR, including when reading a previous schema 7 selection.
 - **NOT**: Speech output backend or Translation engine; this choice neither replaces speech output nor enables automatic switching between backends.
 - **Related**: Utterance recognition, Speech output backend, Recognition readiness.
 - **Evidence**: `core/src/main/java/io/github/ngoroth/offlinetranslator/core/AppSettings.kt` (`SpeechRecognitionBackend`).
@@ -209,7 +215,7 @@ skill: ubiquitous-language
 
 ### Speech model role
 - **Definition**: The purpose of a speech resource: voice activity detection (VAD), speech recognition (ASR) or speech synthesis (TTS).
-- **NOT**: The model's language, family or installation status; Whisper resolves the utterance language during joint recognition rather than through a separately selected role.
+- **NOT**: The model's language, family or installation status; TinyLID resolves the utterance language for Conversation.
 - **Evidence**: `core/src/main/java/io/github/ngoroth/offlinetranslator/core/RuntimeConfiguration.kt:3`, `SpeechModelRepository.kt:14-24` in the same directory.
 
 ### Speech model status
@@ -248,6 +254,12 @@ skill: ubiquitous-language
 - **NOT**: A guarantee that every installed voice supports offline output; Piper uses a Speech model rather than this system object.
 - **Related**: Speech output readiness.
 - **Evidence**: `app/src/main/java/io/github/ngoroth/offlinetranslator/speech/AndroidTtsClient.kt:38-43`, `app/src/main/res/values-ru/strings.xml:131-135`.
+
+### TinyASR
+- **Definition**: The on-device recognition backend that uses the selected language package in Listening and the selected pair in Conversation.
+
+### TinyLID
+- **Definition**: The on-device language detector used by TinyASR to choose a direction within the conversation pair.
 
 ### Translate
 - **Definition**: Request translation of text from the source language to the target language of the selected pair.

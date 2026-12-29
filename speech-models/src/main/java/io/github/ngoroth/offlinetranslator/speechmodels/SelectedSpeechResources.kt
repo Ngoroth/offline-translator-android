@@ -27,6 +27,7 @@ object SelectedSpeechResources {
         store: SpeechModelStore,
         config: ConversationSessionConfig,
         recognitionModelIds: Set<String>,
+        bundledRecognitionLanguages: Set<LanguageId> = emptySet(),
     ): ConversationModelRepository {
         val selections = linkedSetOf(config.vadModelId)
         requireModel(store, config.vadModelId, SpeechModelRole.VAD)
@@ -40,7 +41,8 @@ object SelectedSpeechResources {
             }
             selections += model.id
         }
-        require(recognitionModels.isEmpty() || recognitionModels.flatMap { it.languages }.containsAll(config.languages)) {
+        require((recognitionModels.isEmpty() && bundledRecognitionLanguages.isEmpty()) ||
+            (recognitionModels.flatMap { it.languages } + bundledRecognitionLanguages).containsAll(config.languages)) {
             "Selected recognition models do not cover the conversation languages"
         }
         return ConversationResources(store, selections, config)

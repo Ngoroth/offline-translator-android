@@ -12,7 +12,7 @@ import org.junit.Before
 import org.junit.Test
 import java.io.File
 
-/** Real production VM and controller with official RU PCM through native VAD, Whisper, MT, TTS, playback. */
+/** Real production VM and controller with official RU PCM through native VAD, TinyASR, MT, TTS, playback. */
 class RuntimeSettingsNativeTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private lateinit var runtime: AppRuntime
@@ -24,7 +24,7 @@ class RuntimeSettingsNativeTest {
         original = runtime.settings.current()
         val config = AppSettings(
             speechOutputBackend = SpeechOutputBackend.PIPER,
-            speechRecognitionBackend = SpeechRecognitionBackend.WHISPER,
+            speechRecognitionBackend = SpeechRecognitionBackend.TINY_ASR,
             translationEngineId = "tencent",
         )
         commitNativeSettings(runtime, config)
@@ -102,47 +102,22 @@ class RuntimeSettingsNativeTest {
         }
     }
 
-    @Test fun recognitionBackendCutoverReleasesOldOwnerAndRejectsStaleConfiguration() = runBlocking {
-        val stale = runtime.settings.current().conversationConfig()
-        val old = runtime.createConversationOwner(stale)
-        assertTrue(old.recognition is io.github.ngoroth.offlinetranslator.sherpa.WhisperConversationRecognitionEngine)
-        val advanced = runtime.settings.current().copy(speechRecognitionBackend = SpeechRecognitionBackend.SYSTEM_OFFLINE)
-        assertTrue(runtime.applySettings(advanced))
-        assertEquals(SpeechOutputBackend.PIPER, runtime.settings.current().speechOutputBackend)
-        assertFalse("Backend change must release the old owner", runtime.owners.isCurrent(old))
-        var staleCaptureBuilt = false
-        assertNull(runtime.createConversationOwnerIfUnowned(stale) { _, _ ->
-            staleCaptureBuilt = true
-            error("Stale backend must be rejected before capture construction")
-        })
-        assertFalse(staleCaptureBuilt)
-        assertFalse("Closed prior owner must not acquire the new runtime lease", runtime.startConversation(old))
-        val fresh = runtime.createConversationOwner(runtime.settings.current().conversationConfig())
+    @Test fun obsoleteRecognitionSettingsDoNotReplaceTinyAsrOrOpenStaleCapture() = runBlocking {
+        val originalSettings = runtime.settings.current()
+        val obsolete = originalSettings.copy(speechRecognitionBackend = SpeechRecognitionBackend.SYSTEM_OFFLINE,
+            speechRecognitionService = "missing.provider/.RecognitionService")
+        val owner = runtime.createConversationOwner(originalSettings.conversationConfig())
         try {
-            assertTrue(fresh.recognition is io.github.ngoroth.offlinetranslator.speech.AndroidConversationRecognitionEngine)
-            assertEquals(SpeechOutputBackend.PIPER, fresh.config.speechOutputBackend)
-        } finally { runtime.release(fresh) }
-    }
-
-    @Test fun recognitionServiceCutoverRevokesOwnerAndRejectsOldServiceBeforeCapture() = runBlocking {
-        assertTrue(runtime.applySettings(runtime.settings.current().copy(speechRecognitionBackend = SpeechRecognitionBackend.SYSTEM_OFFLINE)))
-        val previous = runtime.settings.current()
-        val stale = previous.conversationConfig()
-        val owner = runtime.createConversationOwner(stale)
-        val selected = previous.copy(speechRecognitionService = "missing.provider/.RecognitionService")
-        assertTrue(runtime.applySettings(selected))
-        assertEquals(selected, runtime.settings.current())
-        assertFalse(runtime.owners.isCurrent(owner))
-        var staleCaptureBuilt = false
-        assertNull(runtime.createConversationOwnerIfUnowned(stale) { _, _ ->
-            staleCaptureBuilt = true
-            error("Stale service must be rejected before capture construction")
+            assertTrue(runtime.applySettings(obsolete))
+            assertEquals(originalSettings, runtime.settings.current())
+            assertTrue(runtime.owners.isCurrent(owner))
+        } finally { runtime.release(owner) }
+        assertNull(runtime.createConversationOwnerIfUnowned(obsolete.conversationConfig()) { _, _ ->
+            error("Stale system capture must not open")
         })
-        assertFalse(staleCaptureBuilt)
-        assertFalse(runtime.startConversation(owner))
         runtime.closeAndJoin()
         runtime = AppRuntime.get(context)
-        assertEquals(selected, runtime.settings.current())
+        assertEquals(originalSettings, runtime.settings.current())
     }
 
     @Test fun setupCannotStealAnOwnerAndCommitsItsChoiceOnlyOnce() = runBlocking {

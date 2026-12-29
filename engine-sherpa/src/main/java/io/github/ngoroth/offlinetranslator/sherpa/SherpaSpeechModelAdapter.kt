@@ -5,6 +5,8 @@ import io.github.ngoroth.offlinetranslator.speechmodels.SpeechModelRef
 
 /** Only compiled Sherpa families may cross its native boundary. */
 sealed interface SherpaSpeechModelAdapter : SpeechModelAdapter {
+    data class TinyAsr(val model: SpeechModelRef) : SherpaSpeechModelAdapter
+
     data class Silero(
         val model: SpeechModelRef,
         val numThreads: Int,

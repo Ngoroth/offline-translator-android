@@ -137,14 +137,11 @@
     <string name="system_install_voices">Installer les données vocales système</string>
     <string name="system_recheck">Revérifier les voix hors connexion</string>
     <string name="system_voice_install_error">Le moteur vocal sélectionné n’a pas pu ouvrir son écran d’installation des voix. Vérifiez à nouveau le moteur et ses données vocales locales.</string>
-    <string name="settings_advanced_reset_explanation">Rétablit la traduction Tencent pour Texte et Conversation, la reconnaissance vocale Whisper et la sortie vocale système hors connexion. Vos langues de traduction et la langue de l’interface restent inchangées.</string>
+    <string name="settings_advanced_reset_explanation">Rétablit la traduction Tencent pour Texte et Conversation, la reconnaissance vocale TinyASR et la sortie vocale système hors connexion. Vos langues de traduction et la langue de l’interface restent inchangées.</string>
     <string name="settings_output_backend">Sortie vocale</string>
     <string name="settings_output_system">Voix système hors connexion</string>
     <string name="settings_output_piper">Voix locales Piper · russe/anglais uniquement</string>
     <string name="settings_teardown_error">L’environnement d’exécution précédent n’a pas pu être arrêté en toute sécurité. Rien n’a été enregistré. Redémarrez l’application avant d’appliquer les paramètres.</string>
-    <string name="settings_recognition_backend">Reconnaissance vocale</string>
-    <string name="settings_recognition_system">Reconnaissance Android sur l’appareil</string>
-    <string name="settings_recognition_whisper">Whisper · reconnaissance hors connexion</string>
     <string name="conversation_recognition_ready">Les modèles de reconnaissance hors connexion sélectionnés sont prêts.</string>
     <string name="conversation_recognition_missing_model">Un modèle de reconnaissance hors connexion est manquant. Préparez les langues sélectionnées.</string>
     <string name="conversation_recognition_unsupported">La reconnaissance Android hors connexion ne prend pas en charge cette paire. Aucun autre moteur n’est choisi automatiquement.</string>
@@ -177,9 +174,6 @@
     <string name="language_name_nl">Néerlandais</string>
     <string name="model_vad_silero">Silero VAD 6.2.2</string>
     <string name="model_asr_gigaam">GigaAM v1 CTC · russe · hors connexion</string>
-    <string name="model_asr_whisper_en">Whisper tiny.en · anglais · hors connexion</string>
-    <string name="model_asr_whisper_multilingual">Whisper tiny multilingue · anglais · hors connexion</string>
-    <string name="model_asr_whisper_small_multilingual">Whisper Small INT8 · multilingue · hors connexion</string>
     <string name="model_tts_denis">Piper Denis medium · russe</string>
     <string name="model_tts_joe">Piper Joe medium · anglais</string>
     <string name="translation_verifying">Vérification de l’intégrité du modèle de traduction…</string>
@@ -202,7 +196,6 @@
     <string name="translation_artifact_update_action">Mettre le modèle à jour</string>
     <string name="mozilla_model_download_hint">Modèles des langues choisies · téléchargement Wi-Fi</string>
     <string name="mozilla_model_explanation">Préparez en Wi-Fi les modèles pour les deux sens des langues choisies. Les paires sans anglais passent par l’anglais. Changer de fournisseur conserve les modèles téléchargés et ne modifie pas les mots reconnus.</string>
-    <string name="settings_recognition_service">Service de reconnaissance vocale</string>
     <string name="recognition_service_on_device">Service local d’Android</string>
     <string name="conversation_recognition_incompatible_service">Le service de reconnaissance sélectionné n’a pas été validé pour les conversations hors connexion. Choisissez un service compatible dans les paramètres avancés.</string>
     <string name="conversation_install_recognition_data">Installer les données linguistiques de reconnaissance</string>
@@ -222,4 +215,10 @@
     <string name="listening_interrupted">Écoute interrompue. Recommencez.</string>
     <string name="listening_help">Lisez la traduction pendant que la personne parle. À l’arrêt, la parole déjà reçue est traduite. Seules les traductions récentes restent ici, sans enregistrement ni lecture à voix haute.</string>
     <string name="listening_finishing_translation">Fin de la traduction avant l’ouverture des paramètres…</string>
+    <string name="speech_storage_error">Espace insuffisant pour la reconnaissance vocale. Libérez de l’espace et réessayez.</string>
+    <string name="speech_package_error">Impossible de préparer la reconnaissance vocale : %1$s.</string>
+    <string name="settings_theme">Thème</string>
+    <string name="theme_system">Selon le système</string>
+    <string name="theme_light">Clair</string>
+    <string name="theme_dark">Sombre</string>
 </resources>

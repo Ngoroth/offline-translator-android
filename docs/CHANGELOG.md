@@ -2,9 +2,14 @@
 
 Notable capability, behavior and developer-facing compatibility changes. Entries describe development changes, not qualified releases.
 
-## 0.3.1 — Unreleased
+## 1.0.0 — Release candidate
 
-- Prepare Android 0.3.1 (versionCode 11). Use the store artwork for the adaptive launcher icon.
+- Prepare Android 1.0.0 (versionCode 11). Use the store artwork for the adaptive launcher icon.
+- Replace the shared Whisper download with TinyASR. Russian and English recognition are included; other languages use shared packs. Conversation selects between the two languages with TinyLID. Listening streams drafts and rechecks final segments.
+- Read old schema 7 recognition selections as TinyASR without reactivating an Android recognition service or clearing unrelated preferences. Speech output is independent.
+- Recover the local Mozilla runtime when a token or length limit invalidates a request, including an interrupted Listening draft. Do not retry or publish the rejected translation.
+- Retry blank recognition of non-silent segments up to two seconds with bounded silence padding. Never replace an already recognized phrase.
+- Follow the system theme by default. Light and Dark overrides apply immediately and survive relaunch.
 - Replace the optional Russian and English Piper voices with retrained Denis and Joe. Existing Piper users need to prepare the new downloads over Wi-Fi. After both replacements pass verification, remove recognized 0.3.0 voice packages. System voices are unchanged.
 - Help includes the offline privacy policy in English and Russian, version, contact, a source link and offline notices including Mozilla and Tencent native licenses.
 - Listening stops capture and finishes accepted speech before opening Settings. Cancel the transition to keep reading the translations.

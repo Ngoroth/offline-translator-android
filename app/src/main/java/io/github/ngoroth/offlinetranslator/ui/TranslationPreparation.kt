@@ -111,6 +111,8 @@ internal fun PreparationProgress(
 }
 
 fun translationFailureLabel(failure: TranslationFailure): Int = when (failure) {
+    is PreparationFailure.SpeechStorage -> R.string.speech_storage_error
+    is PreparationFailure.Recognition -> R.string.conversation_recognition_download_failed
     is PreparationFailure.WifiRequired -> R.string.error_wifi_required
     is PreparationFailure.PreparationTimedOut -> R.string.translation_timeout
     is PreparationFailure.ProviderFailure -> R.string.error_preparation_failed

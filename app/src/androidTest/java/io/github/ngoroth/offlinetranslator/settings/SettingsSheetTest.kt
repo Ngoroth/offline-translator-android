@@ -45,14 +45,11 @@ import java.io.File
 class SettingsSheetTest {
     @get:Rule val compose = createComposeRule()
     @get:Rule val temp = TemporaryFolder()
-    private val defaults = AppSettings(translationEngineId = "mozilla", translationSetupComplete = true,
-        speechRecognitionBackend = SpeechRecognitionBackend.SYSTEM_OFFLINE)
+    private val defaults = AppSettings(translationEngineId = "mozilla", translationSetupComplete = true)
     private val providers = listOf(MozillaTranslationEngine.descriptor, TencentTranslationEngine.descriptor)
 
     @Test fun basicEditsAndExpandedControlsApplyOneCommonEngineWithoutChangingThePair() {
         val state = mutableStateOf(SettingsUiState(draft = defaults, loading = false, editable = true))
-        val service = "installed.provider/.RecognitionService"
-        state.value = state.value.copy(recognitionServices = listOf(service to "Installed recognition"))
         var applied: AppSettings? = null
         compose.setContent { MaterialTheme {
             SettingsSheet(state.value, providers, { state.value = state.value.copy(draft = it) },
@@ -68,9 +65,7 @@ class SettingsSheetTest {
             compose.onNodeWithTag("${SettingsTestTags.SPEED}_option_125").assertExists()
         }
         expandAdvanced()
-        choose(SettingsTestTags.RECOGNITION_SERVICE, service)
         choose(SettingsTestTags.OUTPUT_BACKEND, "piper")
-        choose(SettingsTestTags.RECOGNITION_BACKEND, "whisper")
         compose.onNodeWithTag(SettingsTestTags.RECOGNITION_SERVICE).assertDoesNotExist()
         choose(SettingsTestTags.SILENCE, "900") {
             compose.onNodeWithTag("${SettingsTestTags.SILENCE}_option_300").assertExists()
@@ -82,7 +77,6 @@ class SettingsSheetTest {
         compose.onNodeWithTag(SettingsTestTags.APPLY).assertIsDisplayed().performClick()
         compose.runOnIdle {
             assertEquals(defaults.copy(translationEngineId = "tencent", speechOutputBackend = SpeechOutputBackend.PIPER,
-                speechRecognitionBackend = SpeechRecognitionBackend.WHISPER, speechRecognitionService = service,
                 vadMinSilenceMs = 900, ttsSpeedPercent = 110), applied)
         }
         compose.onNodeWithTag(SettingsTestTags.CLOSE).assertIsDisplayed()
@@ -103,28 +97,18 @@ class SettingsSheetTest {
         compose.onNodeWithTag(SettingsTestTags.RECOGNITION_BACKEND).assertDoesNotExist()
     }
 
-    @Test fun recognitionServiceSurvivesWhisperAndCollapseWithoutChangingSpeechOutput() {
-        val missing = "removed.provider/.RecognitionService"
-        val installed = "installed.provider/.RecognitionService"
-        val state = mutableStateOf(SettingsUiState(draft = defaults.copy(speechRecognitionService = missing),
-            loading = false, editable = true, recognitionServices = listOf(installed to "Installed recognition")))
+    @Test fun changingSpeechOutputNeverRequiresSelectingRecognition() {
+        val state = mutableStateOf(SettingsUiState(draft = defaults, loading = false, editable = true))
         compose.setContent { MaterialTheme {
             SettingsSheet(state.value, providers, { state.value = state.value.copy(draft = it) }, {}, {}, {}, {}, initiallyExpanded = true)
         } }
-        compose.onNodeWithTag(SettingsTestTags.RECOGNITION_SERVICE).performScrollTo()
-            .assertIsEnabled().assertTextContains(missing, substring = true)
-        choose(SettingsTestTags.RECOGNITION_SERVICE, installed)
         choose(SettingsTestTags.OUTPUT_BACKEND, "piper")
-        choose(SettingsTestTags.RECOGNITION_BACKEND, "whisper")
-        compose.onNodeWithTag(SettingsTestTags.RECOGNITION_SERVICE).assertDoesNotExist()
         expandAdvanced()
         compose.onNodeWithTag(SettingsTestTags.OUTPUT_BACKEND).assertDoesNotExist()
         expandAdvanced()
-        choose(SettingsTestTags.RECOGNITION_BACKEND, "system-offline")
-        compose.onNodeWithTag(SettingsTestTags.RECOGNITION_SERVICE).performScrollTo().assertTextContains("Installed recognition")
-        compose.runOnIdle { assertEquals(SpeechOutputBackend.PIPER, state.value.draft.speechOutputBackend) }
-        choose(SettingsTestTags.RECOGNITION_SERVICE, DEFAULT_RECOGNITION_SERVICE)
-        compose.runOnIdle { assertEquals(null, state.value.draft.speechRecognitionService) }
+        compose.onNodeWithTag(SettingsTestTags.RECOGNITION_BACKEND).assertDoesNotExist()
+        compose.onNodeWithTag(SettingsTestTags.RECOGNITION_SERVICE).assertDoesNotExist()
+        compose.runOnIdle { assertEquals(defaults.copy(speechOutputBackend = SpeechOutputBackend.PIPER), state.value.draft) }
     }
 
     @Test fun shortFontTwoRussianFailureAndFooterStayReachableWhenAdvancedIsCollapsed() {
@@ -179,10 +163,7 @@ class SettingsSheetTest {
         choose(SettingsTestTags.SPEED, "115")
         expandAdvanced()
         choose(SettingsTestTags.OUTPUT_BACKEND, "piper")
-        choose(SettingsTestTags.RECOGNITION_BACKEND, "whisper")
         compose.onNodeWithTag(SettingsTestTags.RECOGNITION_SERVICE).assertDoesNotExist()
-        choose(SettingsTestTags.RECOGNITION_BACKEND, "system-offline")
-        compose.onNodeWithTag(SettingsTestTags.RECOGNITION_SERVICE).performScrollTo().assertIsEnabled()
         compose.onNodeWithTag(SettingsTestTags.APPLY).assertIsDisplayed().assertIsEnabled()
         compose.onNodeWithTag(SettingsTestTags.CLOSE).assertIsDisplayed()
         compose.runOnIdle {

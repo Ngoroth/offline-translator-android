@@ -97,7 +97,7 @@ class SettingsValidatorTest {
         assertEquals(listOf(ConfigurationProblem.INCOMPATIBLE_MODEL),
             noRecognition.conversationProblems(system.copy(speechOutputEnabled = false)))
         assertFalse(pair.target in noRecognition.conversationLanguageCoverage(system))
-        val whisper = system.copy(speechRecognitionBackend = SpeechRecognitionBackend.WHISPER)
+        val whisper = system.copy(speechRecognitionBackend = SpeechRecognitionBackend.TINY_ASR)
         assertTrue(noRecognition.conversationProblems(whisper).isEmpty())
         assertTrue(noRecognition.listeningProblems(whisper).isEmpty())
         val noOutput = validation(true, false)
@@ -205,16 +205,16 @@ class SettingsValidatorTest {
             speechRecognitionBackend = SpeechRecognitionBackend.SYSTEM_OFFLINE)
         assertTrue(validation.conversationProblems(system).isEmpty())
         assertEquals(LanguageCatalog.entries.map { it.id }.toSet(), validation.conversationLanguageCoverage(system))
-        assertTrue(validation.conversationProblems(system.copy(speechRecognitionBackend = SpeechRecognitionBackend.WHISPER)).isNotEmpty())
+        assertTrue(validation.conversationProblems(system.copy(speechRecognitionBackend = SpeechRecognitionBackend.TINY_ASR)).isNotEmpty())
     }
 
-    @Test fun whisperDutchPairsUseOnlyTheSharedRecognitionDefinitionAndKeepOutputIndependent() {
+    @Test fun tinyAsrDutchPairsUseTheCatalogAndKeepOutputIndependent() {
         val document = catalogDocument()
         val models = document.getJSONArray("models")
         for (index in models.length() - 1 downTo 0) {
             val model = models.getJSONObject(index)
             if (model.getString("role") == "ASR" &&
-                model.getString("id") != WhisperConversationRecognitionEngine.MODEL_ID) models.remove(index)
+                !model.getString("id").startsWith("tinyasr-")) models.remove(index)
         }
         val validation = validator(document)
         for (pair in listOf(
@@ -224,29 +224,29 @@ class SettingsValidatorTest {
         ).flatMap { listOf(it, it.reverse()) }) {
             val settings = AppSettings(languagePair = pair,
                 translationEngineId = "tencent",
-                speechRecognitionBackend = SpeechRecognitionBackend.WHISPER,
+                speechRecognitionBackend = SpeechRecognitionBackend.TINY_ASR,
                 speechRecognitionService = "missing.provider/.RecognitionService")
             assertEquals(emptyList<ConfigurationProblem>(), validation.problems(settings))
             assertEquals(emptyList<ConfigurationProblem>(), validation.conversationProblems(settings))
         }
         val dutch = AppSettings(languagePair = LanguagePair(LanguageCatalog.DUTCH, LanguageCatalog.ENGLISH),
             translationEngineId = "tencent",
-            speechRecognitionBackend = SpeechRecognitionBackend.WHISPER)
+            speechRecognitionBackend = SpeechRecognitionBackend.TINY_ASR)
         assertEquals(LanguageCatalog.entries.map { it.id }.toSet(), validation.conversationLanguageCoverage(dutch))
         val piper = dutch.copy(speechOutputBackend = SpeechOutputBackend.PIPER)
         assertTrue(ConfigurationProblem.UNSUPPORTED_VOICE in validation.conversationProblems(piper))
         assertEquals(setOf(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH), validation.conversationLanguageCoverage(piper))
     }
 
-    @Test fun missingOrWrongRoleWhisperMetadataBlocksRecognitionButNotIndependentText() {
+    @Test fun missingOrWrongRoleTinyAsrMetadataBlocksRecognitionButNotIndependentText() {
         val settings = AppSettings(languagePair = LanguagePair(LanguageCatalog.DUTCH, LanguageCatalog.ENGLISH),
             translationEngineId = "tencent",
-            speechRecognitionBackend = SpeechRecognitionBackend.WHISPER)
+            speechRecognitionBackend = SpeechRecognitionBackend.TINY_ASR)
         for (wrongRole in listOf(false, true)) {
             val document = catalogDocument()
             val models = document.getJSONArray("models")
             for (index in models.length() - 1 downTo 0) {
-                if (models.getJSONObject(index).getString("id") == WhisperConversationRecognitionEngine.MODEL_ID) {
+                if (models.getJSONObject(index).getString("id") == "tinyasr-nl-sv-no-da-is-af") {
                     models.remove(index)
                 }
             }
@@ -254,16 +254,16 @@ class SettingsValidatorTest {
                 for (index in 0 until models.length()) {
                     val model = models.getJSONObject(index)
                     if (model.getString("id") == "tts-ru-piper-denis-medium") {
-                        model.put("id", WhisperConversationRecognitionEngine.MODEL_ID)
+                        model.put("id", "tinyasr-nl-sv-no-da-is-af")
                     }
                 }
             }
             val validation = validator(document)
-            val expected = if (wrongRole) ConfigurationProblem.INCOMPATIBLE_MODEL else ConfigurationProblem.UNKNOWN_MODEL
+            val expected = ConfigurationProblem.INCOMPATIBLE_MODEL
             assertEquals(emptyList<ConfigurationProblem>(), validation.textProblems(settings))
-            assertTrue(expected in validation.problems(settings))
+            assertTrue(validation.problems(settings).isEmpty())
             assertTrue(expected in validation.conversationProblems(settings))
-            assertEquals(emptySet<LanguageId>(), validation.conversationLanguageCoverage(settings))
+            assertEquals(LanguageCatalog.entries.map { it.id }.toSet() - LanguageCatalog.DUTCH, validation.conversationLanguageCoverage(settings))
             assertEquals(emptyList<ConfigurationProblem>(),
                 validation.conversationProblems(settings.copy(speechRecognitionBackend = SpeechRecognitionBackend.SYSTEM_OFFLINE)))
         }
@@ -274,17 +274,17 @@ class SettingsValidatorTest {
         val models = document.getJSONArray("models")
         for (index in 0 until models.length()) {
             val model = models.getJSONObject(index)
-            if (model.getString("id") == WhisperConversationRecognitionEngine.MODEL_ID) {
+            if (model.getString("id") == "tinyasr-nl-sv-no-da-is-af") {
                 val languages = model.getJSONArray("languages")
                 for (language in languages.length() - 1 downTo 0) {
-                    if (languages.getString(language) == LanguageCatalog.DUTCH.value) languages.remove(language)
+                    if (languages.getString(language) == LanguageCatalog.DUTCH.value) languages.put(language, "sv")
                 }
             }
         }
         val validation = validator(document)
         val settings = AppSettings(languagePair = LanguagePair(LanguageCatalog.DUTCH, LanguageCatalog.ENGLISH),
             translationEngineId = "tencent",
-            speechRecognitionBackend = SpeechRecognitionBackend.WHISPER)
+            speechRecognitionBackend = SpeechRecognitionBackend.TINY_ASR)
         assertEquals(emptyList<ConfigurationProblem>(), validation.textProblems(settings))
         assertEquals(emptyList<ConfigurationProblem>(), validation.problems(settings))
         for (pair in listOf(settings.languagePair, settings.languagePair.reverse())) {

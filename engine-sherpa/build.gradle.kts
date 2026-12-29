@@ -1,3 +1,4 @@
+import java.security.MessageDigest
 import java.io.File
 import java.net.URI
 
@@ -58,6 +59,36 @@ configurations.configureEach {
     incoming.beforeResolve { verifiedArchives.get() }
 }
 
+val tinyRoot = layout.projectDirectory.dir(".native-cache/tinyasr")
+val tinyLock = layout.projectDirectory.file("tinyasr.lock")
+val tinyAssets = layout.buildDirectory.dir("generated/tinyAssets")
+val verifyTinyAsr = tasks.register("verifyTinyAsr") {
+    group = "verification"
+    val root = tinyRoot.asFile
+    val lock = tinyLock.asFile
+    inputs.files(lock, root)
+    doLast {
+        val expected = lock.readLines().map { row ->
+            val (digest, bytes, path) = row.split(' ')
+            val file = root.resolve(path)
+            check(file.isFile && file.length() == bytes.toLong()) {
+                "Missing or truncated $path. Run python tools/android/prepare-tinyasr.py"
+            }
+            val actual = MessageDigest.getInstance("SHA-256").digest(file.readBytes())
+            check(actual.joinToString("") { "%02x".format(it) } == digest) { "Unexpected TinyASR file: $path" }
+            path
+        }.toSet()
+        check(root.walkTopDown().filter { it.isFile }.map { it.relativeTo(root).invariantSeparatorsPath }.toSet() == expected) {
+            "Unexpected file in TinyASR cache"
+        }
+    }
+}
+val packageTinyAsr = tasks.register<Sync>("packageTinyAsr") {
+    dependsOn(verifyTinyAsr)
+    from(tinyRoot.dir("models")) { into("tinyasr"); rename("(.+)\\.gz", "$1.data") }
+    into(tinyAssets)
+}
+
 android {
     namespace = "io.github.ngoroth.offlinetranslator.sherpa"
     compileSdk = 37
@@ -77,6 +108,10 @@ android {
         externalNativeBuild {
             cmake { arguments += "-DANDROID_STL=c++_static" }
         }
+    }
+
+    buildTypes.getByName("debug") {
+        externalNativeBuild.cmake.arguments += "-DBUILD_WHISPER_COMPARISON=ON"
     }
 
     compileOptions {
@@ -103,7 +138,7 @@ dependencies {
 }
 
 tasks.named("preBuild").configure {
-    dependsOn(verifySherpaArchive)
+    dependsOn(verifySherpaArchive, packageTinyAsr)
 }
 
 tasks.register("assembleModelSmokeAndroidTest") {
@@ -116,4 +151,45 @@ tasks.register("connectedModelSmokeAndroidTest") {
     group = "verification"
     description = "Runs real-weight VAD and RU/EN ASR in a separate test application."
     dependsOn(":engine-sherpa-model-smoke:connectedModelSmokeAndroidTest")
+}
+
+// Keep the historical model-smoke fixtures in debug, not in the user-facing catalog.
+abstract class ReleaseSpeechModelCatalog : DefaultTask() {
+    @get:InputFile @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val catalog: RegularFileProperty
+    @get:OutputDirectory abstract val assets: DirectoryProperty
+
+    @TaskAction fun generate() {
+        val input = catalog.get().asFile
+        val data = groovy.json.JsonSlurper().parse(input, "UTF-8") as Map<*, *>
+        val models = (data["models"] as List<*>).map { it as Map<*, *> }.filter { model ->
+            model["role"] != "ASR" || (model["adapter"] as Map<*, *>)["family"] == "tinyAsr"
+        }
+        val packageIds = models.flatMap { model ->
+            (model["adapter"] as Map<*, *>).values.mapNotNull { (it as? Map<*, *>)?.get("packageId") }
+        }.toSet()
+        val packages = (data["packages"] as List<*>).filter { (it as Map<*, *>)["id"] in packageIds }
+        check(packages.size == packageIds.size && models.isNotEmpty()) { "Incomplete release speech catalog" }
+        val release = data.mapValues { (key, value) ->
+            when (key) {
+                "models" -> models
+                "packages" -> packages
+                else -> value
+            }
+        }
+        assets.file(input.name).get().asFile.writeText(groovy.json.JsonOutput.toJson(release))
+    }
+}
+
+val releaseSpeechModels = tasks.register<ReleaseSpeechModelCatalog>("releaseSpeechModels") {
+    catalog.set(layout.projectDirectory.file("src/main/assets/speech-models.json"))
+    assets.set(layout.buildDirectory.dir("generated/releaseSpeechModels"))
+}
+
+androidComponents.onVariants(androidComponents.selector().withBuildType("release")) { variant ->
+    variant.sources.assets?.addGeneratedSourceDirectory(releaseSpeechModels, ReleaseSpeechModelCatalog::assets)
+}
+
+androidComponents.onVariants { variant ->
+    variant.sources.assets?.addStaticSourceDirectory(tinyAssets.get().asFile.absolutePath)
 }
