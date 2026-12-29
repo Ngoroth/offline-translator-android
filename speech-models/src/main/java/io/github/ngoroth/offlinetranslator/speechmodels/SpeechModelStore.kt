@@ -17,6 +17,9 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
+import java.io.UncheckedIOException
+import java.security.MessageDigest
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import android.system.OsConstants
@@ -122,6 +125,20 @@ class SpeechModelStore private constructor(
                 } catch (failure: Exception) {
                     publish(pkg, SpeechModelInstallState.ERROR, failure.javaClass.simpleName)
                     throw failure
+                }
+            }
+            // Never retire one voice while another selected package still needs installation.
+            currentCoroutineContext().ensureActive()
+            if (!evaluationOnly && !closed.get() && requiredPackageIds.containsAll(PIPER_REPLACEMENTS)) {
+                for ((id, directory, inventory) in RETIRED_PIPER_PACKAGES) {
+                    if (catalog.packages.any { it.id == id }) continue
+                    try {
+                        removeRetiredPackage(id, directory, inventory)
+                    } catch (_: UncheckedIOException) {
+                        // A directory scan failed. Leave the old data alone.
+                    } catch (_: IOException) {
+                        // Optional cleanup must not turn a verified installation into a failed one.
+                    }
                 }
             }
         }
@@ -259,6 +276,16 @@ class SpeechModelStore private constructor(
             val fd = Os.open(directory.absolutePath, OsConstants.O_RDONLY, 0)
             try { Os.fsync(fd) } finally { Os.close(fd) }
         }
+        private val PIPER_REPLACEMENTS = setOf("ru-piper-denis-medium", "en-piper-joe-medium")
+        private data class RetiredPackage(val id: String, val directory: String, val inventory: String)
+
+        // 0.3.0 speech-models.json: archive-specific directory and SHA-256 of its layout.
+        private val RETIRED_PIPER_PACKAGES = listOf(
+            RetiredPackage("ru-piper-irina-medium", "ru-piper-irina-medium-1fc0f54e5e084fe2",
+                "0d1302a049db7e5f8f8383c802d12d35b4288c7ca139a22f45fd3b32136c623e"),
+            RetiredPackage("en-piper-lessac-medium", "en-piper-lessac-medium-9e3febfacf0abf42",
+                "66eec793144df4a4971470dc8b1af3fff08686cb3612aa269148fdb9e694bc72"),
+        )
         private val LEGACY_POINTERS = mapOf(
             "vad-silero-6.2.2" to "VAD",
             "ru-gigaam-v1-ctc-offline-2024-10-24" to "RUSSIAN_ASR",
@@ -322,6 +349,30 @@ class SpeechModelStore private constructor(
         }
         require(directory.mkdirs() || directory.isDirectory) { "Cannot create model directory" }
         require(safeDirectory(directory)) { "Unsafe model directory" }
+    }
+
+    private fun removeRetiredPackage(id: String, name: String, expectedLayout: String) {
+        val pointers = listOf(
+            File(base, "active-package-$id.txt"),
+            File(base, "active-${LEGACY_POINTERS.getValue(id)}.txt"),
+        ).filter(::exists)
+        if (pointers.isEmpty() || !pointers.all { validPointer(it, name) }) return
+        // Never use a path supplied by a pointer. Reject links, unknown members and other versions.
+        val directory = File(base, "installed/$name")
+        if (!safeDirectory(directory)) return
+        val members = Files.walk(directory.toPath(), 5).use { paths ->
+            paths.limit(396).iterator().asSequence().map { it.toFile() }.toList()
+        }
+        if (members.size != 395 || members.any { !safeDirectory(it) && !safeFile(it) }) return
+        // 357 files and their 37 parent directories. Check names and lengths without rereading weights.
+        val layout = members.drop(1).associate { file ->
+            file.relativeTo(directory).invariantSeparatorsPath to if (file.isDirectory) -1L else file.length()
+        }.toSortedMap().entries.joinToString("") { (path, bytes) -> "$path:$bytes\n" }
+        val digest = MessageDigest.getInstance("SHA-256").digest(layout.toByteArray())
+            .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        if (digest != expectedLayout) return
+        for (member in members.asReversed()) if (!member.delete()) return
+        pointers.forEach { it.delete() }
     }
 
     private fun deletePrivateTree(directory: File) {

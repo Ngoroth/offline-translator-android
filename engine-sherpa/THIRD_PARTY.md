@@ -90,7 +90,7 @@ AAR. The verified asset contains `libpiper-phonemize-jni.so` for all four ABIs
 with eSpeak and Piper code, and bundles `assets/espeak-ng-data/`, including
 Russian and US English data. Both packaged 64-bit libraries have 16 KiB ELF
 load-segment alignment. The bundled data is not a voice model. The downloaded
-Irina and Lessac model packages retain their distinct terms below.
+Denis and Joe model packages retain their distinct terms below.
 
 Neither inspected AAR contains a license/notice inventory. Archive inspection,
 byte matches and public recipe/run metadata identify the checked inputs and
@@ -151,7 +151,7 @@ Historical [sherpa-onnx 1.13.8](https://github.com/k2-fsa/sherpa-onnx/releases/t
 binaries (tag commit `11afbd009a7f8c08f4bcf2fc1b265d0df4670fbf`) included
 embedded eSpeak and Piper code. The former local `sherpa-onnx-1.13.8-pair-v1.aar`
 used a native source patch and an exact-byte receipt; its
-[archived plan](../docs/workflow/archive/2026-10-21-2346-whisper-conversation/plans/2026-10-21-2346-whisper-conversation.md)
+local, unpublished plan `2026-10-21-2346-whisper-conversation`
 records the old inputs and obligations. Historical Git blobs were not removed
 by this change. The new release does not retroactively change the terms of those
 binaries or attest that Corresponding Source was provided for them.
@@ -234,28 +234,29 @@ remain applicable; neither original ASR is accepted for A059P.
 
 ## Downloaded voice packages and retained language-ID resources
 
-The catalog pins Piper Irina/Lessac voices and retains Whisper tiny resources from
-the former standalone language-ID path. These packages are separate downloads.
-Voice weights and their package-specific eSpeak data are not included in the
-production APK; the Piper Phonemize AAR's bundled eSpeak data is a separate input.
-Exact byte counts, SHA-256 digests, redirect hosts and complete voice inventories
-are in `src/main/assets/speech-models.json`.
+The production catalog pins Russian Denis and US English Joe at revision
+`b35e8d70c72a6e090b48d2886a80bce91d8a9593`. No voice weights are bundled in the
+APK. Older files with the same names are not interchangeable. Both selected
+cards identify CC0 recordings fine-tuned from the Flemish rdh base, itself
+trained on CC0 recordings. See the [Denis card](https://huggingface.co/rhasspy/piper-voices/blob/b35e8d70c72a6e090b48d2886a80bce91d8a9593/ru/ru_RU/denis/medium/MODEL_CARD),
+[Joe card](https://huggingface.co/rhasspy/piper-voices/blob/b35e8d70c72a6e090b48d2886a80bce91d8a9593/en/en_US/joe/medium/MODEL_CARD),
+[Piper training-chain inventory](https://github.com/OHF-Voice/piper1-gpl/blob/30dbae43de808be99772ec9b5563dde1b3cec483/docs/COMMERCIAL_USE.md)
+and [licensing guidance](https://github.com/OHF-Voice/piper1-gpl/blob/30dbae43de808be99772ec9b5563dde1b3cec483/docs/LICENSING.md).
+CC0 describes the training recordings, not a separate grant by Piper for the
+weights. No permission is inferred from the runtime license.
+
+The catalog in `src/main/assets/speech-models.json` pins downloads and installed
+files separately. Installation appends ONNX ModelProto metadata (field 14) for
+Sherpa without changing weights. The token table comes from the adjacent
+`.onnx.json` phoneme map, excluding newline. The five diphthongs at IDs 161–165
+use U+E000–U+E004 to encode each as one Sherpa token. Phonemization uses the
+AAR's bundled eSpeak data, not a second downloaded copy.
+
+Whisper tiny files retained from the former standalone language-ID path:
 
 - Whisper upstream: MIT, <https://github.com/openai/whisper/blob/main/LICENSE>.
   Converted tiny files are pinned to revision `65176e2deb88badc814a94058666cadccc29b61c`:
   <https://huggingface.co/csukuangfj/sherpa-onnx-whisper-tiny/tree/65176e2deb88badc814a94058666cadccc29b61c>.
-- Piper Irina Russian model card:
-  <https://huggingface.co/rhasspy/piper-voices/raw/v1.0.0/ru/ru_RU/irina/medium/MODEL_CARD>.
-  The card does not establish complete voice/data redistribution rights.
-- Piper Lessac English model card:
-  <https://huggingface.co/rhasspy/piper-voices/raw/v1.0.0/en/en_US/lessac/medium/MODEL_CARD>.
-  Its dataset is Blizzard 2013, with research-use terms; do not label these weights Apache-2.0 or MIT.
-- Both voice packages include eSpeak NG data: GPL-3.0-or-later,
-  <https://github.com/espeak-ng/espeak-ng/blob/master/COPYING>.
-
-The user accepts any license for this development stage. These notices describe provenance,
-not a publication or redistribution clearance.
-
 
 ## Instrumentation audio fixtures
 

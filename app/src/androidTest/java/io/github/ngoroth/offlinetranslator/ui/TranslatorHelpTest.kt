@@ -19,7 +19,11 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performFirstLinkClick
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.ngoroth.offlinetranslator.R
 import org.junit.Assert.assertEquals
@@ -97,6 +101,61 @@ class TranslatorHelpTest {
         }
     }
 
+
+    @Test fun privacyAndLicensesOpenOfflineEvenWithoutProvider() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val opened = mutableListOf<String>()
+        val locale = mutableStateOf("en")
+        compose.setContent {
+            val config = Configuration(LocalConfiguration.current).apply {
+                setLocales(LocaleList(Locale.forLanguageTag(locale.value)))
+            }
+            val localized = context.createConfigurationContext(config)
+            CompositionLocalProvider(LocalContext provides localized, LocalConfiguration provides config,
+                LocalResources provides localized.resources) {
+                MaterialTheme { TranslatorHelp(false, null, { opened.add(it) }) }
+            }
+        }
+        fun label(id: Int) = context.createConfigurationContext(Configuration(context.resources.configuration).apply {
+            setLocale(Locale.forLanguageTag(locale.value))
+        }).getString(id)
+        fun expectText(text: String) {
+            compose.waitUntil(10_000) { compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText(text, substring = true).assertIsDisplayed()
+        }
+        fun close() = compose.onNodeWithTag(TranslatorHelpTestTags.CLOSE).performClick()
+        compose.onNodeWithTag(TranslatorHelpTestTags.ACTION).performClick()
+        for ((language, heading) in listOf("en" to "Privacy Policy", "ru" to "Политика конфиденциальности")) {
+            compose.runOnIdle { locale.value = language }
+            compose.onNodeWithText(label(R.string.help_privacy_policy)).performScrollTo().performClick()
+            expectText("$heading — Offline Translator")
+            close()
+        }
+        compose.onNodeWithText(label(R.string.help_licenses)).performScrollTo().performClick()
+        expectText("Third-party notices")
+        compose.onNodeWithText("Third-party notices").performClick()
+        expectText("Original project materials")
+        compose.onNodeWithText("Original project materials", substring = true).performFirstLinkClick()
+        expectText("Apache License")
+        close()
+        expectText("Original project materials")
+        close()
+        for ((file, content) in listOf(
+            "commons-compress-NOTICE.txt" to "Apache Commons Compress",
+            "Mozilla / CLI__LICENSE" to "University of Cincinnati",
+            "Tencent / LICENSE" to "The ggml authors",
+            "Tencent / vendor/hash/sha256/LICENSE" to "Igor Pavlov",
+        )) {
+            compose.onNodeWithTag(TranslatorHelpTestTags.LICENSE_LIST).performScrollToNode(hasText(file))
+            compose.onNodeWithText(file).performClick()
+            expectText(content)
+            close()
+        }
+        close()
+        assertTrue(opened.isEmpty())
+        compose.onNodeWithText(label(R.string.help_source_code)).performScrollTo().performClick()
+        assertEquals(listOf("https://github.com/Ngoroth/offline-translator-android"), opened)
+    }
 
     @Test fun helpRemainsOpenWhenProviderArrivesAndLosesLegalBranchWhenProviderDisappears() {
         val provider = mutableStateOf<TranslationProviderDescriptor?>(null)

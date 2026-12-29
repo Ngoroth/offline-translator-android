@@ -158,7 +158,7 @@ class SelectedSpeechResourcesTest {
                 assertEquals(fixture.bytes.getValue(VAD).size.toLong(), base.single { it.id == VAD }.sizeBytes)
                 resources.install(speechOutputRequired = true)
                 val withOutput = withTimeout(5000) { resources.downloadPackages.first { rows ->
-                    rows.any { it.id == "tts-en-piper-lessac-medium" && it.state == SpeechModelInstallState.READY }
+                    rows.any { it.id == "tts-en-piper-joe-medium" && it.state == SpeechModelInstallState.READY }
                 } }
                 val expected = setOf(VAD, "asr-en", "multilingual") + config.ttsModelIds.values
                 assertEquals(expected, withOutput.map { it.id }.toSet())
@@ -276,7 +276,7 @@ class SelectedSpeechResourcesTest {
         store.onDigestRead = { _, _ -> digests++ }
         val config = AppSettings(speechOutputBackend = SpeechOutputBackend.SYSTEM_OFFLINE).conversationConfig()
         try {
-            for (ids in listOf(setOf("missing"), setOf(config.vadModelId), setOf("tts-en-piper-lessac-medium"),
+            for (ids in listOf(setOf("missing"), setOf(config.vadModelId), setOf("tts-en-piper-joe-medium"),
                 setOf("asr-en"), setOf("foreign"), setOf("multilingual", "foreign"))) {
                 assertThrows(IllegalArgumentException::class.java) { SelectedSpeechResources.forConversation(store, config, ids) }
             }
@@ -346,8 +346,8 @@ class SelectedSpeechResourcesTest {
             Triple("asr-ru", "ASR", listOf("ru")),
             Triple("multilingual", "ASR", listOf("en", "ru", "nl")),
             Triple("foreign", "ASR", listOf("de")),
-            Triple("tts-en-piper-lessac-medium", "TTS", listOf("en")),
-            Triple("tts-ru-piper-irina-medium", "TTS", listOf("ru")),
+            Triple("tts-en-piper-joe-medium", "TTS", listOf("en")),
+            Triple("tts-ru-piper-denis-medium", "TTS", listOf("ru")),
             Triple("unused-voice", "TTS", listOf("ru")),
         )
         val packages = JSONArray()

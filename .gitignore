@@ -11,6 +11,7 @@ captures/
 /.empryo/
 /.agents/
 .cache/translator-evaluation/
+/.cache/asr-comparison-*/
 /engine-sherpa/libs/*.aar
 .native-cache/
 /engine-tencent/libs/

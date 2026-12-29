@@ -1,8 +1,14 @@
 # Showcase media
 
-These are captures of the real Android application, not mockups or rewritten translation results. They show one prepared English/Russian setup on `emulator-5554`; they do not qualify every language, device or phrase.
+## Current phone screenshots
 
-The newer [Tencent store-listing set](tencent/README.md) contains 9:16 screenshots and a video captured with Whisper, Tencent and local System speech output. Both sets predate the current ML Kit removal and do not prove a newly assembled APK's dependency inventory or automatic sole-provider startup. The root-level media documented below retain their earlier ML Kit capture provenance; do not use them as Tencent demonstrations.
+Use the [five English screenshots and capture notes](google-play/README.md#english-phone-screenshots) for the 0.3.1 candidate. They show Mozilla translation on a Pixel 10a emulator. The banner is artwork, not a capture.
+
+## Historical ML Kit and Hy-MT2 examples
+
+The examples below are captures of the real Android application, not mockups or rewritten translation results. They show one prepared English/Russian setup on `emulator-5554`; they do not qualify every language, device or phrase.
+
+The historical [Tencent store-listing set](tencent/README.md) contains 9:16 screenshots and a video captured with Whisper, Tencent and local System speech output. Both sets predate the current ML Kit removal and do not prove a newly assembled APK's dependency inventory or automatic sole-provider startup. The root-level media documented below retain their earlier ML Kit capture provenance; do not use them as Tencent demonstrations.
 
 ## Images
 

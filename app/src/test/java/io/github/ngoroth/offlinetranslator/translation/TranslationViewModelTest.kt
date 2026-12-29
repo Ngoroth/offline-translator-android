@@ -376,7 +376,7 @@ class TranslationViewModelTest {
         }
     }
 
-    @Test fun localProgressBlocksAllActionsWithoutDownloadingAndPreservesInput() = runTest {
+    @Test fun localProgressAllowsEditingWithoutStartingTranslationOrDownloads() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
         val engine = FakeEngine(ModelAvailability.MISSING)
@@ -386,6 +386,8 @@ class TranslationViewModelTest {
         try {
             runCurrent()
             assertEquals(ModelUiStatus.CHECKING, fixture.model.state.value.modelStatus)
+            fixture.model.updateInput("edited while checking")
+            assertEquals("edited while checking", fixture.model.state.value.input)
             for (phase in listOf(TranslationPreparationPhase.VERIFYING, TranslationPreparationPhase.LOADING)) {
                 engine.preparation.value = TranslationPreparationState(phase)
                 runCurrent()
@@ -393,13 +395,15 @@ class TranslationViewModelTest {
                 assertTrue(fixture.model.state.value.isPreparing)
                 assertFalse(fixture.model.state.value.canPrepare)
                 assertFalse(fixture.model.state.value.canTranslate)
-                fixture.model.updateInput("blocked")
+                fixture.model.updateInput(source + phase.name)
+                fixture.model.updateInput("x".repeat(4097))
                 fixture.model.translate()
                 fixture.model.prepare()
                 fixture.model.retry()
                 fixture.model.enterForeground()
                 runCurrent()
-                assertEquals(source, fixture.model.state.value.input)
+                assertEquals(source + phase.name, fixture.model.state.value.input)
+                assertTrue(fixture.model.state.value.inputTooLong)
                 assertEquals(0, engine.prepareCalls)
                 assertEquals(0, engine.translateCalls)
                 assertEquals(1, engine.localPrepareCalls)
@@ -545,6 +549,7 @@ class TranslationViewModelTest {
             runCurrent()
             engine.preparation.value = TranslationPreparationState(TranslationPreparationPhase.DOWNLOADING, 70, 100)
             runCurrent()
+            fixture.model.updateInput("edited while downloading")
             assertEquals(70L, fixture.model.state.value.preparation?.downloadedBytes)
             assertFalse(fixture.model.state.value.canTranslate)
             for (phase in listOf(TranslationPreparationPhase.VERIFYING, TranslationPreparationPhase.LOADING)) {
@@ -556,6 +561,9 @@ class TranslationViewModelTest {
             engine.preparationGate!!.complete(ModelAvailability.READY)
             runCurrent()
             assertTrue(fixture.model.state.value.canTranslate)
+            fixture.model.translate()
+            runCurrent()
+            assertEquals("edited while downloading", engine.lastInput)
             fixture.model.disposeAndJoin()
             val disposed = fixture.model.state.value
             engine.preparation.value = TranslationPreparationState(TranslationPreparationPhase.DOWNLOADING, 0, 100)
@@ -668,9 +676,12 @@ class TranslationViewModelTest {
 
             assertEquals(TranslationUiError.WIFI_REQUIRED, viewModel.state.value.error)
             assertEquals("важный текст", viewModel.state.value.input)
+            viewModel.updateInput("новый текст")
+            assertEquals(TranslationUiError.WIFI_REQUIRED, viewModel.state.value.error)
             engine.availability = ModelAvailability.READY
             viewModel.retry()
             runCurrent()
+            assertEquals("новый текст", viewModel.state.value.input)
             assertEquals(ModelUiStatus.READY, viewModel.state.value.modelStatus)
             assertEquals(2, engine.prepareCalls)
         } finally {
@@ -887,33 +898,20 @@ class TranslationViewModelTest {
             runCurrent()
             assertEquals("translated", fixture.model.state.value.result)
 
-            fixture.model.updateInput("x".repeat(4097))
-            fixture.model.translate()
+            repeat(2) { fixture.model.updateInput("x".repeat(4097)) }
             runCurrent()
-
             assertEquals("accepted text", fixture.model.state.value.input)
             assertEquals("translated", fixture.model.state.value.result)
-            assertFalse(fixture.model.state.value.canTranslate)
+            assertTrue(fixture.model.state.value.canTranslate)
             assertTrue(fixture.model.state.value.inputTooLong)
             assertEquals(null, fixture.model.state.value.error)
             assertEquals(1, engine.translateCalls)
 
-            fixture.model.updateInput("accepted text")
-            fixture.model.translate()
-            runCurrent()
-            assertEquals("accepted text", fixture.model.state.value.input)
-            assertEquals("translated", fixture.model.state.value.result)
-            assertTrue(fixture.model.state.value.inputTooLong)
-            assertFalse(fixture.model.state.value.canTranslate)
-            assertEquals(1, engine.translateCalls)
-
-            fixture.model.updateInput("genuine correction")
-            assertFalse(fixture.model.state.value.inputTooLong)
-            assertEquals("", fixture.model.state.value.result)
-            assertTrue(fixture.model.state.value.canTranslate)
             fixture.model.translate()
             runCurrent()
             assertEquals(2, engine.translateCalls)
+            assertEquals("accepted text", engine.lastInput)
+            assertFalse(fixture.model.state.value.inputTooLong)
         } finally {
             fixture.controller.closeAndJoin()
             fixture.observationJob.cancelAndJoin()
@@ -960,11 +958,10 @@ class TranslationViewModelTest {
                 runCurrent()
                 val calls = engine.translateCalls
                 fixture.model.updateInput(accepted + "x")
-                fixture.model.translate()
                 runCurrent()
                 assertEquals(accepted, fixture.model.state.value.input)
                 assertEquals("translated", fixture.model.state.value.result)
-                assertFalse(fixture.model.state.value.canTranslate)
+                assertTrue(fixture.model.state.value.canTranslate)
                 assertTrue(fixture.model.state.value.inputTooLong)
                 assertEquals(calls, engine.translateCalls)
                 fixture.model.updateInput("corrected")
@@ -983,7 +980,7 @@ class TranslationViewModelTest {
         }
     }
 
-    @Test fun recreatedModelRetainsAcceptedInputAndValidationUntilValidEdit() = runTest {
+    @Test fun recreatedModelCanTranslateAcceptedInputAfterRejectedEdit() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
         val engine = FakeEngine(ModelAvailability.READY)
@@ -1003,16 +1000,16 @@ class TranslationViewModelTest {
             runCurrent()
             assertEquals("accepted before replacement", recreated.state.value.input)
             assertTrue(recreated.state.value.inputTooLong)
-            assertFalse(recreated.state.value.canTranslate)
+            assertTrue(recreated.state.value.canTranslate)
             recreated.translate()
             runCurrent()
-            assertEquals(0, successorEngine.translateCalls)
+            assertEquals("accepted before replacement", successorEngine.lastInput)
             recreated.updateInput("corrected after replacement")
             assertFalse(recreated.state.value.inputTooLong)
             assertTrue(recreated.state.value.canTranslate)
             recreated.translate()
             runCurrent()
-            assertEquals(1, successorEngine.translateCalls)
+            assertEquals(2, successorEngine.translateCalls)
         } finally {
             fixture.controller.closeAndJoin()
             fixture.observationJob.cancelAndJoin()
@@ -1065,6 +1062,7 @@ private class FakeEngine(
     var availabilityCalls = 0
     var availabilityGate: CompletableDeferred<ModelAvailability>? = null
     var preparationGate: CompletableDeferred<ModelAvailability>? = null
+    var lastInput: String? = null
     var translateCalls = 0
     var closeCalls = 0
     private var translationContinuation: Continuation<String>? = null
@@ -1099,6 +1097,7 @@ private class FakeEngine(
     }
 
     override suspend fun translate(pair: LanguagePair, text: String): String {
+        lastInput = text
         translateCalls += 1
         if (suspendTranslation) {
             return suspendCoroutine { continuation ->

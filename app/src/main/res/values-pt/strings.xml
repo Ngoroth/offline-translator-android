@@ -2,6 +2,10 @@
 <resources>
     <string name="app_name">Tradutor sem conexão</string>
     <string name="help_action">Ajuda</string>
+    <string name="help_about">Sobre o app</string>
+    <string name="help_privacy_policy">Política de privacidade</string>
+    <string name="help_source_code">Código-fonte</string>
+    <string name="help_licenses">Licenças</string>
     <string name="help_title">Ajuda</string>
     <string name="help_conversation">Escolha dois idiomas e inicie a conversa. Falem à vez quando o microfone estiver ativo.</string>
     <string name="help_text">Escolha os idiomas, introduza o texto e toque no botão de tradução.</string>
@@ -176,8 +180,8 @@
     <string name="model_asr_whisper_en">Whisper tiny.en · inglês · sem conexão</string>
     <string name="model_asr_whisper_multilingual">Whisper tiny multilingue · inglês · sem conexão</string>
     <string name="model_asr_whisper_small_multilingual">Whisper Small INT8 · multilingue · sem conexão</string>
-    <string name="model_tts_irina">Piper Irina medium · russo</string>
-    <string name="model_tts_lessac">Piper Lessac medium · inglês</string>
+    <string name="model_tts_denis">Piper Denis medium · russo</string>
+    <string name="model_tts_joe">Piper Joe medium · inglês</string>
     <string name="translation_verifying">A verificar a integridade do modelo de tradução…</string>
     <string name="translation_loading">A carregar e aquecer a tradução local…</string>
     <string name="speech_downloading">A descarregar recursos de voz…</string>
@@ -217,4 +221,5 @@
     <string name="listening_permission">Permita o acesso ao microfone para começar.</string>
     <string name="listening_interrupted">Escuta interrompida. Comece novamente.</string>
     <string name="listening_help">Leia a tradução enquanto a pessoa fala. Ao parar, a fala já recebida é traduzida. Apenas as traduções recentes ficam aqui; nada é salvo ou lido em voz alta.</string>
+    <string name="listening_finishing_translation">Concluindo a tradução antes de abrir as configurações…</string>
 </resources>

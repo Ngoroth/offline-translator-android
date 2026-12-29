@@ -2,6 +2,10 @@
 <resources>
     <string name="app_name">오프라인 번역</string>
     <string name="help_action">도움말</string>
+    <string name="help_about">앱 정보</string>
+    <string name="help_privacy_policy">개인정보 처리방침</string>
+    <string name="help_source_code">소스 코드</string>
+    <string name="help_licenses">라이선스</string>
     <string name="help_title">도움말</string>
     <string name="help_conversation">두 언어를 선택하고 대화를 시작하세요. 마이크가 활성화되면 번갈아 말하세요.</string>
     <string name="help_text">언어를 선택하고 텍스트를 입력한 다음 번역 버튼을 누르세요.</string>
@@ -176,8 +180,8 @@
     <string name="model_asr_whisper_en">Whisper tiny.en · 영어 · 오프라인</string>
     <string name="model_asr_whisper_multilingual">Whisper tiny multilingual · 영어 · 오프라인</string>
     <string name="model_asr_whisper_small_multilingual">Whisper Small INT8 · 다국어 · 오프라인</string>
-    <string name="model_tts_irina">Piper Irina medium · 러시아어</string>
-    <string name="model_tts_lessac">Piper Lessac medium · 영어</string>
+    <string name="model_tts_denis">Piper Denis medium · 러시아어</string>
+    <string name="model_tts_joe">Piper Joe medium · 영어</string>
     <string name="translation_verifying">번역 모델 무결성 확인 중…</string>
     <string name="translation_loading">로컬 번역을 불러오고 준비하는 중…</string>
     <string name="speech_downloading">음성 리소스 다운로드 중…</string>
@@ -217,4 +221,5 @@
     <string name="listening_permission">시작하려면 마이크 사용을 허용하세요.</string>
     <string name="listening_interrupted">듣기가 중단되었습니다. 다시 시작하세요.</string>
     <string name="listening_help">발표가 이어지는 동안 번역을 읽을 수 있습니다. 중지하면 이미 받은 발화까지 번역합니다. 최근 번역만 표시하며 저장하거나 소리 내어 읽지 않습니다.</string>
+    <string name="listening_finishing_translation">번역이 완료되면 설정이 열립니다…</string>
 </resources>

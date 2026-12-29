@@ -13,14 +13,17 @@ import java.io.FileOutputStream
 import java.io.RandomAccessFile
 
 /** Owned, single-caller PCM synthesis for a local Piper voice. */
-class PiperVoice internal constructor(private val native: OfflineTts, private val speed: Float) : AutoCloseable {
+class PiperVoice internal constructor(private val native: OfflineTts, private val speed: Float, private val vowelClusters: Boolean) : AutoCloseable {
     val sampleRate: Int = native.sampleRate()
     private val voice = native.lang().also { check(it.isNotBlank()) { "Piper model has no phonemizer voice" } }
 
     fun synthesize(text: String, callback: ((FloatArray) -> Int)? = null): FloatArray {
         val phonemes = piperPhonemizeText(text, voice) ?: error("Piper phonemization failed")
         val codepoints = try {
-            Array(phonemes.numSentences, phonemes::getPhonemes)
+            Array(phonemes.numSentences) { index ->
+                val sentence = phonemes.getPhonemes(index)
+                if (vowelClusters) mergeVowelClusters(sentence) else sentence
+            }
         } finally {
             phonemes.close()
         }
@@ -36,6 +39,28 @@ class PiperVoice internal constructor(private val native: OfflineTts, private va
     }
 
     override fun close() = native.release()
+}
+
+// Piper 1.5 uses one ID per diphthong. Sherpa accepts a single code point per token.
+// U+E000..U+E004 map to IDs 161..165 in the Denis and Joe token tables, respectively.
+internal fun mergeVowelClusters(input: IntArray): IntArray {
+    var read = 0
+    var written = 0
+    while (read < input.size) {
+        val first = input[read++]
+        val second = input.getOrNull(read)
+        val token = when {
+            first == 'a'.code && second == 'ɪ'.code -> 0xE000
+            first == 'a'.code && second == 'ʊ'.code -> 0xE001
+            first == 'ɔ'.code && second == 'ɪ'.code -> 0xE002
+            first == 'e'.code && second == 'ɪ'.code -> 0xE003
+            first == 'o'.code && second == 'ʊ'.code -> 0xE004
+            else -> null
+        }
+        if (token != null) read++
+        input[written++] = token ?: first
+    }
+    return if (written == input.size) input else input.copyOf(written)
 }
 
 internal object PiperPhonemizer {

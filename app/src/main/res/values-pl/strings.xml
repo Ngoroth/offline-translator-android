@@ -2,6 +2,10 @@
 <resources>
     <string name="app_name">Tłumacz offline</string>
     <string name="help_action">Pomoc</string>
+    <string name="help_about">O aplikacji</string>
+    <string name="help_privacy_policy">Polityka prywatności</string>
+    <string name="help_source_code">Kod źródłowy</string>
+    <string name="help_licenses">Licencje</string>
     <string name="help_title">Pomoc</string>
     <string name="help_conversation">Wybierz dwa języki i rozpocznij rozmowę. Mówcie na zmianę, gdy mikrofon jest aktywny.</string>
     <string name="help_text">Wybierz języki, wpisz tekst i dotknij przycisku tłumaczenia.</string>
@@ -176,8 +180,8 @@
     <string name="model_asr_whisper_en">Whisper tiny.en · angielski · offline</string>
     <string name="model_asr_whisper_multilingual">Whisper tiny wielojęzyczny · angielski · offline</string>
     <string name="model_asr_whisper_small_multilingual">Whisper Small INT8 · wielojęzyczny · offline</string>
-    <string name="model_tts_irina">Piper Irina medium · rosyjski</string>
-    <string name="model_tts_lessac">Piper Lessac medium · angielski</string>
+    <string name="model_tts_denis">Piper Denis medium · rosyjski</string>
+    <string name="model_tts_joe">Piper Joe medium · angielski</string>
     <string name="translation_verifying">Sprawdzanie integralności modelu tłumaczenia…</string>
     <string name="translation_loading">Ładowanie i rozgrzewanie lokalnego tłumaczenia…</string>
     <string name="speech_downloading">Pobieranie zasobów mowy…</string>
@@ -217,4 +221,5 @@
     <string name="listening_permission">Zezwól na użycie mikrofonu, aby rozpocząć.</string>
     <string name="listening_interrupted">Przerwano słuchanie. Rozpocznij ponownie.</string>
     <string name="listening_help">Czytaj tłumaczenie, gdy mówca kontynuuje. Po zatrzymaniu odebrana mowa zostanie przetłumaczona. Widać tylko ostatnie tłumaczenia; nic nie jest zapisywane ani odczytywane na głos.</string>
+    <string name="listening_finishing_translation">Kończenie tłumaczenia przed otwarciem ustawień…</string>
 </resources>

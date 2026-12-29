@@ -2,6 +2,10 @@
 <resources>
     <string name="app_name">ऑफ़लाइन अनुवादक</string>
     <string name="help_action">सहायता</string>
+    <string name="help_about">ऐप के बारे में</string>
+    <string name="help_privacy_policy">निजता नीति</string>
+    <string name="help_source_code">सोर्स कोड</string>
+    <string name="help_licenses">लाइसेंस</string>
     <string name="help_title">सहायता</string>
     <string name="help_conversation">दो भाषाएँ चुनें और बातचीत शुरू करें। माइक्रोफ़ोन सक्रिय होने पर बारी-बारी से बोलें।</string>
     <string name="help_text">भाषाएँ चुनें, अपना पाठ दर्ज करें और अनुवाद बटन पर टैप करें।</string>
@@ -176,8 +180,8 @@
     <string name="model_asr_whisper_en">Whisper tiny.en · अंग्रेज़ी · ऑफ़लाइन</string>
     <string name="model_asr_whisper_multilingual">Whisper tiny बहुभाषी · अंग्रेज़ी · ऑफ़लाइन</string>
     <string name="model_asr_whisper_small_multilingual">Whisper Small INT8 · बहुभाषी · ऑफ़लाइन</string>
-    <string name="model_tts_irina">Piper Irina medium · रूसी</string>
-    <string name="model_tts_lessac">Piper Lessac medium · अंग्रेज़ी</string>
+    <string name="model_tts_denis">Piper Denis medium · रूसी</string>
+    <string name="model_tts_joe">Piper Joe medium · अंग्रेज़ी</string>
     <string name="translation_verifying">अनुवाद मॉडल की अखंडता जाँची जा रही है…</string>
     <string name="translation_loading">स्थानीय अनुवाद लोड और तैयार किया जा रहा है…</string>
     <string name="speech_downloading">वाक् संसाधन डाउनलोड हो रहे हैं…</string>
@@ -217,4 +221,5 @@
     <string name="listening_permission">शुरू करने के लिए माइक्रोफ़ोन की अनुमति दें।</string>
     <string name="listening_interrupted">सुनना बाधित हुआ। फिर से शुरू करें।</string>
     <string name="listening_help">वक्ता के बोलते समय अनुवाद पढ़ें। रोकने पर प्राप्त भाषण का अनुवाद पूरा होता है। यहाँ केवल हाल के अनुवाद दिखते हैं; कुछ भी सहेजा या बोलकर सुनाया नहीं जाता।</string>
+    <string name="listening_finishing_translation">सेटिंग खोलने से पहले अनुवाद पूरा किया जा रहा है…</string>
 </resources>

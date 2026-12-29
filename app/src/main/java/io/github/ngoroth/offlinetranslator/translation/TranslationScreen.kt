@@ -120,7 +120,7 @@ fun TranslationScreen(
                 OutlinedTextField(
                     value = state.input,
                     onValueChange = onInputChanged,
-                    enabled = !languageChanging && !artifactUpdating && (!ownerAvailable || !state.operationInProgress),
+                    enabled = !languageChanging && !artifactUpdating && !state.isTranslating,
                     label = { Text(stringResource(R.string.input_hint)) },
                     isError = state.inputTooLong,
                     supportingText = if (state.inputTooLong) {

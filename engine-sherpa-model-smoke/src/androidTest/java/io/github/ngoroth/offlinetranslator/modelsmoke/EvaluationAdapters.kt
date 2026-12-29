@@ -27,7 +27,7 @@ class EvaluationVoice(language: String) : AutoCloseable {
     private fun ref(path: String) = SpeechModelRef(model.id, path)
     private val definition = SpeechModelDefinition(model.id, model.id, SpeechModelRole.TTS, setOf(LanguageId(language)),
         model.json.getInt("sampleRateHz"), SherpaSpeechModelAdapter.PiperVits(
-            ref(model.files.single { it.path.endsWith(".onnx") }.path), ref("tokens.txt"), ref("espeak-ng-data"),
+            ref(model.files.single { it.path.endsWith(".onnx") }.path), ref("tokens.txt"),
             parameters.getDouble("noiseScale").toFloat(), parameters.getDouble("noiseScaleW").toFloat(),
             parameters.getDouble("lengthScale").toFloat(), parameters.getInt("numThreads")), model.files.map { ref(it.path) })
     private val voice = SherpaModelFactories.createPiperVoice(

@@ -2,9 +2,15 @@
 
 Notable capability, behavior and developer-facing compatibility changes. Entries describe development changes, not qualified releases.
 
-## Unreleased
+## 0.3.1 — Unreleased
 
-### 0.3.0 release candidate
+- Prepare Android 0.3.1 (versionCode 11). Use the store artwork for the adaptive launcher icon.
+- Replace the optional Russian and English Piper voices with retrained Denis and Joe. Existing Piper users need to prepare the new downloads over Wi-Fi. After both replacements pass verification, remove recognized 0.3.0 voice packages. System voices are unchanged.
+- Help includes the offline privacy policy in English and Russian, version, contact, a source link and offline notices including Mozilla and Tencent native licenses.
+- Listening stops capture and finishes accepted speech before opening Settings. Cancel the transition to keep reading the translations.
+- Text accepts edits during preparation. Rejecting an oversized edit no longer blocks translation of the previous text.
+
+## 0.3.0 — Closed testing (versionCode 10)
 
 - Prepare Android 0.3.0 (versionCode 10) for closed testing.
 - Listening translates speech without reading it aloud and remembers its own language direction. Stop releases the microphone and finishes processing speech already captured.
@@ -39,7 +45,7 @@ Notable capability, behavior and developer-facing compatibility changes. Entries
 - Fresh Tencent preparation downloads only Hy-MT3-1.8B Q4_K_M over Wi-Fi. Existing usable Hy-MT2 installations remain available offline until an explicit Update model action from Text or Conversation completes; interrupted or failed pre-activation attempts retain the old file.
 - Both routes show the active model's attribution and Terms. The app bundles both model licenses, not weights. Settings, speech resources and the pinned CPU runtime are unchanged. Re-run explicit Tencent native preparation to refresh the notice input receipt.
 
-### 0.2.0 release candidate
+## 0.2.0 release candidate
 
 - Set the Android version to 0.2.0 / versionCode 9 for phone verification before closed testing. This does not record a Play upload or rollout.
 

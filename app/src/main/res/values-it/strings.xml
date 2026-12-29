@@ -2,6 +2,10 @@
 <resources>
     <string name="app_name">Traduttore offline</string>
     <string name="help_action">Aiuto</string>
+    <string name="help_about">Informazioni</string>
+    <string name="help_privacy_policy">Informativa sulla privacy</string>
+    <string name="help_source_code">Codice sorgente</string>
+    <string name="help_licenses">Licenze</string>
     <string name="help_title">Aiuto</string>
     <string name="help_conversation">Scegli due lingue e avvia la conversazione. Parlate a turno quando il microfono è attivo.</string>
     <string name="help_text">Scegli le lingue, inserisci il testo e tocca il pulsante di traduzione.</string>
@@ -176,8 +180,8 @@
     <string name="model_asr_whisper_en">Whisper tiny.en · inglese · offline</string>
     <string name="model_asr_whisper_multilingual">Whisper tiny multilingue · inglese · offline</string>
     <string name="model_asr_whisper_small_multilingual">Whisper Small INT8 · multilingue · offline</string>
-    <string name="model_tts_irina">Piper Irina medium · russo</string>
-    <string name="model_tts_lessac">Piper Lessac medium · inglese</string>
+    <string name="model_tts_denis">Piper Denis medium · russo</string>
+    <string name="model_tts_joe">Piper Joe medium · inglese</string>
     <string name="translation_verifying">Verifica dell’integrità del modello di traduzione…</string>
     <string name="translation_loading">Caricamento e riscaldamento della traduzione locale…</string>
     <string name="speech_downloading">Download delle risorse vocali…</string>
@@ -217,4 +221,5 @@
     <string name="listening_permission">Consenti l’accesso al microfono per iniziare.</string>
     <string name="listening_interrupted">Ascolto interrotto. Ricomincia.</string>
     <string name="listening_help">Leggi la traduzione mentre la persona parla. Quando interrompi, il parlato ricevuto viene tradotto. Restano solo le traduzioni recenti; nulla viene salvato o letto ad alta voce.</string>
+    <string name="listening_finishing_translation">Completamento della traduzione prima di aprire le impostazioni…</string>
 </resources>

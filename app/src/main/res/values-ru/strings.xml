@@ -2,6 +2,10 @@
 <resources>
     <string name="app_name">Офлайн-переводчик</string>
     <string name="help_action">Помощь</string>
+    <string name="help_about">О приложении</string>
+    <string name="help_privacy_policy">Политика конфиденциальности</string>
+    <string name="help_source_code">Исходный код</string>
+    <string name="help_licenses">Лицензии</string>
     <string name="help_title">Помощь</string>
     <string name="help_conversation">Выберите два языка и начните разговор. Говорите по очереди, когда микрофон включён.</string>
     <string name="help_text">Выберите языки, введите текст и нажмите кнопку перевода.</string>
@@ -176,8 +180,8 @@
     <string name="model_asr_whisper_en">Whisper tiny.en · английский · офлайн</string>
     <string name="model_asr_whisper_multilingual">Whisper tiny multilingual · английский · офлайн</string>
     <string name="model_asr_whisper_small_multilingual">Whisper Small INT8 · многоязычная · офлайн</string>
-    <string name="model_tts_irina">Piper Irina medium · русский</string>
-    <string name="model_tts_lessac">Piper Lessac medium · английский</string>
+    <string name="model_tts_denis">Piper Denis medium · русский</string>
+    <string name="model_tts_joe">Piper Joe medium · английский</string>
     <string name="translation_verifying">Проверка целостности модели перевода…</string>
     <string name="translation_loading">Загрузка и прогрев локального перевода…</string>
     <string name="speech_downloading">Скачиваем речевые ресурсы…</string>
@@ -217,4 +221,5 @@
     <string name="listening_permission">Чтобы начать, разрешите доступ к микрофону.</string>
     <string name="listening_interrupted">Прослушивание прервано. Начните снова.</string>
     <string name="listening_help">Читайте перевод, пока человек говорит. После остановки принятая речь будет переведена. На вкладке остаются только последние переводы; приложение ничего не сохраняет и не озвучивает.</string>
+    <string name="listening_finishing_translation">Завершаем перевод перед открытием настроек…</string>
 </resources>

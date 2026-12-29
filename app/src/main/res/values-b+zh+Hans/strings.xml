@@ -2,6 +2,10 @@
 <resources>
     <string name="app_name">离线翻译</string>
     <string name="help_action">帮助</string>
+    <string name="help_about">关于应用</string>
+    <string name="help_privacy_policy">隐私政策</string>
+    <string name="help_source_code">源代码</string>
+    <string name="help_licenses">许可证</string>
     <string name="help_title">帮助</string>
     <string name="help_conversation">选择两种语言并开始对话。麦克风开启时请轮流说话。</string>
     <string name="help_text">选择语言，输入文字，然后点击翻译按钮。</string>
@@ -176,8 +180,8 @@
     <string name="model_asr_whisper_en">Whisper tiny.en · 英语 · 离线</string>
     <string name="model_asr_whisper_multilingual">Whisper tiny multilingual · 英语 · 离线</string>
     <string name="model_asr_whisper_small_multilingual">Whisper Small INT8 · 多语言 · 离线</string>
-    <string name="model_tts_irina">Piper Irina medium · 俄语</string>
-    <string name="model_tts_lessac">Piper Lessac medium · 英语</string>
+    <string name="model_tts_denis">Piper Denis medium · 俄语</string>
+    <string name="model_tts_joe">Piper Joe medium · 英语</string>
     <string name="translation_verifying">正在验证翻译模型的完整性…</string>
     <string name="translation_loading">正在加载并预热本地翻译…</string>
     <string name="speech_downloading">正在下载语音资源…</string>
@@ -217,4 +221,5 @@
     <string name="listening_permission">请允许使用麦克风以开始听译。</string>
     <string name="listening_interrupted">听译已中断，请重新开始。</string>
     <string name="listening_help">讲话时即可阅读译文。停止后仍会译完已接收的语音。仅显示最近的译文，不保存也不朗读。</string>
+    <string name="listening_finishing_translation">正在完成翻译，随后将打开设置…</string>
 </resources>

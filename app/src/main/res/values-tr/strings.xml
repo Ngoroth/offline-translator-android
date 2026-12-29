@@ -2,6 +2,10 @@
 <resources>
     <string name="app_name">Çevrimdışı Çevirmen</string>
     <string name="help_action">Yardım</string>
+    <string name="help_about">Uygulama hakkında</string>
+    <string name="help_privacy_policy">Gizlilik politikası</string>
+    <string name="help_source_code">Kaynak kod</string>
+    <string name="help_licenses">Lisanslar</string>
     <string name="help_title">Yardım</string>
     <string name="help_conversation">İki dil seçip konuşmayı başlatın. Mikrofon etkinken sırayla konuşun.</string>
     <string name="help_text">Dilleri seçin, metninizi girin ve çeviri düğmesine dokunun.</string>
@@ -176,8 +180,8 @@
     <string name="model_asr_whisper_en">Whisper tiny.en · İngilizce · çevrimdışı</string>
     <string name="model_asr_whisper_multilingual">Whisper tiny çok dilli · İngilizce · çevrimdışı</string>
     <string name="model_asr_whisper_small_multilingual">Whisper Small INT8 · çok dilli · çevrimdışı</string>
-    <string name="model_tts_irina">Piper Irina medium · Rusça</string>
-    <string name="model_tts_lessac">Piper Lessac medium · İngilizce</string>
+    <string name="model_tts_denis">Piper Denis medium · Rusça</string>
+    <string name="model_tts_joe">Piper Joe medium · İngilizce</string>
     <string name="translation_verifying">Çeviri modelinin bütünlüğü doğrulanıyor…</string>
     <string name="translation_loading">Yerel çeviri yükleniyor ve ısıtılıyor…</string>
     <string name="speech_downloading">Konuşma kaynakları indiriliyor…</string>
@@ -217,4 +221,5 @@
     <string name="listening_permission">Başlamak için mikrofona izin verin.</string>
     <string name="listening_interrupted">Dinleme kesildi. Yeniden başlatın.</string>
     <string name="listening_help">Konuşmacı devam ederken çeviriyi okuyun. Durdurduğunuzda alınan konuşma çevrilir. Yalnızca son çeviriler burada kalır; hiçbir şey kaydedilmez veya seslendirilmez.</string>
+    <string name="listening_finishing_translation">Ayarlar açılmadan önce çeviri tamamlanıyor…</string>
 </resources>

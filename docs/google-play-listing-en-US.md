@@ -1,38 +1,27 @@
 # Google Play Store Listing — en-US
 
-Draft for the current Mozilla/Tencent application. This document is not publication authorization. Both translation providers are explicitly selectable; ML Kit has been removed from current source/build wiring. Historical media do not establish the dependency inventory or qualification of a newly assembled release APK.
-
 ## App name
 
 Offline Translator
 
 ## Short description
 
-Open-source offline voice and text translation, processed on your device
+Translate conversations, speech and text offline in 17 languages. No ads.
 
 ## Full description
 
-Understand another language without relying on a cloud translator. Offline Translator is an open-source Android app for text translation and turn-based conversations on one phone.
+Ask for directions, follow a tour or translate a message without a mobile connection. Prepare the languages you need over Wi-Fi before you leave.
 
-OFFLINE AND ON YOUR DEVICE
-Choose Mozilla or Tencent during first setup. Prepare your language resources online, then use the app without an internet connection. Speech recognition, translation and optional speech output use local models and prepared offline voices. No cloud translation service is needed.
+• Conversation — take turns speaking into one phone. Read the translation or hear it aloud when an offline voice is available.
+• Listening — follow a speaker in another language. Translations appear on screen without interrupting the speaker. Tap Stop to finish translating captured speech.
+• Text — type or paste up to 4,096 characters. You can start typing while the model loads.
 
-CONVERSATION WITHOUT CONSTANT BUTTON PRESSES
-Choose two languages and tap Start once. Then take turns speaking: the app recognizes speech, selects the translation direction between your chosen languages and translates each utterance automatically. There is no need to press a button before every phrase. Read translations on screen or enable spoken playback.
+Choose speed or quality. Mozilla downloads models for the languages you choose (about 49 MB for English and Russian). Tencent Hy-MT3 downloads one 1.35 GB model. Voice modes need additional resources: the default Whisper download is about 375 MB. Offline voices may need separate downloads. Available storage, memory and device speed affect performance.
 
-TYPE WHEN YOU PREFER
-You can also type text to translate using the same language pair, without microphone access.
+Translate between Chinese (Simplified), Dutch, English, French, German, Hindi, Indonesian, Italian, Japanese, Korean, Polish, Portuguese, Russian, Spanish, Thai, Turkish and Vietnamese. Voice availability varies by language and device.
 
-17 LANGUAGES
-Chinese (Simplified Mandarin), Dutch, English, French, German, Hindi, Indonesian, Italian, Japanese, Korean, Polish, Portuguese, Russian, Spanish, Thai, Turkish and Vietnamese. Speech availability depends on the selected resources and installed offline voices.
+Speech recognition and translation run on your device. No account, ads or translation history. Your audio and text are not sent to a translation server. Model downloads require an internet connection.
 
-OPEN SOURCE
-The app's source code is available to inspect, study and contribute to:
-https://github.com/Ngoroth/offline-translator-android
-The app's original code is licensed under Apache 2.0. Third-party components and models have their own licenses.
+Recognition and translation can make mistakes. Check important details such as times, addresses and prices.
 
-GROWING LANGUAGE SUPPORT
-More languages are planned for future updates. The list above describes the current language catalog, not future availability.
-
-BEFORE YOUR TRIP
-Initial preparation requires Wi-Fi, large model downloads and sufficient free storage. Performance depends on your device. Conversation is turn-based, not simultaneous interpreting. Recognition and translation can make mistakes; check important details.
+Source code and licenses: https://github.com/Ngoroth/offline-translator-android

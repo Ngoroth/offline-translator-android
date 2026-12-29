@@ -2,6 +2,10 @@
 <resources>
     <string name="app_name">Offline Translator</string>
     <string name="help_action">Help</string>
+    <string name="help_about">About</string>
+    <string name="help_privacy_policy">Privacy policy</string>
+    <string name="help_source_code">Source code</string>
+    <string name="help_licenses">Licenses</string>
     <string name="help_title">Help</string>
     <string name="help_conversation">Choose two languages and start the conversation. Take turns speaking when the microphone is active.</string>
     <string name="help_text">Choose the languages, enter your text and tap the translation button.</string>
@@ -176,8 +180,8 @@
     <string name="model_asr_whisper_en">Whisper tiny.en · English · offline</string>
     <string name="model_asr_whisper_multilingual">Whisper tiny multilingual · English · offline</string>
     <string name="model_asr_whisper_small_multilingual">Whisper Small INT8 · multilingual · offline</string>
-    <string name="model_tts_irina">Piper Irina medium · Russian</string>
-    <string name="model_tts_lessac">Piper Lessac medium · English</string>
+    <string name="model_tts_denis">Piper Denis medium · Russian</string>
+    <string name="model_tts_joe">Piper Joe medium · English</string>
     <string name="translation_verifying">Verifying translation model integrity…</string>
     <string name="translation_loading">Loading and warming up local translation…</string>
     <string name="speech_downloading">Downloading speech resources…</string>
@@ -217,4 +221,5 @@
     <string name="listening_permission">Allow microphone access to start.</string>
     <string name="listening_interrupted">Listening interrupted. Start again.</string>
     <string name="listening_help">Read translations as the speaker continues. Stop finishes accepted speech. Only recent translations stay on this tab; nothing is saved or read aloud.</string>
+    <string name="listening_finishing_translation">Finishing the translation before opening settings…</string>
 </resources>

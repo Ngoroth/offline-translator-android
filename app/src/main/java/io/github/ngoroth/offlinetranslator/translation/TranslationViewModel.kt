@@ -112,12 +112,13 @@ class TranslationViewModel(
 
     fun updateInput(value: String) {
         if (disposed || !foreground || !hasCurrentOwner || owners.artifactUpdateReserved.value ||
-            mutableState.value.operationInProgress) return
+            mutableState.value.isTranslating) return
         mutableState.update {
             if (value.length > TranslationEngine.MAX_INPUT_CHARACTERS) {
-                it.copy(inputTooLong = true, error = null, failure = null)
+                it.copy(inputTooLong = true)
             } else if (value != it.input) {
-                it.copy(input = value, inputTooLong = false, result = "", error = null, failure = null)
+                val edited = it.copy(input = value, inputTooLong = false, result = "")
+                if (lastFailedAction == FailedAction.TRANSLATE) edited.copy(error = null, failure = null) else edited
             } else {
                 it
             }
@@ -152,7 +153,7 @@ class TranslationViewModel(
         val snapshot = mutableState.value
         if (disposed || !foreground || !hasCurrentOwner || owners.artifactUpdateReserved.value || !snapshot.canTranslate) return
         val request = ++generation
-        mutableState.update { it.copy(isTranslating = true, result = "", error = null, failure = null) }
+        mutableState.update { it.copy(isTranslating = true, inputTooLong = false, result = "", error = null, failure = null) }
         operation = viewModelScope.launch {
             try {
                 val translated = useEngine { it.translate(snapshot.direction, snapshot.input) } ?: return@launch

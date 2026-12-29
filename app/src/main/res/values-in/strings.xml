@@ -2,6 +2,10 @@
 <resources>
     <string name="app_name">Penerjemah Offline</string>
     <string name="help_action">Bantuan</string>
+    <string name="help_about">Tentang aplikasi</string>
+    <string name="help_privacy_policy">Kebijakan privasi</string>
+    <string name="help_source_code">Kode sumber</string>
+    <string name="help_licenses">Lisensi</string>
     <string name="help_title">Bantuan</string>
     <string name="help_conversation">Pilih dua bahasa dan mulai percakapan. Bicaralah bergantian saat mikrofon aktif.</string>
     <string name="help_text">Pilih bahasa, masukkan teks, lalu ketuk tombol terjemahan.</string>
@@ -176,8 +180,8 @@
     <string name="model_asr_whisper_en">Whisper tiny.en · Inggris · offline</string>
     <string name="model_asr_whisper_multilingual">Whisper tiny multibahasa · Inggris · offline</string>
     <string name="model_asr_whisper_small_multilingual">Whisper Small INT8 · multibahasa · offline</string>
-    <string name="model_tts_irina">Piper Irina medium · Rusia</string>
-    <string name="model_tts_lessac">Piper Lessac medium · Inggris</string>
+    <string name="model_tts_denis">Piper Denis medium · Rusia</string>
+    <string name="model_tts_joe">Piper Joe medium · Inggris</string>
     <string name="translation_verifying">Memverifikasi integritas model terjemahan…</string>
     <string name="translation_loading">Memuat dan memanaskan terjemahan lokal…</string>
     <string name="speech_downloading">Mengunduh sumber daya suara…</string>
@@ -217,4 +221,5 @@
     <string name="listening_permission">Izinkan akses mikrofon untuk memulai.</string>
     <string name="listening_interrupted">Sesi terputus. Mulai lagi.</string>
     <string name="listening_help">Baca terjemahan selagi pembicara melanjutkan. Saat dihentikan, ucapan yang sudah diterima tetap diterjemahkan. Hanya terjemahan terbaru yang tampil; tidak ada yang disimpan atau dibacakan.</string>
+    <string name="listening_finishing_translation">Menyelesaikan terjemahan sebelum membuka setelan…</string>
 </resources>

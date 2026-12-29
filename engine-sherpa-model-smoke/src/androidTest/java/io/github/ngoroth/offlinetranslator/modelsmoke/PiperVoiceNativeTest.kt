@@ -24,8 +24,8 @@ class PiperVoiceNativeTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         assertOffline(context)
         val cases = mapOf(
-            "tts-ru-piper-irina-medium" to "Какое прекрасное утро! Пойдём гулять на рынок.",
-            "tts-en-piper-lessac-medium" to "What a beautiful morning! Let's walk to the market.",
+            "tts-ru-piper-denis-medium" to "Какое прекрасное утро! Пойдём гулять на рынок.",
+            "tts-en-piper-joe-medium" to "What a beautiful morning! Let's walk to the market.",
         )
         val store = verifiedModelStore(context, "piperModelInput", cases.keys)
         try {
@@ -61,7 +61,7 @@ class PiperVoiceNativeTest {
         val installed = File(context.noBackupFilesDir, "piper-phonemize-1.5.9")
         assertTrue("Stage the incomplete published tree before starting instrumentation", installed.isDirectory)
         assertTrue("The fault fixture must omit phoneme data", !File(installed, "espeak-ng-data/phontab").exists())
-        val modelId = "tts-ru-piper-irina-medium"
+        val modelId = "tts-ru-piper-denis-medium"
         verifiedModelStore(context, "piperModelInput", setOf(modelId)).use { store ->
             repeat(2) { attempt ->
                 val failure = runCatching {

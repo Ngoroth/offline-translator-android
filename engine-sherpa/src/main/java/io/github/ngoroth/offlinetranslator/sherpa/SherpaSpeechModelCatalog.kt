@@ -55,9 +55,9 @@ object SherpaSpeechModelCatalog {
                 )
             }
             "piperVits" -> {
-                fields("family", "model", "tokens", "dataDir", "noiseScale", "noiseScaleW", "lengthScale", "numThreads")
+                fields("family", "model", "tokens", "noiseScale", "noiseScaleW", "lengthScale", "numThreads")
                 require(role == SpeechModelRole.TTS && languages.size == 1 && sampleRateHz == 22_050) { "Invalid Piper role/language/rate" }
-                SherpaSpeechModelAdapter.PiperVits(ref("model"), ref("tokens"), ref("dataDir", directory = true),
+                SherpaSpeechModelAdapter.PiperVits(ref("model"), ref("tokens"),
                     positiveFloat("noiseScale", 10f), positiveFloat("noiseScaleW", 10f), positiveFloat("lengthScale", 10f), threads())
             }
             "toneCtcOnline" -> {

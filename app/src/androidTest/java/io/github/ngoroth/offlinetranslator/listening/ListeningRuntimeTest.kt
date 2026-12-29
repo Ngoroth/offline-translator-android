@@ -62,6 +62,8 @@ class ListeningRuntimeTest {
     private val owners = CopyOnWriteArrayList<ListeningRuntimeOwner>()
     private val segmented = ListeningCaptureRequest.Segmented { store, config -> capture(store, config) }
     private val proceed = CompletableDeferred<Unit>()
+    private val requestSettings = mutableStateOf(false)
+    private val settingsOpen = mutableStateOf(false)
     private val mounted = mutableStateOf(true)
     private val activeSurface = mutableStateOf<() -> Boolean>({ mounted.value })
     private var scenario: ActivityScenario<ComponentActivity>? = null
@@ -191,7 +193,7 @@ class ListeningRuntimeTest {
     private fun silentStop(settings: AppSettings, rolling: Boolean) {
         val pair = checkNotNull(settings.listeningLanguagePair)
         val pcm = aislePcm()
-        val voicePackages = setOf("ru-piper-irina-medium", "en-piper-lessac-medium")
+        val voicePackages = setOf("ru-piper-denis-medium", "en-piper-joe-medium")
         fun voiceStates() = runBlocking {
             runtime.speechModels.availability(voicePackages)
             runtime.speechModels.packages.value.filter { it.id in voicePackages }.associate { it.id to it.state }
@@ -499,6 +501,64 @@ class ListeningRuntimeTest {
         assertEquals(0, captures.last().input.opens.get())
     }
 
+    @Test fun openingSettingsStopsCaptureAndKeepsAcceptedTranslationOnReturn() =
+        verifySettingsDuringTranslation(stopFirst = false)
+
+    @Test fun settingsDuringStopDrainBeforeApplyingAnotherPair() =
+        verifySettingsDuringTranslation(stopFirst = true)
+
+    private fun verifySettingsDuringTranslation(stopFirst: Boolean) {
+        runBlocking { commitNativeSettings(runtime, selected) }
+        val completed = CopyOnWriteArrayList<Pair<LanguagePair, String>>()
+        val pending = CompletableDeferred<String>()
+        showListening(segmented, observeTranslation = { lease ->
+            object : ListeningTranslationLease by lease {
+                override suspend fun translateListeningWithPrefix(pair: LanguagePair, text: String, onPrefix: (String) -> Unit): String {
+                    val translation = lease.translateListeningWithPrefix(pair, text, onPrefix)
+                    pending.complete(translation)
+                    proceed.await()
+                    completed.add(pair to translation)
+                    return translation
+                }
+            }
+        })
+        awaitStart()
+        val capture = captures.single()
+        val pipeline = owners.single().pipeline
+        action.performClick()
+        compose.waitUntil(180_000) { pipeline.state.value.captureActive && capture.input.accepted.isCompleted }
+        checkNotNull(capture.listener).onSegment(SpeechSegment.fromPcm(aislePcm()))
+        compose.waitUntil(180_000) { pending.isCompleted }
+        if (stopFirst) {
+            checkNotNull(capture.listener).onSegment(SpeechSegment.fromPcm(aislePcm()))
+            action.performClick()
+            compose.waitUntil(30_000) { capture.input.isStopped }
+        }
+        compose.runOnIdle { requestSettings.value = true }
+        compose.waitUntil(30_000) { capture.input.isStopped }
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val progress = context.getString(R.string.listening_finishing_translation)
+        compose.waitUntil(10_000) { compose.onAllNodesWithText(progress).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(progress).assertIsDisplayed()
+        assertFalse(settingsOpen.value)
+        if (stopFirst) {
+            compose.onNodeWithText(context.getString(android.R.string.cancel)).performClick()
+            compose.onNodeWithText(progress).assertDoesNotExist()
+            compose.runOnIdle { assertFalse(requestSettings.value); requestSettings.value = true }
+        }
+        val rowId = pipeline.state.value.transcripts.first().id
+        proceed.complete(Unit)
+        compose.waitUntil(180_000) { settingsOpen.value }
+        compose.waitUntil(30_000) { !runtime.owners.isCurrent(owners.first()) }
+        assertEquals(if (stopFirst) listOf(enRu, enRu) else listOf(enRu), completed.map { it.first })
+        if (stopFirst) runBlocking { commitNativeSettings(runtime, selected.copy(listeningLanguagePair = enRu.reverse())) }
+        compose.runOnIdle { settingsOpen.value = false }
+        awaitStart()
+        val row = compose.onNodeWithTag("listening_row_$rowId")
+        if (stopFirst) row.assertDoesNotExist() else row.assertTextContains(completed.single().second)
+        assertEquals(0, captures.last().input.opens.get())
+    }
+
     @Test fun recompositionReusesOwnerAndBackgroundKeepsOnlyFinalRowsAndGap() =
         verifyRetainedHistory(displace = false)
 
@@ -631,7 +691,11 @@ class ListeningRuntimeTest {
         observeTranslation: ((ListeningTranslationLease) -> ListeningTranslationLease)? = null,
         observeRecognition: ((ConversationRecognitionEngine) -> ConversationRecognitionEngine)? = null,
     ) = show {
-        ListeningRoute(runtime, request, null, true, activeSurface.value, {}, {}) { settings, factory, fresh ->
+        ListeningRoute(runtime, request, null, !settingsOpen.value, activeSurface.value, {}, {},
+            settingsRequested = requestSettings.value,
+            onCancelSettings = { requestSettings.value = false },
+            onSettingsReady = { requestSettings.value = false; settingsOpen.value = true },
+        ) { settings, factory, fresh ->
             runtime.createListeningOwner(settings, factory, fresh, observeTranslation, observeRecognition)?.also { owners.add(it) }
         }
     }

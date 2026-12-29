@@ -118,7 +118,7 @@ class SherpaSpeechModelCatalogTest {
         assertEquals(setOf("language-whisper-tiny-encoder", "language-whisper-tiny-decoder", "whisper-tiny-tokens"), alternate)
         assertFalse("en-whisper-tiny.en-offline" in alternate)
         val selected = catalog.requiredPackages(setOf("vad-silero-6.2.2", "asr-ru-gigaam-v1",
-            "asr-en-whisper-tiny.en", "tts-ru-piper-irina-medium", "tts-en-piper-lessac-medium"))
+            "asr-en-whisper-tiny.en", "tts-ru-piper-denis-medium", "tts-en-piper-joe-medium"))
         assertFalse("whisper-tiny-tokens" in selected)
         assertFalse("language-whisper-tiny-encoder" in selected)
         assertFalse("language-whisper-tiny-decoder" in selected)
@@ -190,7 +190,7 @@ class SherpaSpeechModelCatalogTest {
         rejects(invalidNemo)
     }
 
-    @Test fun rejectsUndeclaredUnsafeAndAliasedReferencesIncludingDirectoryPrefixes() {
+    @Test fun rejectsUndeclaredUnsafeAndAliasedReferencesAndUnexpectedVoiceDirectories() {
         for ((field, value) in listOf("packageId" to "missing", "path" to "missing.onnx", "path" to "../model.onnx")) {
             val invalid = document()
             model(invalid, "asr-en-whisper-tiny.en").getJSONObject("adapter").getJSONObject("encoder").put(field, value)
@@ -201,8 +201,8 @@ class SherpaSpeechModelCatalogTest {
         adapter.put("decoder", adapter.getJSONObject("encoder"))
         rejects(aliased)
         val invalidDirectory = document()
-        model(invalidDirectory, "tts-ru-piper-irina-medium").getJSONObject("adapter")
-            .getJSONObject("dataDir").put("path", "espeak-ng")
+        model(invalidDirectory, "tts-ru-piper-denis-medium").getJSONObject("adapter")
+            .put("dataDir", JSONObject().put("path", "espeak-ng"))
         rejects(invalidDirectory)
     }
 
@@ -219,7 +219,7 @@ class SherpaSpeechModelCatalogTest {
         rejects(reversedDurations)
         for ((field, value) in listOf("noiseScale" to -1, "noiseScaleW" to "0.8", "lengthScale" to 0)) {
             val invalid = document()
-            model(invalid, "tts-ru-piper-irina-medium").getJSONObject("adapter").put(field, value)
+            model(invalid, "tts-ru-piper-denis-medium").getJSONObject("adapter").put(field, value)
             rejects(invalid)
         }
     }

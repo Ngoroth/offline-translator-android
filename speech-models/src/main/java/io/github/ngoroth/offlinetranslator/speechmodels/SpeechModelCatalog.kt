@@ -24,6 +24,8 @@ data class SpeechModelPackage(
     val maxUnpackedBytes: Long,
     val files: List<SpeechModelFile>,
     val maxEntries: Int = 1_024,
+    val suffixHex: String = "",
+    val sidecarText: String = "",
 )
 
 class SpeechModelCatalog private constructor(
@@ -96,7 +98,7 @@ class SpeechModelCatalog private constructor(
 
         private fun parsePackage(entry: JSONObject): SpeechModelPackage {
             entry.fields("id", "displayName", "source", "license", "url", "allowedRedirectHosts",
-                "format", "archiveBytes", "archiveSha256", "maxUnpackedBytes", "files", "maxEntries")
+                "format", "archiveBytes", "archiveSha256", "maxUnpackedBytes", "files", "maxEntries", "suffixHex", "sidecarText")
             val id = entry.text("id")
             require(ID.matches(id)) { "Invalid package ID" }
             val url = entry.text("url")
@@ -114,7 +116,7 @@ class SpeechModelCatalog private constructor(
             require(uri.scheme == "https" && uri.host in hosts && uri.rawUserInfo == null &&
                 (uri.port == -1 || uri.port == 443) && uri.rawFragment == null) { "Unsafe model URL" }
             val format = entry.text("format")
-            require(format == "raw" || format == "tar.bz2") { "Unsupported package format" }
+            require(format in setOf("raw", "tar.bz2", "rawWithMetadata")) { "Unsupported package format" }
             val archiveBytes = entry.integer("archiveBytes")
             val archiveSha = entry.text("archiveSha256")
             val limit = entry.integer("maxUnpackedBytes")
@@ -138,8 +140,21 @@ class SpeechModelCatalog private constructor(
             require(files.sumOf { it.bytes } <= limit) { "Expected files exceed quota" }
             require(format != "raw" || files.size == 1 && files[0].bytes == archiveBytes &&
                 files[0].sha256 == archiveSha) { "Invalid raw package" }
+            val enriched = format == "rawWithMetadata"
+            require(entry.has("suffixHex") == enriched && entry.has("sidecarText") == enriched) {
+                "Unexpected or missing model metadata"
+            }
+            val suffix = if (enriched) entry.text("suffixHex") else ""
+            val sidecar = if (enriched) entry.text("sidecarText") else ""
+            if (enriched) {
+                require(suffix.length in 2..8192 && suffix.length % 2 == 0 && suffix.all { it in "0123456789abcdef" })
+                require(files.size == 2 && files[0].bytes == archiveBytes + suffix.length / 2 &&
+                    files[1].bytes <= 16_384 && files[1].bytes == sidecar.toByteArray().size.toLong()) {
+                    "Invalid model metadata size"
+                }
+            }
             return SpeechModelPackage(id, entry.text("displayName"), entry.text("source"), entry.text("license"),
-                url, hosts, format, archiveBytes, archiveSha, limit, files, maxEntries)
+                url, hosts, format, archiveBytes, archiveSha, limit, files, maxEntries, suffix, sidecar)
         }
 
         private fun parseModel(

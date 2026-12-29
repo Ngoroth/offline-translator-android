@@ -28,13 +28,16 @@
 ## See it working
 
 <p align="center">
-  <a href="docs/media/tencent/conversation-translation.png"><img src="docs/media/tencent/conversation-translation.png" width="240" alt="Conversation: an English turn translated into Russian, with the microphone listening again"></a>
-  <a href="docs/media/tencent/text-translation.png"><img src="docs/media/tencent/text-translation.png" width="240" alt="Text: an English question translated into Russian without the microphone"></a>
+  <a href="docs/media/google-play/en-US/02-conversation.png"><img src="docs/media/google-play/en-US/02-conversation.png" width="200" alt="Conversation: directions to the station"></a>
+  <a href="docs/media/google-play/en-US/03-listening.png"><img src="docs/media/google-play/en-US/03-listening.png" width="200" alt="Listening: a boarding announcement"></a>
+  <a href="docs/media/google-play/en-US/01-text.png"><img src="docs/media/google-play/en-US/01-text.png" width="200" alt="Text: a question about a bus stop"></a>
 </p>
+
+[All five phone screenshots](docs/media/google-play/README.md#english-phone-screenshots) show the 0.3.1 candidate offline with Mozilla. The speech examples use synthetic test speech and Whisper.
 
 **[Watch an offline conversation with sound · 24 seconds](docs/media/tencent/offline-conversation.mp4)**
 
-In the recording, Whisper recognizes “Turn to the right,” Tencent translates it into Russian, and Android reads the result aloud. The screenshots and video are from an earlier **Hy-MT2** build. The video uses recorded test speech on a disconnected emulator at original speed; it is not live microphone footage or a Hy-MT3 benchmark. [How it was captured](docs/media/tencent/README.md).
+In the recording, Whisper recognizes “Turn to the right,” Tencent translates it into Russian, and Android reads the result aloud. Only this video is from an earlier **Hy-MT2** build. The video uses recorded test speech on a disconnected emulator at original speed; it is not live microphone footage or a Hy-MT3 benchmark. [How it was captured](docs/media/tencent/README.md).
 
 ## First run
 
@@ -66,7 +69,7 @@ Chinese (Mainland Simplified Mandarin), Dutch, English, French, German, Hindi, I
 - **Tencent Hy-MT3** uses one multilingual model (**1.35 GB** over Wi-Fi). Conversation with Tencent targets **8 GiB RAM or more**. An installed, working Hy-MT2 remains usable until an explicit **Update model** succeeds. [Model identity and terms](engine-tencent/THIRD_PARTY.md) · [Update and verification details](docs/testing/verify-translator.md#tencent-specific-preparation-and-native-checks).
 - **Mozilla** downloads what it needs for the selected pair. It translates directly when English is one of the languages and through English otherwise. [Model provenance and terms](engine-mozilla/THIRD_PARTY.md).
 - **Whisper** is the default recognizer. Its shared Small INT8 download is about **375 MB** and needs additional installation space. Android on-device recognition is an alternative in Advanced settings and requires both recognition languages to be installed. [Android recognition service requirements](docs/EXTENSIBILITY.md#selected-recognition-and-request-local-routing).
-- **Speech output** uses installed offline voices from Android's default text-to-speech engine, or Piper voices for Russian and English. Recognition and speech output are separate choices. [Speech output details](docs/EXTENSIBILITY.md#selected-speech-output-and-truthful-timing).
+- **Speech output** uses installed offline voices from Android's default text-to-speech engine, or optional Piper voices for Russian (Denis) and US English (Joe). If you used Irina and Lessac in 0.3.0, prepare the new pair over Wi-Fi before going offline (126.4 MB). Keep enough free space for both pairs during the update. Recognition and speech output are separate choices. [Speech output details](docs/EXTENSIBILITY.md#selected-speech-output-and-truthful-timing).
 
 Models are not bundled in the APK. Opening the app, changing providers and translating never start model downloads.
 

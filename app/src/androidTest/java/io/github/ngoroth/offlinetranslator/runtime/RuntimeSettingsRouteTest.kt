@@ -162,7 +162,7 @@ class RuntimeSettingsRouteTest {
         field.assertTextContains(accepted).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Error))
         androidx.test.espresso.Espresso.closeSoftKeyboard()
         field.assertTextContains(accepted).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Error))
-        compose.onNodeWithTag(TranslationTestTags.TRANSLATE).assertIsNotEnabled()
+        compose.onNodeWithTag(TranslationTestTags.TRANSLATE).assertIsEnabled()
         compose.onNodeWithTag(TranslationTestTags.RETRY).assertDoesNotExist()
 
         val version = runtime.owners.ownershipVersion.value
@@ -171,11 +171,11 @@ class RuntimeSettingsRouteTest {
             runBlocking { runtime.settings.current().languagePair == initialPair.reverse() } &&
                 runtime.owners.ownershipVersion.value > version &&
                 compose.onAllNodesWithTag(TranslationTestTags.PROGRESS).fetchSemanticsNodes().isEmpty() &&
-                compose.onAllNodesWithTag(TranslationTestTags.TRANSLATE).fetchSemanticsNodes().isNotEmpty()
+                compose.onAllNodes(hasTestTag(TranslationTestTags.TRANSLATE) and isEnabled()).fetchSemanticsNodes().isNotEmpty()
         }
         field.performScrollTo().assertTextContains(accepted)
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Error))
-        compose.onNodeWithTag(TranslationTestTags.TRANSLATE).assertIsNotEnabled()
+        compose.onNodeWithTag(TranslationTestTags.TRANSLATE).assertIsEnabled()
         compose.onNodeWithTag(TranslationTestTags.RETRY).assertDoesNotExist()
 
         val competitor = object : RuntimeOwner {
@@ -191,17 +191,17 @@ class RuntimeSettingsRouteTest {
         }
         field.performScrollTo().assertTextContains(accepted)
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Error))
-        field.performTextReplacement("Ownerless accepted text")
-        field.assertTextContains("Ownerless accepted text")
+        field.performTextReplacement("Я не поеду на автобусе.")
+        field.assertTextContains("Я не поеду на автобусе.")
             .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Error))
         field.performTextReplacement("y".repeat(4097))
-        field.assertTextContains("Ownerless accepted text")
+        field.assertTextContains("Я не поеду на автобусе.")
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Error))
         androidx.test.espresso.Espresso.closeSoftKeyboard()
-        field.assertTextContains("Ownerless accepted text")
+        field.assertTextContains("Я не поеду на автобусе.")
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Error))
-        field.performTextReplacement("Ownerless accepted text")
-        field.assertTextContains("Ownerless accepted text")
+        field.performTextReplacement("Я не поеду на автобусе.")
+        field.assertTextContains("Я не поеду на автобусе.")
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Error))
         runBlocking {
             runtime.owners.release(competitor)
@@ -210,14 +210,15 @@ class RuntimeSettingsRouteTest {
         awaitTextCondition("Ownerless accepted input and validation reach the recreated owner") {
             compose.onAllNodesWithTag(TranslationTestTags.LANGUAGE_ERROR).fetchSemanticsNodes().isEmpty() &&
                 compose.onAllNodesWithTag(TranslationTestTags.PROGRESS).fetchSemanticsNodes().isEmpty() &&
-                compose.onAllNodesWithTag(TranslationTestTags.TRANSLATE).fetchSemanticsNodes().isNotEmpty()
+                compose.onAllNodes(hasTestTag(TranslationTestTags.TRANSLATE) and isEnabled()).fetchSemanticsNodes().isNotEmpty()
         }
-        field.performScrollTo().assertTextContains("Ownerless accepted text")
+        field.performScrollTo().assertTextContains("Я не поеду на автобусе.")
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Error))
-        compose.onNodeWithTag(TranslationTestTags.TRANSLATE).assertIsNotEnabled()
+        compose.onNodeWithTag(TranslationTestTags.TRANSLATE).assertIsEnabled()
         compose.onNodeWithTag(TranslationTestTags.RETRY).assertDoesNotExist()
-        field.performTextReplacement("Я не поеду на автобусе.")
+        clickTranslateAndWait("bus")
         field.assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Error))
+        field.performTextReplacement("Я еду на автобусе.")
         androidx.test.espresso.Espresso.closeSoftKeyboard()
         compose.onNodeWithTag(TranslationTestTags.TRANSLATE).assertIsEnabled()
         clickTranslateAndWait("bus")

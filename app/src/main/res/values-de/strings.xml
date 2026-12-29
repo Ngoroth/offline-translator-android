@@ -2,6 +2,10 @@
 <resources>
     <string name="app_name">Offline-Übersetzer</string>
     <string name="help_action">Hilfe</string>
+    <string name="help_about">Über die App</string>
+    <string name="help_privacy_policy">Datenschutzerklärung</string>
+    <string name="help_source_code">Quellcode</string>
+    <string name="help_licenses">Lizenzen</string>
     <string name="help_title">Hilfe</string>
     <string name="help_conversation">Wähle zwei Sprachen und starte das Gespräch. Sprecht abwechselnd, wenn das Mikrofon aktiv ist.</string>
     <string name="help_text">Wähle die Sprachen, gib deinen Text ein und tippe auf die Schaltfläche zum Übersetzen.</string>
@@ -176,8 +180,8 @@
     <string name="model_asr_whisper_en">Whisper tiny.en · Englisch · offline</string>
     <string name="model_asr_whisper_multilingual">Whisper tiny mehrsprachig · Englisch · offline</string>
     <string name="model_asr_whisper_small_multilingual">Whisper Small INT8 · mehrsprachig · offline</string>
-    <string name="model_tts_irina">Piper Irina medium · Russisch</string>
-    <string name="model_tts_lessac">Piper Lessac medium · Englisch</string>
+    <string name="model_tts_denis">Piper Denis medium · Russisch</string>
+    <string name="model_tts_joe">Piper Joe medium · Englisch</string>
     <string name="translation_verifying">Integrität des Übersetzungsmodells wird geprüft…</string>
     <string name="translation_loading">Lokale Übersetzung wird geladen und aufgewärmt…</string>
     <string name="speech_downloading">Sprachressourcen werden heruntergeladen…</string>
@@ -217,4 +221,5 @@
     <string name="listening_permission">Zum Starten Mikrofonzugriff erlauben.</string>
     <string name="listening_interrupted">Zuhören unterbrochen. Erneut starten.</string>
     <string name="listening_help">Lesen Sie die Übersetzung, während weitergesprochen wird. Beim Stoppen wird erfasste Sprache fertig übersetzt. Nur die neuesten Übersetzungen bleiben hier; nichts wird gespeichert oder vorgelesen.</string>
+    <string name="listening_finishing_translation">Die Übersetzung wird vor dem Öffnen der Einstellungen abgeschlossen…</string>
 </resources>

@@ -230,7 +230,7 @@ class TranslationScreenTest {
         show(TranslationUiState(modelStatus = ModelUiStatus.CHECKING))
 
         compose.onNodeWithTag(TranslationTestTags.PROGRESS).assertDoesNotExist()
-        compose.onNodeWithTag(TranslationTestTags.INPUT).assertIsNotEnabled()
+        compose.onNodeWithTag(TranslationTestTags.INPUT).assertIsEnabled()
         compose.onNodeWithTag(TranslationTestTags.PREPARE).assertDoesNotExist()
         compose.onNodeWithTag(TranslationTestTags.TRANSLATE).assertIsNotEnabled()
     }
@@ -269,7 +269,7 @@ class TranslationScreenTest {
                 compose.onNodeWithText(context.getString(label)).assertDoesNotExist()
             }
             compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)).assertDoesNotExist()
-            compose.onNodeWithTag(TranslationTestTags.INPUT).assertIsNotEnabled()
+            compose.onNodeWithTag(TranslationTestTags.INPUT).assertIsEnabled()
             val action = compose.onNodeWithTag(TranslationTestTags.TRANSLATE)
                 .assertIsDisplayed().assertHeightIsAtLeast(48.dp).assertIsNotEnabled()
             val actual = action.fetchSemanticsNode().boundsInRoot
@@ -356,10 +356,14 @@ class TranslationScreenTest {
         compose.onNodeWithTag(TranslationPreparationTestTags.PROGRESS).assertDoesNotExist()
     }
 
-    @Test fun downloadingAndTranslatingHaveProgressAndBlockActions() {
+    @Test fun downloadingAllowsEditingButTranslationBlocksIt() {
         val state = show(TranslationUiState(modelStatus = ModelUiStatus.DOWNLOADING))
         assertPreparationRange(null)
-        compose.onNodeWithTag(TranslationTestTags.INPUT).assertIsNotEnabled()
+        val input = compose.onNodeWithTag(TranslationTestTags.INPUT).assertIsEnabled()
+        input.performScrollTo().performTextReplacement("new text")
+        input.assertTextContains("new text")
+        androidx.test.espresso.Espresso.closeSoftKeyboard()
+        compose.onNodeWithTag(TranslationTestTags.TRANSLATE).assertDoesNotExist()
 
         compose.runOnIdle {
             state.value = TranslationUiState(
@@ -368,6 +372,7 @@ class TranslationScreenTest {
                 isTranslating = true,
             )
         }
+        input.assertIsNotEnabled()
         compose.onNodeWithTag(TranslationTestTags.PROGRESS).assertIsDisplayed()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo.Indeterminate))
         compose.onNodeWithTag(TranslationTestTags.TRANSLATE).assertIsNotEnabled()
@@ -516,7 +521,7 @@ class TranslationScreenTest {
             }
         }
         val action = compose.onNodeWithTag(TranslationTestTags.TRANSLATE)
-            .assertIsDisplayed().assertIsNotEnabled()
+            .assertIsDisplayed().assertIsEnabled()
         val actionBefore = action.fetchSemanticsNode().boundsInRoot
         val attributionBefore = assertAttributionAboveAction()
         val field = compose.onNodeWithTag(TranslationTestTags.INPUT)
@@ -882,7 +887,7 @@ class TranslationScreenTest {
         val current = mutableStateOf(state)
         compose.setContent {
             MaterialTheme {
-                TranslationScreen(current.value, {}, {}, {}, {}, {}, homeControls = {}, provider = TencentTranslationEngine.descriptor)
+                TranslationScreen(current.value, { current.value = current.value.copy(input = it) }, {}, {}, {}, {}, homeControls = {}, provider = TencentTranslationEngine.descriptor)
             }
         }
         return current

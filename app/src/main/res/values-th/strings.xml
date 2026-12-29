@@ -2,6 +2,10 @@
 <resources>
     <string name="app_name">แปลภาษาออฟไลน์</string>
     <string name="help_action">ช่วยเหลือ</string>
+    <string name="help_about">เกี่ยวกับแอป</string>
+    <string name="help_privacy_policy">นโยบายความเป็นส่วนตัว</string>
+    <string name="help_source_code">ซอร์สโค้ด</string>
+    <string name="help_licenses">ใบอนุญาต</string>
     <string name="help_title">ช่วยเหลือ</string>
     <string name="help_conversation">เลือกสองภาษาแล้วเริ่มสนทนา ผลัดกันพูดเมื่อไมโครโฟนทำงาน</string>
     <string name="help_text">เลือกภาษา ป้อนข้อความ แล้วแตะปุ่มแปล</string>
@@ -176,8 +180,8 @@
     <string name="model_asr_whisper_en">Whisper tiny.en · อังกฤษ · ออฟไลน์</string>
     <string name="model_asr_whisper_multilingual">Whisper tiny หลายภาษา · อังกฤษ · ออฟไลน์</string>
     <string name="model_asr_whisper_small_multilingual">Whisper Small INT8 · หลายภาษา · ออฟไลน์</string>
-    <string name="model_tts_irina">Piper Irina medium · รัสเซีย</string>
-    <string name="model_tts_lessac">Piper Lessac medium · อังกฤษ</string>
+    <string name="model_tts_denis">Piper Denis medium · รัสเซีย</string>
+    <string name="model_tts_joe">Piper Joe medium · อังกฤษ</string>
     <string name="translation_verifying">กำลังตรวจสอบความสมบูรณ์ของโมเดลแปล…</string>
     <string name="translation_loading">กำลังโหลดและเตรียมเครื่องแปลภายในอุปกรณ์…</string>
     <string name="speech_downloading">กำลังดาวน์โหลดทรัพยากรเสียงพูด…</string>
@@ -217,4 +221,5 @@
     <string name="listening_permission">อนุญาตให้ใช้ไมโครโฟนเพื่อเริ่ม</string>
     <string name="listening_interrupted">การฟังหยุดชะงัก โปรดเริ่มใหม่</string>
     <string name="listening_help">อ่านคำแปลขณะที่ผู้พูดยังพูดต่อ เมื่อหยุด ระบบจะแปลเสียงที่ได้รับแล้วให้เสร็จ แสดงเฉพาะคำแปลล่าสุดโดยไม่บันทึกหรืออ่านออกเสียง</string>
+    <string name="listening_finishing_translation">กำลังแปลให้เสร็จก่อนเปิดการตั้งค่า…</string>
 </resources>

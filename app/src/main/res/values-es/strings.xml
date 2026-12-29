@@ -2,6 +2,10 @@
 <resources>
     <string name="app_name">Traductor sin conexión</string>
     <string name="help_action">Ayuda</string>
+    <string name="help_about">Acerca de la aplicación</string>
+    <string name="help_privacy_policy">Política de privacidad</string>
+    <string name="help_source_code">Código fuente</string>
+    <string name="help_licenses">Licencias</string>
     <string name="help_title">Ayuda</string>
     <string name="help_conversation">Elige dos idiomas e inicia la conversación. Hablad por turnos cuando el micrófono esté activo.</string>
     <string name="help_text">Elige los idiomas, escribe el texto y pulsa el botón de traducción.</string>
@@ -176,8 +180,8 @@
     <string name="model_asr_whisper_en">Whisper tiny.en · inglés · sin conexión</string>
     <string name="model_asr_whisper_multilingual">Whisper tiny multilingüe · inglés · sin conexión</string>
     <string name="model_asr_whisper_small_multilingual">Whisper Small INT8 · multilingüe · sin conexión</string>
-    <string name="model_tts_irina">Piper Irina medium · ruso</string>
-    <string name="model_tts_lessac">Piper Lessac medium · inglés</string>
+    <string name="model_tts_denis">Piper Denis medium · ruso</string>
+    <string name="model_tts_joe">Piper Joe medium · inglés</string>
     <string name="translation_verifying">Verificando la integridad del modelo de traducción…</string>
     <string name="translation_loading">Cargando y preparando la traducción local…</string>
     <string name="speech_downloading">Descargando recursos de voz…</string>
@@ -217,4 +221,5 @@
     <string name="listening_permission">Permite el acceso al micrófono para empezar.</string>
     <string name="listening_interrupted">Escucha interrumpida. Vuelve a empezar.</string>
     <string name="listening_help">Lee la traducción mientras la persona sigue hablando. Al parar se termina de traducir lo recibido. Solo quedan aquí las traducciones recientes; no se guardan ni se leen en voz alta.</string>
+    <string name="listening_finishing_translation">Terminando la traducción antes de abrir los ajustes…</string>
 </resources>

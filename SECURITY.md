@@ -1,7 +1,9 @@
 # Security policy
 
-This is a development repository with no supported production release series or
-committed security response schedule.
+Include the Android version, app version and installation source in a private
+report. Distinguish a published build from a test build or local checkout.
+See [published releases](https://github.com/Ngoroth/offline-translator-android/releases)
+for version information. There is no committed security response schedule.
 
 ## Private vulnerability reporting
 
@@ -26,7 +28,7 @@ does not guarantee safe diagnostic logs. Do not publish raw logcat, bugreports,
 device dumps or real conversation recordings; use synthetic reproductions and
 review/redact necessary excerpts locally.
 
-Whisper and Tencent process locally after explicit model preparation. Optional
+Whisper, Mozilla, Tencent and Piper process locally after model preparation. Optional
 Android recognition and System speech output use installed services with their
 own privacy terms. Android recognition's offline request relies on the selected
 service honoring it; it is not independent no-network attestation. See the

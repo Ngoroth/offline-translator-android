@@ -2,6 +2,10 @@
 <resources>
     <string name="app_name">Traducteur hors connexion</string>
     <string name="help_action">Aide</string>
+    <string name="help_about">À propos</string>
+    <string name="help_privacy_policy">Politique de confidentialité</string>
+    <string name="help_source_code">Code source</string>
+    <string name="help_licenses">Licences</string>
     <string name="help_title">Aide</string>
     <string name="help_conversation">Choisissez deux langues et démarrez la conversation. Parlez à tour de rôle quand le microphone est actif.</string>
     <string name="help_text">Choisissez les langues, saisissez votre texte et appuyez sur le bouton de traduction.</string>
@@ -176,8 +180,8 @@
     <string name="model_asr_whisper_en">Whisper tiny.en · anglais · hors connexion</string>
     <string name="model_asr_whisper_multilingual">Whisper tiny multilingue · anglais · hors connexion</string>
     <string name="model_asr_whisper_small_multilingual">Whisper Small INT8 · multilingue · hors connexion</string>
-    <string name="model_tts_irina">Piper Irina medium · russe</string>
-    <string name="model_tts_lessac">Piper Lessac medium · anglais</string>
+    <string name="model_tts_denis">Piper Denis medium · russe</string>
+    <string name="model_tts_joe">Piper Joe medium · anglais</string>
     <string name="translation_verifying">Vérification de l’intégrité du modèle de traduction…</string>
     <string name="translation_loading">Chargement et préchauffage de la traduction locale…</string>
     <string name="speech_downloading">Téléchargement des ressources vocales…</string>
@@ -217,4 +221,5 @@
     <string name="listening_permission">Autorisez le micro pour commencer.</string>
     <string name="listening_interrupted">Écoute interrompue. Recommencez.</string>
     <string name="listening_help">Lisez la traduction pendant que la personne parle. À l’arrêt, la parole déjà reçue est traduite. Seules les traductions récentes restent ici, sans enregistrement ni lecture à voix haute.</string>
+    <string name="listening_finishing_translation">Fin de la traduction avant l’ouverture des paramètres…</string>
 </resources>

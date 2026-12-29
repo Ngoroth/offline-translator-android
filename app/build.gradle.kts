@@ -7,6 +7,8 @@ plugins {
 
 val licenseAssets = layout.buildDirectory.dir("generated/licenseAssets")
 val generateLicenseAssets = tasks.register<Sync>("generateLicenseAssets") {
+    from(rootProject.layout.projectDirectory.file("docs/privacy-policy.md"))
+    from(layout.projectDirectory.file("src/main/privacy/privacy-policy-ru.md"))
     from(rootProject.layout.projectDirectory.file("LICENSE"))
     from(rootProject.layout.projectDirectory.file("THIRD_PARTY_NOTICES.md"))
     from(rootProject.layout.projectDirectory.dir("LICENSES")) { into("LICENSES") }
@@ -89,8 +91,8 @@ android {
         applicationId = "io.github.ngoroth.offlinetranslator"
         minSdk = 34
         targetSdk = 36
-        versionCode = 10
-        versionName = "0.3.0"
+        versionCode = 11
+        versionName = "0.3.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += setOf("arm64-v8a", "x86_64") }
     }
@@ -109,7 +111,10 @@ android {
         }
     }
 
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

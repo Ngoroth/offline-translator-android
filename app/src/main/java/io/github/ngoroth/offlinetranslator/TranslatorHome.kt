@@ -59,13 +59,23 @@ internal fun TranslatorHome(
     val settingsState by settingsVm.state.collectAsStateWithLifecycle()
     var mode by rememberSaveable { mutableStateOf(HomeMode.Conversation) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
+    var listeningSettingsRequested by remember(mode) { mutableStateOf(false) }
     var advancedSettingsOpen by rememberSaveable { mutableStateOf(false) }
     var languageChanging by remember { mutableStateOf(false) }
     var surfaceVersion by remember { mutableLongStateOf(0L) }
     fun canChangeSurface() = !languageChanging && !runtime.owners.artifactUpdateReserved.value
+    var interfaceLanguageError by remember { mutableStateOf(false) }
+    fun openSettings(advanced: Boolean) {
+        if (!canChangeSurface() || settingsOpen) return
+        surfaceVersion++
+        interfaceLanguageError = false
+        advancedSettingsOpen = advanced
+        settingsVm.beginEditing()
+        settingsOpen = true
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { listeningSettingsRequested = false }
     val configuration = LocalConfiguration.current
     val interfaceLanguage = remember(context, configuration) { InterfaceLanguage.current(context) }
-    var interfaceLanguageError by remember { mutableStateOf(false) }
     LifecycleEventEffect(Lifecycle.Event.ON_START) {
         if (settingsOpen) settingsVm.refreshRecognitionServices()
     }
@@ -85,12 +95,8 @@ internal fun TranslatorHome(
             }
         },
         onOpenSettings = {
-            if (!canChangeSurface()) return@TranslatorHomeLayout
-            surfaceVersion++
-            interfaceLanguageError = false
-            advancedSettingsOpen = false
-            settingsVm.beginEditing()
-            settingsOpen = true
+            if (mode == HomeMode.Listening && canChangeSurface()) listeningSettingsRequested = true
+            else openSettings(advanced = false)
         },
         conversationContent = { homeControls ->
             ConversationRoute(
@@ -105,28 +111,22 @@ internal fun TranslatorHome(
                 screenAwake = screenAwake,
                 isActiveSurface = { mode == HomeMode.Conversation && !settingsOpen },
                 surfaceVersion = { surfaceVersion },
-                onOpenAdvancedSettings = {
-                    if (!canChangeSurface()) return@ConversationRoute
-                    surfaceVersion++
-                    interfaceLanguageError = false
-                    advancedSettingsOpen = true
-                    settingsVm.beginEditing()
-                    settingsOpen = true
-                },
+                onOpenAdvancedSettings = { openSettings(advanced = true) },
                 delegateDecorators = delegateDecorators,
             )
         },
         listeningContent = {
             io.github.ngoroth.offlinetranslator.listening.ListeningRoute(runtime, listeningCaptureFactory, screenAwake,
                 visible = !settingsOpen, isActiveSurface = { mode == HomeMode.Listening && !settingsOpen },
-                onLanguageTransitionChanged = { languageChanging = it }, onOpenSettings = {
-                    if (canChangeSurface()) {
-                        surfaceVersion++
-                        advancedSettingsOpen = true
-                        settingsVm.beginEditing()
-                        settingsOpen = true
-                    }
-                })
+                onLanguageTransitionChanged = { languageChanging = it },
+                onOpenSettings = { openSettings(advanced = true) },
+                settingsRequested = listeningSettingsRequested,
+                onCancelSettings = { listeningSettingsRequested = false },
+                onSettingsReady = {
+                    listeningSettingsRequested = false
+                    openSettings(advanced = false)
+                },
+            )
         },
         textContent = { homeControls ->
             TranslationRoute(homeControls = homeControls, onLanguageTransitionChanged = { languageChanging = it },

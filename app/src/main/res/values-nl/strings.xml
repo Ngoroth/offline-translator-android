@@ -2,6 +2,10 @@
 <resources>
     <string name="app_name">Offline vertaler</string>
     <string name="help_action">Help</string>
+    <string name="help_about">Over de app</string>
+    <string name="help_privacy_policy">Privacybeleid</string>
+    <string name="help_source_code">Broncode</string>
+    <string name="help_licenses">Licenties</string>
     <string name="help_title">Help</string>
     <string name="help_conversation">Kies twee talen en start het gesprek. Spreek om de beurt als de microfoon actief is.</string>
     <string name="help_text">Kies de talen, voer je tekst in en tik op de vertaalknop.</string>
@@ -176,8 +180,8 @@
     <string name="model_asr_whisper_en">Whisper tiny.en · Engels · offline</string>
     <string name="model_asr_whisper_multilingual">Whisper tiny meertalig · Engels · offline</string>
     <string name="model_asr_whisper_small_multilingual">Whisper Small INT8 · meertalig · offline</string>
-    <string name="model_tts_irina">Piper Irina medium · Russisch</string>
-    <string name="model_tts_lessac">Piper Lessac medium · Engels</string>
+    <string name="model_tts_denis">Piper Denis medium · Russisch</string>
+    <string name="model_tts_joe">Piper Joe medium · Engels</string>
     <string name="settings_recognition_service">Spraakherkenningsservice</string>
     <string name="recognition_service_on_device">Android-service op het apparaat</string>
     <string name="conversation_recognition_incompatible_service">De geselecteerde spraakherkenningsservice is niet gekwalificeerd voor offline gesprekken. Kies een compatibele service in de geavanceerde instellingen.</string>
@@ -217,4 +221,5 @@
     <string name="listening_permission">Sta microfoontoegang toe om te beginnen.</string>
     <string name="listening_interrupted">Luisteren onderbroken. Start opnieuw.</string>
     <string name="listening_help">Lees de vertaling terwijl de spreker doorgaat. Bij stoppen wordt ontvangen spraak nog vertaald. Alleen recente vertalingen blijven hier; niets wordt opgeslagen of voorgelezen.</string>
+    <string name="listening_finishing_translation">De vertaling wordt voltooid voordat de instellingen openen…</string>
 </resources>

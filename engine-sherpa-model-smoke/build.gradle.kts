@@ -11,6 +11,9 @@ plugins {
     alias(libs.plugins.compose.compiler)
 }
 
+// The shared Help dialog reads the same bundled documents as the production app.
+tasks.matching { it.name == "preBuild" }.configureEach { dependsOn(":app:generateLicenseAssets") }
+
 val generateEvaluationUi = tasks.register<EvaluationSourceSync>("generateEvaluationUi") {
     from(rootProject.file("app/src/main/java")) {
         include("io/github/ngoroth/offlinetranslator/translation/TranslationScreen.kt", "io/github/ngoroth/offlinetranslator/translation/TranslationUiState.kt",
@@ -91,7 +94,13 @@ android {
         clear()
         add(canonicalSmoke.asFile.absolutePath)
     }
-    buildFeatures { compose = true }
+    sourceSets.getByName("main").assets.directories.add(
+        project(":app").layout.buildDirectory.dir("generated/licenseAssets").get().asFile.absolutePath
+    )
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
 }
 
 dependencies {

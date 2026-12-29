@@ -253,7 +253,7 @@ class SettingsValidatorTest {
             if (wrongRole) {
                 for (index in 0 until models.length()) {
                     val model = models.getJSONObject(index)
-                    if (model.getString("id") == "tts-ru-piper-irina-medium") {
+                    if (model.getString("id") == "tts-ru-piper-denis-medium") {
                         model.put("id", WhisperConversationRecognitionEngine.MODEL_ID)
                     }
                 }

@@ -9,8 +9,8 @@ data class TextRuntimeConfig(val pair: LanguagePair, val engineId: String)
 
 object RecommendedConversationVoices {
     fun modelId(language: LanguageId): String? = when (language) {
-        LanguageCatalog.RUSSIAN -> "tts-ru-piper-irina-medium"
-        LanguageCatalog.ENGLISH -> "tts-en-piper-lessac-medium"
+        LanguageCatalog.RUSSIAN -> "tts-ru-piper-denis-medium"
+        LanguageCatalog.ENGLISH -> "tts-en-piper-joe-medium"
         else -> null
     }
 }

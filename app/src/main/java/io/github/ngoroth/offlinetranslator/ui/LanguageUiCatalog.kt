@@ -41,8 +41,8 @@ internal fun speechModelName(id: String, fallback: String): String {
         "asr-en-whisper-tiny.en" -> R.string.model_asr_whisper_en
         "asr-en-whisper-tiny" -> R.string.model_asr_whisper_multilingual
         "asr-whisper-small-multilingual-int8" -> R.string.model_asr_whisper_small_multilingual
-        "tts-ru-piper-irina-medium" -> R.string.model_tts_irina
-        "tts-en-piper-lessac-medium" -> R.string.model_tts_lessac
+        "tts-ru-piper-denis-medium" -> R.string.model_tts_denis
+        "tts-en-piper-joe-medium" -> R.string.model_tts_joe
         else -> return fallback
     }
     return stringResource(resource)

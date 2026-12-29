@@ -220,6 +220,15 @@ owner grant of exclusive, disposable emulator use may waive restoration and perm
 RAM/state changes; record the actual configuration and do not extend that grant
 to host backups, another worktree, release keys or another device.
 
+## 0.3.1 regression checks
+
+Use the prerequisites above and the installation procedure below. Record the build type, version, device, network state and result for each check. A debug run does not qualify an optimized distribution build.
+
+- **Text:** edit while the model is preparing. With an accepted input and translation, try pasting enough to exceed 4,096 UTF-16 units. Keep the previous input and result, show the limit and allow translation without another edit once ready. Include 4,096 and 4,097 units and a route recreation.
+- **Listening:** use fixed speech and open Settings while a translation is pending. Capture must stop. Cancel the transition and confirm the translation still arrives. Repeat after Stop, allow Settings to open, change direction and verify the completed result on return. Confirm that Text and Conversation still share their own pair.
+- **Help:** in airplane mode open the policy in English and Russian. From Licenses follow the first project license link in Third-party notices and return to the referring page. Open a Mozilla license and a nested Tencent license. No browser or network should be needed. `TranslatorHelpTest.privacyAndLicensesOpenOfflineEvenWithoutProvider` exercises these paths.
+- **Piper upgrade:** on an approved test installation of 0.3.0 with Irina and Lessac, record the prepared translation, Whisper and VAD resources. Update in place with a matching signature; do not clear app data. Before preparing both new voices, check that old files do not count as ready. Interrupt preparation after one new voice. Both old packages should remain. Resume over Wi-Fi and verify Russian Denis and English Joe after a restart offline. Confirm that the old unmodified voice directories and pointers are gone and unrelated resources remain usable. On a disposable debug fixture only, repeat with an unexpected member in one old directory. That directory and its pointer must remain intact.
+
 ## Install and prepare explicitly
 
 Run commands from the repository root in PowerShell:
@@ -491,7 +500,7 @@ missing resources after opting in must fail, not become skipped success.
 
 This procedure exercises **Conversation**, not Listening. It uses fixed PCM through
 `openPcm`, production Silero, Whisper Small INT8, Tencent Hy-MT3-1.8B Q4_K_M,
-Piper (RU Irina, EN Lessac), AudioTrack and Compose. Use RU/EN, 700 ms silence
+Piper (RU Denis, EN Joe), AudioTrack and Compose. Use RU/EN, 700 ms silence
 and 100% speed. No download, fallback, transcript injection or prerecorded answer.
 A request boundary does not end a turn. The limits apply to waiting audio and
 available text space, not cumulative speaking time. Only fixed QA material may
@@ -1070,8 +1079,11 @@ Record the SHA-256 of each APK, install them on the isolated offline emulator,
 and confirm the installed identities. Use the package
 `io.github.ngoroth.offlinetranslator.modelsmoke` and runner
 `io.github.ngoroth.offlinetranslator.modelsmoke.test/io.github.ngoroth.offlinetranslator.modelsmoke.EvaluationInstrumentation`.
-Stage the three Whisper Small INT8 packages and complete RU Irina/EN Lessac
-package trees, each under its catalog package ID. Verify file sizes and SHA-256
+Stage the three Whisper Small INT8 packages and complete RU Denis/EN Joe
+package trees, each under its catalog package ID. For `rawWithMetadata`, verify the
+download against `archiveSha256`, append the decoded `suffixHex` bytes to the ONNX
+file, and write `sidecarText` as UTF-8 without a BOM or newline conversion to
+`tokens.txt`. Do not use the old Sherpa evaluation archives for these two voices. Verify file sizes and SHA-256
 against `engine-sherpa/src/main/assets/speech-models.json`. Use a binary
 subprocess stdin stream to `adb -s emulator-5554 exec-in run-as
 io.github.ngoroth.offlinetranslator.modelsmoke tar -xf - -C files/<owned-input>`

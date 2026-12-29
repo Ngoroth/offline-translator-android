@@ -7,6 +7,7 @@ import io.github.ngoroth.offlinetranslator.runtime.*
 import io.github.ngoroth.offlinetranslator.speech.AndroidConversationRecognitionEngine
 import io.github.ngoroth.offlinetranslator.speech.AndroidRecognitionDataInstallRequest
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
 
 /** Mounted screen only; no saved state or Activity reference. Revocation precedes asynchronous release. */
 internal class ListeningViewModel(private val runtime: AppRuntime, private val fresh: () -> Boolean) {
@@ -103,6 +104,18 @@ internal class ListeningViewModel(private val runtime: AppRuntime, private val f
         if (available() && !selected.pipeline.start(selected.pair)) confirmed = false
     }
     fun stop() = action { it.pipeline.stop() }
+    suspend fun finishForSettings() {
+        val selected = owner ?: return
+        // A Start may be preparing recognition, or a user Stop may already be flushing.
+        if (ready || selected.isBusy) operation?.join()
+        if (!available() || !selected.pipeline.state.value.sessionActive) return
+        if (selected.pipeline.state.value.captureActive) {
+            stop()
+            operation?.join()
+        }
+        selected.pipeline.state.first { !it.sessionActive }
+    }
+
     fun installer(launch: (AndroidRecognitionDataInstallRequest) -> Boolean) = action { selected ->
         if (selected.isBusy) return@action
         val service = selected.recognition as? AndroidConversationRecognitionEngine ?: return@action

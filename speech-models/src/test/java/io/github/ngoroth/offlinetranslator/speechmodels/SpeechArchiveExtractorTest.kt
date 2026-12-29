@@ -184,6 +184,25 @@ class SpeechArchiveExtractorTest {
         assertTrue(staging.list().isNullOrEmpty())
     }
 
+    @Test fun rawModelAndTokenTableMustMatchTheirIndependentInstalledDigests() {
+        val bytes = "weights".toByteArray()
+        val archive = temporary.newFile().apply { writeBytes(bytes) }
+        val tokens = "ɑ 1\n"
+        val model = pkg(bytes).copy(
+            format = "rawWithMetadata", archiveBytes = bytes.size.toLong(), suffixHex = "00ff", sidecarText = tokens,
+            files = listOf(pkg(bytes + byteArrayOf(0, -1)).files.single(),
+                pkg(tokens.toByteArray()).files.single().copy(path = "tokens.txt")),
+        )
+        val extractor = SpeechArchiveExtractor()
+        val staging = temporary.newFolder()
+        extractor.extract(model, archive, staging)
+        assertArrayEquals(bytes + byteArrayOf(0, -1), File(staging, "model.onnx").readBytes())
+        assertEquals(tokens, File(staging, "tokens.txt").readText())
+        for (broken in listOf(model.copy(suffixHex = "00fe"), model.copy(sidecarText = "ɑ 2\n"))) {
+            assertThrows(IllegalArgumentException::class.java) { extractor.extract(broken, archive, temporary.newFolder()) }
+        }
+    }
+
     private fun tar(vararg files: Pair<String, ByteArray>): File {
         val archive = temporary.newFile("archive-${System.nanoTime()}.tar.bz2")
         BZip2CompressorOutputStream(archive.outputStream()).use { compressed ->

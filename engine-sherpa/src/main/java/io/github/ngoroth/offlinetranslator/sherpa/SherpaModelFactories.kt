@@ -202,7 +202,7 @@ object SherpaModelFactories {
             options.writeText("EnableCpuMemArena=0\n")
             config.model.provider = "cpu:${options.absolutePath}"
             currentCoroutineContext().ensureActive()
-            openPiperVoice(config, speed)
+            openPiperVoice(config, speed, vowelClusters = true)
         } finally {
             options.delete()
         }
@@ -214,13 +214,13 @@ object SherpaModelFactories {
         val speed = synthesisSpeed(speedPercent)
         val config = ttsConfig(definition, paths)
         PiperPhonemizer.initialize(context)
-        return openPiperVoice(config, speed)
+        return openPiperVoice(config, speed, vowelClusters = false)
     }
 
-    private fun openPiperVoice(config: OfflineTtsConfig, speed: Float): PiperVoice {
+    private fun openPiperVoice(config: OfflineTtsConfig, speed: Float, vowelClusters: Boolean): PiperVoice {
         val native = OfflineTts(config = config)
         return try {
-            PiperVoice(native, speed)
+            PiperVoice(native, speed, vowelClusters)
         } catch (failure: Throwable) {
             native.release()
             throw failure
@@ -233,10 +233,7 @@ object SherpaModelFactories {
     }
 
     private suspend fun resolveFiles(store: SpeechModelStore, definition: SpeechModelDefinition): Map<SpeechModelRef, String> {
-        val refs = when (val adapter = definition.adapter) {
-            is SherpaSpeechModelAdapter.PiperVits -> listOf(adapter.model, adapter.tokens)
-            else -> definition.requiredRefs
-        }
+        val refs = definition.requiredRefs
         val paths = HashMap<SpeechModelRef, String>(refs.size)
         for (ref in refs) paths[ref] = store.modelFile(ref.packageId, ref.path).absolutePath
         return paths

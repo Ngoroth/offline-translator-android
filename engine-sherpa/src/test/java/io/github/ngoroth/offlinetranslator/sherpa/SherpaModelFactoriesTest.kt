@@ -91,7 +91,7 @@ class SherpaModelFactoriesTest {
     }
 
     @Test fun selectedPiperVoicesPreserveSynthesisAndOutputBoundsWithNormalizedSpeed() {
-        for (id in listOf("tts-ru-piper-irina-medium", "tts-en-piper-lessac-medium")) {
+        for (id in listOf("tts-ru-piper-denis-medium", "tts-en-piper-joe-medium")) {
             val definition = catalog().model(id)
             val adapter = definition.adapter as SherpaSpeechModelAdapter.PiperVits
             val config = SherpaModelFactories.ttsConfig(definition, ::path)
@@ -99,8 +99,8 @@ class SherpaModelFactoriesTest {
             assertEquals(path(adapter.tokens), config.model.vits.tokens)
             assertEquals("", config.model.vits.dataDir) // Sherpa no longer provides the Piper text front end.
             assertEquals("", config.model.vits.lexicon)
-            assertEquals(.667f, config.model.vits.noiseScale, 0f)
-            assertEquals(.8f, config.model.vits.noiseScaleW, 0f)
+            assertEquals(.5f, config.model.vits.noiseScale, 0f)
+            assertEquals(.333f, config.model.vits.noiseScaleW, 0f)
             assertEquals(1f, config.model.vits.lengthScale, 0f)
             assertEquals(2, config.model.numThreads)
             assertEquals("cpu", config.model.provider)

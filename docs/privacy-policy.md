@@ -1,6 +1,6 @@
 # Privacy Policy — Offline Translator
 
-Last updated: 10 November 2026
+Last updated: 28 December 2026
 
 ## About this policy
 
@@ -10,11 +10,11 @@ This policy describes Offline Translator with local Tencent Hy-MT3 or Mozilla tr
 
 ## Voice and text processing
 
-The app uses the text you enter and, when you start a conversation and grant microphone permission, the speech captured by the microphone to provide recognition, translation and optional speech output.
+The app uses the text you enter and, when you start Conversation or Listening and grant microphone permission, the speech captured by the microphone to provide recognition, translation and optional speech output.
 
-Translation runs on your device using downloaded models. The default Whisper speech recognizer also runs on your device. Using these local models does not send your audio, recognized speech, entered text or translations to the developer, Tencent or OpenAI. We do not use your conversations to train models.
+Translation runs on your device using downloaded models. The default Whisper speech recognizer also runs on your device. Using these local models does not send your audio, recognized speech, entered text or translations to the developer, Mozilla, Tencent or OpenAI. We do not use your conversations to train models.
 
-The app does not create a saved conversation history or save microphone recordings as audio files. Conversation text and translation results are held in app memory to display and process the current interaction; they are not stored as a persistent transcript. The developer cannot access this local content remotely.
+The app does not create a saved conversation history or save microphone recordings as audio files. Conversation and Listening transcripts, entered text and translation results are held in app memory to display and process the current interaction; they are not stored as a persistent transcript. The developer cannot access this local content remotely.
 
 Microphone access is not needed for text translation. You can revoke microphone permission in Android Settings at any time.
 
@@ -28,12 +28,14 @@ Android speech services are installed and managed separately from this app. Thei
 
 Internet access is used to download the models needed for offline operation. Once the required models and voices are installed, local recognition and translation can work without an internet connection.
 
-Tencent model downloads require an explicit Prepare or Update model action on validated Wi-Fi. Launch and local translation do not initiate a model download. Updating the translation model does not access the microphone or download voice or recognition resources.
+Preparing resources uses Wi-Fi. Tencent model downloads require an explicit Prepare or Update model action on validated Wi-Fi. Launch and local translation do not initiate a model download. Updating the translation model does not access the microphone or download voice or recognition resources.
 
-Model files are downloaded over HTTPS from Hugging Face, GitHub and their file-delivery providers. These services receive the network information needed to handle a download, including your IP address, the requested file and standard connection information. The app does not include conversation text or microphone audio in model-download requests.
+Model files are downloaded over HTTPS from Hugging Face, GitHub and their file-delivery providers. Mozilla translation files come from Google Cloud Storage (storage.googleapis.com) and Mozilla (firefox-settings-attachments.cdn.mozilla.net). These services receive the network information needed to handle a download, including your IP address, the requested file and standard connection information. The app does not include conversation text or microphone audio in model-download requests.
 
 These services handle their own request records under their respective policies:
 
+- [Mozilla Privacy Policy](https://www.mozilla.org/privacy/)
+- [Google Privacy Policy](https://policies.google.com/privacy)
 - [Hugging Face Privacy Policy](https://huggingface.co/privacy)
 - [GitHub Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-privacy-statement)
 

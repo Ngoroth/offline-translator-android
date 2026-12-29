@@ -98,8 +98,8 @@ class RuntimeConfigurationTest {
 
         val piper = settings.copy(speechOutputBackend = SpeechOutputBackend.PIPER).conversationConfig()
         assertEquals(SpeechRecognitionBackend.SYSTEM_OFFLINE, piper.speechRecognitionBackend)
-        assertEquals("tts-en-piper-lessac-medium", piper.ttsModelIds[LanguageCatalog.ENGLISH])
-        assertEquals("tts-ru-piper-irina-medium", piper.ttsModelIds[LanguageCatalog.RUSSIAN])
+        assertEquals("tts-en-piper-joe-medium", piper.ttsModelIds[LanguageCatalog.ENGLISH])
+        assertEquals("tts-ru-piper-denis-medium", piper.ttsModelIds[LanguageCatalog.RUSSIAN])
     }
 
     @Test fun whisperRoutesEitherParticipantWithoutChangingSystemServiceChoice() {
@@ -116,8 +116,8 @@ class RuntimeConfigurationTest {
         assertEquals(settings.speechRecognitionService, config.speechRecognitionService)
         val piper = settings.copy(languagePair = LanguagePair(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH),
             speechOutputBackend = SpeechOutputBackend.PIPER).conversationConfig()
-        assertEquals(mapOf(LanguageCatalog.RUSSIAN to "tts-ru-piper-irina-medium",
-            LanguageCatalog.ENGLISH to "tts-en-piper-lessac-medium"), piper.ttsModelIds)
+        assertEquals(mapOf(LanguageCatalog.RUSSIAN to "tts-ru-piper-denis-medium",
+            LanguageCatalog.ENGLISH to "tts-en-piper-joe-medium"), piper.ttsModelIds)
     }
 
     @Test fun unknownSelectionsRemainPersistableButInvalidNumericSnapshotCannotRun() {

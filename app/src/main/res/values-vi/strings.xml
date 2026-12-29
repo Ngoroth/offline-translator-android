@@ -2,6 +2,10 @@
 <resources>
     <string name="app_name">Dịch ngoại tuyến</string>
     <string name="help_action">Trợ giúp</string>
+    <string name="help_about">Giới thiệu ứng dụng</string>
+    <string name="help_privacy_policy">Chính sách quyền riêng tư</string>
+    <string name="help_source_code">Mã nguồn</string>
+    <string name="help_licenses">Giấy phép</string>
     <string name="help_title">Trợ giúp</string>
     <string name="help_conversation">Chọn hai ngôn ngữ và bắt đầu cuộc trò chuyện. Lần lượt nói khi micrô hoạt động.</string>
     <string name="help_text">Chọn ngôn ngữ, nhập văn bản rồi nhấn nút dịch.</string>
@@ -176,8 +180,8 @@
     <string name="model_asr_whisper_en">Whisper tiny.en · tiếng Anh · ngoại tuyến</string>
     <string name="model_asr_whisper_multilingual">Whisper tiny multilingual · tiếng Anh · ngoại tuyến</string>
     <string name="model_asr_whisper_small_multilingual">Whisper Small INT8 · đa ngôn ngữ · ngoại tuyến</string>
-    <string name="model_tts_irina">Piper Irina medium · tiếng Nga</string>
-    <string name="model_tts_lessac">Piper Lessac medium · tiếng Anh</string>
+    <string name="model_tts_denis">Piper Denis medium · tiếng Nga</string>
+    <string name="model_tts_joe">Piper Joe medium · tiếng Anh</string>
     <string name="translation_verifying">Đang kiểm tra tính toàn vẹn của mô hình dịch…</string>
     <string name="translation_loading">Đang tải và khởi động mô hình dịch cục bộ…</string>
     <string name="speech_downloading">Đang tải tài nguyên giọng nói…</string>
@@ -217,4 +221,5 @@
     <string name="listening_permission">Cho phép dùng micrô để bắt đầu.</string>
     <string name="listening_interrupted">Phiên nghe bị gián đoạn. Hãy bắt đầu lại.</string>
     <string name="listening_help">Đọc bản dịch khi người nói tiếp tục. Khi dừng, phần lời nói đã nhận vẫn được dịch hết. Chỉ các bản dịch gần đây còn hiển thị; không lưu hay đọc thành tiếng.</string>
+    <string name="listening_finishing_translation">Đang hoàn tất bản dịch trước khi mở phần cài đặt…</string>
 </resources>
