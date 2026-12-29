@@ -733,7 +733,7 @@ class ConversationSpeechContinuityTest {
                 override fun offerPendingSegment(startSample: Long, segment: SpeechSegment): Boolean {
                     val current = current()
                     return synchronized(current) {
-                        check(current.pending == null && current.case.early != false && current.case.extended)
+                        check(current.pending == null && current.case.early != false)
                         val kind = if (current.emissions.isEmpty()) "single" else "suffix"
                         val part = Emission(kind, current.emissions.size, Math.toIntExact(startSample),
                             current.input.read, System.nanoTime(), listOf(segment))

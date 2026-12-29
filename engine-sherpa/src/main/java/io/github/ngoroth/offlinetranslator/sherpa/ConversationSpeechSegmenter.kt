@@ -21,6 +21,8 @@ internal class ConversationSpeechSegmenter(
         fun compute(window: FloatArray): Float
     }
 
+    // The first negative frame is not counted toward the short silence setting.
+    private val shortDecision = FRAME + (silenceSamples + FRAME - 1) / FRAME * FRAME
     private val negativeThreshold = maxOf(0.01f, threshold - 0.15f)
     private val window = FloatArray(WINDOW)
     private val pcm = ShortArray(MAX_SPEECH + PRE_ROLL + EXTENDED_SILENCE + 2 * FRAME)
@@ -130,6 +132,16 @@ internal class ConversationSpeechSegmenter(
             } else if (quiet - FRAME >= silenceSamples) {
                 // The native short endpoint counts from the END of the first quiet frame.
                 return finish(tail - silenceSamples, listener, short = true)
+            } else if (!pendingAttempted && listener.supportsJoinedRecognition && base <= speechStart) {
+                // The next score needs one frame of lookahead, already in pcm. Predict only
+                // the earliest endpoint, and never change the reader's live samples.
+                val end = quietStart + shortDecision - silenceSamples
+                if (end + POST_ROLL <= base + size && shortDecision - quiet <= SHORT_PENDING_LEAD &&
+                    listener.canRecognizePendingSegment()) {
+                    val samples = pcm.copyOf((end + POST_ROLL - base).toInt())
+                    normalizeShortSpeech(samples, end)
+                    offerPendingSegment(SpeechSegment.fromPcm(samples), listener)
+                }
             }
         }
 
@@ -181,7 +193,10 @@ internal class ConversationSpeechSegmenter(
         // trim or move it here: a positive frame can still extend the turn or create a cut.
         val end = quietStart + POST_ROLL
         if (end - base > SpeechSegment.MAX_SAMPLE_COUNT || !listener.canRecognizePendingSegment()) return
-        val pending = segment(end)
+        offerPendingSegment(segment(end), listener)
+    }
+
+    private fun offerPendingSegment(pending: SpeechSegment, listener: ConversationSpeechCaptureListener) {
         pendingAttempted = true
         if (listener.offerPendingSegment(base, pending)) pendingSegment = pending
     }
@@ -217,6 +232,12 @@ internal class ConversationSpeechSegmenter(
         return false
     }
 
+    private fun normalizeShortSpeech(samples: ShortArray, end: Long) {
+        for (i in (speechStart - base).toInt() until (end - base).toInt()) {
+            samples[i] = (samples[i] / 32_768f * 32_767).toInt().toShort()
+        }
+    }
+
     private fun finish(
         end: Long,
         listener: ConversationSpeechCaptureListener,
@@ -228,6 +249,9 @@ internal class ConversationSpeechSegmenter(
         val timing = speechEndTime(end)
         val start = base
         val contextEnd = minOf(base + size, end + POST_ROLL)
+        // Intermediate scores on the decision frame can extend a short recording
+        // even without a new positive frame. The pending start has not moved.
+        if (short && end != quietStart + shortDecision - silenceSamples) invalidatePending(listener)
         val pending = pendingSegment
         pendingSegment = null
         if (contextEnd - start > SpeechSegment.MAX_SAMPLE_COUNT) {
@@ -237,11 +261,7 @@ internal class ConversationSpeechSegmenter(
             discardBefore(seam)
             listener.onTerminal(start, first, segment(contextEnd, timing))
         } else {
-            if (short && start <= speechStart) {
-                for (i in (speechStart - start).toInt() until (end - start).toInt()) {
-                    pcm[i] = (pcm[i] / 32_768f * 32_767).toInt().toShort()
-                }
-            }
+            if (pending == null && short && start <= speechStart) normalizeShortSpeech(pcm, end)
             val last = when {
                 pending == null -> segment(contextEnd, timing)
                 timing == null -> pending
@@ -307,6 +327,8 @@ internal class ConversationSpeechSegmenter(
         const val POST_ROLL = RATE * SherpaSpeechSegmenter.POST_ROLL_MILLISECONDS / 1_000
         const val EXTENDED_SPEECH = 6 * RATE
         const val EXTENDED_SILENCE = 1_600 * RATE / 1_000
+        // Bound speculative work on long user-selected pauses to the last 288 ms.
+        const val SHORT_PENDING_LEAD = 9 * FRAME
         const val SINGLE_PENDING_QUIET = 1_216 * RATE / 1_000
         const val SUFFIX_PENDING_QUIET = 400 * RATE / 1_000
         const val MAX_SPEECH = 20 * RATE

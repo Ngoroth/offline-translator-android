@@ -627,10 +627,20 @@ class TranslationEngineLifetimeTest {
             assertEquals(listOf(both), prepared)
             val listening = lifetime.listeningLease("tencent", pair)
             assertEquals(ModelAvailability.READY, listening.prepareLocal())
-            assertEquals(listOf(both, setOf(pair)), prepared)
+            assertEquals(listOf(both), prepared)
             assertTrue(runCatching { listening.translate(pair.reverse(), "reverse") }.exceptionOrNull() is IllegalArgumentException)
             assertEquals("forward", listening.translate(pair, "forward"))
             listening.closeAndJoin()
+            val reversed = lifetime.listeningLease("tencent", pair.reverse())
+            assertEquals(ModelAvailability.READY, reversed.prepareLocal())
+            assertEquals("reverse", reversed.translate(pair.reverse(), "reverse"))
+            reversed.closeAndJoin()
+            assertEquals(listOf(both), prepared)
+
+            val forwardOnly = lifetime.listeningLease("mozilla", pair)
+            assertEquals(ModelAvailability.READY, forwardOnly.prepareLocal())
+            forwardOnly.closeAndJoin()
+            assertEquals(listOf(both, setOf(pair)), prepared)
         } finally { lifetime.closeAndJoin() }
     }
 

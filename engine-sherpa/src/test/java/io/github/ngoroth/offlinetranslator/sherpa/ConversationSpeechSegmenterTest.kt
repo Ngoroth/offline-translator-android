@@ -54,6 +54,8 @@ class ConversationSpeechSegmenterTest {
             for (i in start until end) expected[i - from] = (pcm[i] / 32_768f * 32_767).toInt().toShort()
             assertEquals(decision, events.scored)
             assertArrayEquals(expected, events.parts.single().copyPcm())
+            if (silence == 4_800) assertNull(events.pending)
+            else events.assertConfirmedPending(decision - 9 * FRAME)
             events.assertTiming(end, measured)
         }
     }
@@ -64,7 +66,8 @@ class ConversationSpeechSegmenterTest {
         val nominal = firstQuiet + roundFrame(11_200)
         for (resume in listOf(false, true)) {
             val decision = if (resume) nominal + FRAME + roundFrame(11_200) else nominal + FRAME
-            val events = capture(indexed(decision + 2 * FRAME)) { tail ->
+            val pcm = indexed(decision + 2 * FRAME)
+            val events = capture(pcm) { tail ->
                 when {
                     tail <= last -> 1f
                     tail < firstQuiet -> 0.36f
@@ -74,6 +77,15 @@ class ConversationSpeechSegmenterTest {
             }
             assertEquals(decision, events.scored)
             events.assertTiming(decision - 11_200)
+            val pending = checkNotNull(events.pending)
+            assertFalse(events.parts.single().sharesPcmWith(pending))
+            assertEquals(decision - 11_200 + ROLL, events.parts.single().sampleCount)
+            assertEquals(if (resume) nominal else decision, events.invalidatedAt)
+            assertArrayEquals(pcm.copyOfRange(0, decision - 11_200 + ROLL).apply {
+                for (i in 0 until decision - 11_200) {
+                    this[i] = (this[i] / 32_768f * 32_767).toInt().toShort()
+                }
+            }, events.parts.single().copyPcm())
         }
     }
 
@@ -87,7 +99,7 @@ class ConversationSpeechSegmenterTest {
                 val decision = speech.end + if (extended) 25_600 else FRAME + roundFrame(silence)
                 val end = if (extended) speech.end else decision - silence
                 assertEquals(decision, events.scored)
-                if (extended) events.assertConfirmedPending(speech.end + 19_456) else assertNull(events.pending)
+                events.assertConfirmedPending(if (extended) speech.end + 19_456 else decision - 9 * FRAME)
                 events.assertTiming(end)
                 assertEquals(end - speech.start + 2 * ROLL, events.parts.single().sampleCount)
             }

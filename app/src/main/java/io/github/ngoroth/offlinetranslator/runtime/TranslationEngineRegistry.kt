@@ -18,6 +18,7 @@ class TranslationEngineRegistry internal constructor(registrations: List<Registr
         val descriptor: TranslationProviderDescriptor,
         val capability: (LanguagePair) -> TranslationCapability,
         val supportsArtifactUpdate: Boolean = false,
+        val sharesModelAcrossDirections: Boolean = false,
         val createForOverlappedListening: ((Set<LanguagePair>) -> TranslationEngine)? = null,
         val create: (Set<LanguagePair>) -> TranslationEngine,
     )
@@ -30,7 +31,7 @@ class TranslationEngineRegistry internal constructor(registrations: List<Registr
 
     internal constructor(factory: (Set<LanguagePair>) -> TranslationEngine) : this(
         listOf(
-            Registration(TencentTranslationEngine.descriptor, TencentTranslationEngine::capability, create = factory),
+            Registration(TencentTranslationEngine.descriptor, TencentTranslationEngine::capability, sharesModelAcrossDirections = true, create = factory),
             Registration(MozillaTranslationEngine.descriptor, MozillaTranslationEngine::capability, create = factory),
         ),
     )
@@ -38,6 +39,7 @@ class TranslationEngineRegistry internal constructor(registrations: List<Registr
     constructor(artifacts: TencentArtifactPreparation, preparation: MozillaTranslationPreparation) : this(
         listOf(
             Registration(TencentTranslationEngine.descriptor, TencentTranslationEngine::capability, supportsArtifactUpdate = true,
+                sharesModelAcrossDirections = true,
                 createForOverlappedListening = { pairs -> TencentTranslationEngine(pairs, artifacts, overlapListeningStages = true) },
                 create = { pairs -> TencentTranslationEngine(pairs, artifacts) }),
             Registration(MozillaTranslationEngine.descriptor, { MozillaTranslationEngine.capability(it) }) { pairs ->
@@ -54,6 +56,8 @@ class TranslationEngineRegistry internal constructor(registrations: List<Registr
     fun descriptor(id: String): TranslationProviderDescriptor = registration(id).descriptor
 
     internal fun supportsArtifactUpdate(id: String): Boolean = registration(id).supportsArtifactUpdate
+
+    internal fun sharesModelAcrossDirections(id: String): Boolean = registration(id).sharesModelAcrossDirections
 
     internal fun supportsOverlappedListening(id: String): Boolean = registration(id).createForOverlappedListening != null
 
