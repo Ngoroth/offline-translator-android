@@ -26,7 +26,7 @@ Use a disposable QA installation on an authorized existing emulator. Instrument 
 - After the all-pairs check, run `runtime.TinyAsrDownloadTest#removeSharedPackageOffline` with `-e tinyFixtures true`. It copies the verified French/German archive to an isolated private store, removes the package, verifies both languages now require preparation and the embedded pair does not, then reinstalls it. `settings.SettingsSheetTest#sharedRecognitionPackageRequiresConfirmationAndLeavesBundledLanguages` exercises cancel and confirm with an in-memory package list.
 - `runtime.TinyAsrLiveTest#switchModesWithOneRetainedModel` with `-e tinyFixtures true` and `en-2.raw` compares preparation with and without retained weights, alternating order. `files/switch-model.tsv` has Listening flag, fresh preparation ms and reuse ms. Do not infer end-to-end latency or hardware performance from it.
 - `runtime.TinyAsrLiveTest` with `-e tinyFixtures true` also requires `en_4.raw` for incremental listening and `en-2.raw` for cache recovery. Use `-e tinySoak true` and `en_2.raw` to include accelerated repetition of a single recording for 30 minutes of input per mode. This is not a real-time thermal test. Use the exact listening clip below: the test checks the final content and rejects duplication. For `en-2.raw`, decode the packaged `en-2.wav` fixture without the WAV header.
-- `ui.InterfaceLanguageNativeTest#themeChangesImmediatelyAndPersistsAcrossRelaunch` checks the saved theme and rendered contrast. `ui.CaptureStatusTest#bothModesSignalActualCaptureWithoutRecoloringTheModeBar` checks both themes, the neutral mode bar and the microphone indicators in Conversation and Listening. Also switch the device theme in System mode, then confirm each explicit override is independent of the device theme.
+- `ui.InterfaceLanguageNativeTest#themeChangesImmediatelyAndPersistsAcrossRelaunch` checks the saved theme and rendered contrast. `ui.CaptureStatusTest#onlyConversationFramesTheScreenAndBothModesKeepTheBackgroundStable` checks both themes, the neutral mode bar and the microphone indicators in Conversation and Listening. Also switch the device theme in System mode, then confirm each explicit override is independent of the device theme.
 
 <details>
 <summary>External input manifest for the 17-language direction and listening checks</summary>
@@ -953,12 +953,12 @@ phone speed, every language or a real System provider.
 
 Prepare RU/EN TinyASR, VAD, Tencent Hy-MT3 and the Android offline voices. Disable networking. Run `runtime.ConversationSpeechOutputNativeTest#systemOutputIsAbsentWhileSilentAndMuteRetainsTheConversation` and `speech.SystemSpeechOutputNativeTest#productionClientCompletesBothLocalLanguagesAndStopsThenRechecksIdle`. Inspect `files/conversation-speech-output-proof/system-offline.json`. Verify no speech output starts for silent turns, enabling the speaker allows new turns to play, mute does not clear the transcript, and recording resumes only after translation or playback ends. A service callback is not a measured presentation timestamp.
 
-Run `ui.CaptureStatusTest#bothModesSignalActualCaptureWithoutRecoloringTheModeBar` and the production conversation layout tests. Inspect both themes,
+Run `ui.CaptureStatusTest#onlyConversationFramesTheScreenAndBothModesKeepTheBackgroundStable` and the production conversation layout tests. Inspect both themes,
 last output releases or after translation in silent mode; both speaker states
 and failed-enable recovery. Check the pinned status panel, touch targets, Start/Stop, recovery
 and attribution while content scrolls. The compact 320×360 dp, 2× font case
 writes isolated Compose renders to `files/conversation-compact-proof/`; inspect
-the neutral idle, green recording and amber waiting states separately from the Home proof.
+the neutral idle, green recording and amber waiting microphone icons separately from the Home proof. Only Conversation adds a matching frame. The page, panel and status text colors must remain unchanged.
 The microphone cue follows fresh active capture, not phase alone; neutral
 completion text must not claim audible playback. Keep meaningful assertions and
 fixed fixtures unchanged when a model gives an undesirable result.

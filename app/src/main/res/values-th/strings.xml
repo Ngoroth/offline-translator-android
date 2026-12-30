@@ -4,6 +4,7 @@
     <string name="help_action">ช่วยเหลือ</string>
     <string name="help_about">เกี่ยวกับแอป</string>
     <string name="help_privacy_policy">นโยบายความเป็นส่วนตัว</string>
+    <string name="help_report_issue">รายงานปัญหาบน GitHub</string>
     <string name="help_source_code">ซอร์สโค้ด</string>
     <string name="help_licenses">ใบอนุญาต</string>
     <string name="help_title">ช่วยเหลือ</string>

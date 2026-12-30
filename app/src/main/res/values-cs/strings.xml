@@ -4,6 +4,7 @@
     <string name="help_action">Nápověda</string>
     <string name="help_about">O</string>
     <string name="help_privacy_policy">Zásady ochrany osobních údajů</string>
+    <string name="help_report_issue">Nahlásit problém na GitHubu</string>
     <string name="help_source_code">Zdrojový kód</string>
     <string name="help_licenses">Licence</string>
     <string name="help_title">Nápověda</string>

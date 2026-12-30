@@ -4,6 +4,7 @@
     <string name="help_action">Ohje</string>
     <string name="help_about">Koskee</string>
     <string name="help_privacy_policy">Tietosuojasääntö</string>
+    <string name="help_report_issue">Ilmoita ongelmasta GitHubissa</string>
     <string name="help_source_code">Lähdekoodi</string>
     <string name="help_licenses">Luvat</string>
     <string name="help_title">Ohje</string>

@@ -46,7 +46,7 @@
 
 For speech, open **Conversation** or **Listening** and prepare the missing speech resources while you still have Wi-Fi. Grant microphone access when you start. Listening never needs a voice pack; Conversation can also work silently with the speaker off.
 
-In both speech modes, **green** means the microphone is recording, **amber** means wait and **neutral** means the microphone is off. The icon and text tell you the same thing without relying on color. In Conversation, wait for **You can speak** before taking the next turn.
+The microphone icon uses **green** when you can speak, **amber** when you need to wait and a neutral color when the microphone is off. The icon and label convey the same information without color. Conversation also shows a matching frame during the session. In the light theme, the frame is wider and set in from the edge. In Listening, the page stays unframed so you can focus on the translation.
 
 Recognition and translation can make mistakes. Double-check important details such as times, addresses and prices.
 

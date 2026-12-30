@@ -4,6 +4,7 @@
     <string name="help_action">Trợ giúp</string>
     <string name="help_about">Giới thiệu ứng dụng</string>
     <string name="help_privacy_policy">Chính sách quyền riêng tư</string>
+    <string name="help_report_issue">Báo cáo sự cố trên GitHub</string>
     <string name="help_source_code">Mã nguồn</string>
     <string name="help_licenses">Giấy phép</string>
     <string name="help_title">Trợ giúp</string>

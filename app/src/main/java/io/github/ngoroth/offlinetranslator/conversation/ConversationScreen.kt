@@ -3,12 +3,16 @@ package io.github.ngoroth.offlinetranslator.conversation
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.layout.Arrangement
@@ -238,14 +242,15 @@ fun ConversationScreen(
 
     val compactHeightThreshold = 480.dp
     val insetPadding = if (homeControls != null) Modifier.statusBarsPadding() else Modifier
-    BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).then(insetPadding)) {
+    val showFrame = state.sessionActive && (indicator.active || captureStatus == R.string.conversation_capture_wait)
+    ConversationViewport(insetPadding, indicator.takeIf { showFrame }) {
         // Share the scroll viewport with Home controls rather than squeezing the body to zero.
         val scrollHomeControls = maxHeight < compactHeightThreshold
         Column(Modifier.fillMaxSize()) {
             if (!scrollHomeControls && homeControls != null) {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { homeControls() }
             }
-            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().background(indicator.backdrop)) {
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 // On short screens only the short status is pinned; the reason can scroll with the content.
                 val compactHeight = maxHeight < compactHeightThreshold
     Column(Modifier.fillMaxSize()) {
@@ -257,7 +262,7 @@ fun ConversationScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
             if (scrollHomeControls && homeControls != null) {
-                Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     homeControls()
                 }
             }
@@ -454,7 +459,7 @@ fun ConversationScreen(
             }
         }
         }
-        Surface(color = indicator.panel, contentColor = MaterialTheme.colorScheme.onSurface) {
+        Surface(tonalElevation = 3.dp) {
             Column(Modifier.fillMaxWidth().navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Column(
                     Modifier.widthIn(max = 680.dp).fillMaxWidth()
@@ -519,6 +524,30 @@ fun ConversationScreen(
         }
     }
             }
+        }
+    }
+}
+
+@Composable
+private fun ConversationViewport(
+    modifier: Modifier,
+    frame: CaptureIndicator?,
+    content: @Composable BoxWithConstraintsScope.() -> Unit,
+) {
+    val surface = MaterialTheme.colorScheme.surface
+    Box(Modifier.fillMaxSize().background(surface)) {
+        BoxWithConstraints(Modifier.fillMaxSize().then(modifier), content = content)
+        if (frame != null) {
+            val dark = surface.luminance() < 0.5f
+            val color = when {
+                dark -> frame.ink
+                frame.active -> Color(0xFF00883D)
+                else -> Color(0xFFBA6100)
+            }
+            // Separate the light-theme frame from a dark bezel without moving the controls.
+            Box(Modifier.matchParentSize()
+                .padding(if (dark) 0.dp else 2.dp)
+                .border(if (dark) 2.dp else 4.dp, color, RoundedCornerShape(24.dp)))
         }
     }
 }

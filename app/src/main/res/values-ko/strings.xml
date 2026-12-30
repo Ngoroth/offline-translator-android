@@ -4,6 +4,7 @@
     <string name="help_action">도움말</string>
     <string name="help_about">앱 정보</string>
     <string name="help_privacy_policy">개인정보 처리방침</string>
+    <string name="help_report_issue">GitHub에서 문제 신고</string>
     <string name="help_source_code">소스 코드</string>
     <string name="help_licenses">라이선스</string>
     <string name="help_title">도움말</string>

@@ -4,6 +4,7 @@
     <string name="help_action">እገዛ</string>
     <string name="help_about">በመሳሰሉ</string>
     <string name="help_privacy_policy">የመስቀለኛ መገዳደር ዕርምና</string>
+    <string name="help_report_issue">ችግርን በGitHub ላይ ያሳውቁ</string>
     <string name="help_source_code">የመርፌ ኮድ</string>
     <string name="help_licenses">ሰርተፊኬቶች</string>
     <string name="help_title">እገዛ</string>

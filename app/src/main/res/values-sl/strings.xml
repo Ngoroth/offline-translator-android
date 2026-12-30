@@ -4,6 +4,7 @@
     <string name="help_action">Pomoč</string>
     <string name="help_about">O</string>
     <string name="help_privacy_policy">Politika osebnih podatkov</string>
+    <string name="help_report_issue">Prijavite težavo na GitHubu</string>
     <string name="help_source_code">Kod izvora</string>
     <string name="help_licenses">Licence</string>
     <string name="help_title">Pomoč</string>

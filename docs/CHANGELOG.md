@@ -21,7 +21,8 @@ The first release supports 72 languages with Hy-MT3 and 51 with Mozilla. Languag
 
 - The interface is available in all 72 languages with either translator. All UI translations ship together for offline use, including right-to-left Arabic, Hebrew, Persian, Sorani and Urdu. The additional localizations are machine-assisted and have not all had native-speaker review.
 - Follow the system theme or choose Light or Dark. The lavender dark theme keeps the mode bar consistent and improves text and icon contrast. Theme changes apply immediately and survive a restart.
-- Both speech modes use green for active recording, amber for waiting and a neutral background when the microphone is off. The microphone icon and label also show the state.
+- Help links directly to a new public GitHub issue instead of displaying a personal email address. No conversation or diagnostic data is prefilled.
+- Both speech modes keep the page, bottom panel and status text colors unchanged. The microphone icon turns green while recording and amber while waiting. Conversation adds a matching frame during the session, with a wider inset border in the light theme.
 - Advanced settings show speech recognition packs and their storage use, including decoded caches. Check, restore or remove downloaded packs. The app lists affected languages before removal and protects the built-in languages.
 - Help includes the English and Russian privacy policy, version, contact, source link and offline license notices. The adaptive launcher icon uses the store artwork.
 

@@ -4,6 +4,7 @@
     <string name="help_action">帮助</string>
     <string name="help_about">关于应用</string>
     <string name="help_privacy_policy">隐私政策</string>
+    <string name="help_report_issue">在 GitHub 上报告问题</string>
     <string name="help_source_code">源代码</string>
     <string name="help_licenses">许可证</string>
     <string name="help_title">帮助</string>

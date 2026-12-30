@@ -743,10 +743,16 @@ class ConversationScreenTest {
             assertEquals("Controls must move above navigation", initial.bottom - inset, button.bottom, 1f)
             val bitmap = window.captureToImage().asAndroidBitmap()
             try {
-                val footer = bitmap.getPixel(1, button.center.y.toInt())
-                assertTrue("Expected a distinct footer in ${screen.phase}", footer != bitmap.getPixel(1, 1))
-                for (x in listOf(1, bitmap.width / 2, bitmap.width - 2)) {
-                    for (y in bitmap.height - inset until bitmap.height) {
+                // Sample the panel inside the rounded frame, not its antialiased corners.
+                val side = if (screen.sessionActive) with(compose.density) { 27.dp.roundToPx() } else 1
+                // Compose rounds the stroke up to whole pixels. Skip its inner antialiasing pixel too.
+                val stroke = if (screen.sessionActive) with(compose.density) {
+                    2.dp.roundToPx() + kotlin.math.ceil(4.dp.toPx()).toInt() + 1
+                } else 0
+                val footer = bitmap.getPixel(side, button.center.y.toInt())
+                assertTrue("Expected a distinct footer in ${screen.phase}", footer != bitmap.getPixel(side, 1 + stroke))
+                for (x in listOf(side, bitmap.width / 2, bitmap.width - 1 - side)) {
+                    for (y in bitmap.height - inset until bitmap.height - stroke) {
                         assertEquals("Footer gap in ${screen.phase} at ($x, $y)", footer, bitmap.getPixel(x, y))
                     }
                 }
@@ -1420,7 +1426,8 @@ class ConversationScreenTest {
         for (tag in listOf(ConversationTestTags.LANGUAGE_FIRST, ConversationTestTags.LANGUAGE_SECOND)) {
             compose.onNodeWithTag(tag).performScrollTo().assertIsDisplayed()
                 .assertHasClickAction().assertHeightIsAtLeast(48.dp).performClick()
-            compose.onNodeWithTag("${tag}_option_en").assertIsDisplayed().assertHeightIsAtLeast(48.dp).performClick()
+            compose.onNodeWithTag("${tag}_option_en").performScrollTo()
+                .assertIsDisplayed().assertHeightIsAtLeast(48.dp).performClick()
             compose.onNodeWithTag(ConversationTestTags.SESSION_ACTION).assertIsDisplayed()
         }
         compose.onNodeWithTag(ConversationTestTags.PERMISSION_ERROR).performScrollTo().assertIsDisplayed()

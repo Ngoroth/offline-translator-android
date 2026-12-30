@@ -148,8 +148,9 @@ fun TranslatorHelp(
                     }
                     Text(stringResource(R.string.help_about), style = MaterialTheme.typography.titleMedium)
                     Text("${stringResource(R.string.app_name)} ${BuildConfig.VERSION_NAME}")
-                    val email = "daniil.dm.sterkhov@gmail.com"
-                    TextButton(onClick = { openUri("mailto:$email") }) { Text(email) }
+                    TextButton(onClick = { openUri("$PROJECT_URL/issues/new") }) {
+                        Text(stringResource(R.string.help_report_issue))
+                    }
                     TextButton(onClick = { document = HelpDocument.LICENSES }) {
                         Text(stringResource(R.string.help_licenses))
                     }
@@ -251,7 +252,7 @@ private fun DocumentText(path: String, openUri: (String) -> Unit, openLocal: (St
                                     local != null && local.startsWith("licenses/") ->
                                         openUri("$PROJECT_URL/blob/main/" + local.removePrefix("licenses/") +
                                             (target.fragment?.let { "#$it" } ?: ""))
-                                    target.scheme == "https" || target.scheme == "mailto" -> openUri(uri)
+                                    target.scheme == "https" -> openUri(uri)
                                 }
                             }) {
                                 append(label.ifEmpty { bare })

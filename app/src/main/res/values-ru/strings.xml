@@ -4,6 +4,7 @@
     <string name="help_action">Помощь</string>
     <string name="help_about">О приложении</string>
     <string name="help_privacy_policy">Политика конфиденциальности</string>
+    <string name="help_report_issue">Сообщить о проблеме на GitHub</string>
     <string name="help_source_code">Исходный код</string>
     <string name="help_licenses">Лицензии</string>
     <string name="help_title">Помощь</string>

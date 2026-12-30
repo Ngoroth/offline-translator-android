@@ -88,7 +88,7 @@ internal fun ListeningScreen(pair: LanguagePair, state: SpeechPipelineState, rea
         state.captureActive -> R.string.listening_microphone
         else -> R.string.conversation_capture_wait
     })
-    Column(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }.background(indicator.backdrop)
+    Column(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }.background(MaterialTheme.colorScheme.surface)
         .observeViewport(observer, "screen"), horizontalAlignment = Alignment.CenterHorizontally) {
         if (state.sessionActive) Row(
             Modifier.widthIn(max = 680.dp).fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
@@ -205,7 +205,7 @@ internal fun ListeningScreen(pair: LanguagePair, state: SpeechPipelineState, rea
         }
         if (!follow && (rows.isNotEmpty() || draft != null)) TextButton(onClick = { follow = true; scope.launch { list.scrollToItem(0) } },
             modifier = Modifier.testTag("listening_latest")) { Text(stringResource(R.string.listening_latest)) }
-        Surface(Modifier.fillMaxWidth(), color = indicator.panel, contentColor = MaterialTheme.colorScheme.onSurface) {
+        Surface(Modifier.fillMaxWidth(), tonalElevation = 3.dp) {
             BoxWithConstraints(Modifier.fillMaxWidth().navigationBarsPadding(), contentAlignment = Alignment.Center) {
                 val compact = maxHeight < 480.dp
                 Column(

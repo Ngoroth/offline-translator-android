@@ -4,6 +4,7 @@
     <string name="help_action">Βοήθεια</string>
     <string name="help_about">Περί</string>
     <string name="help_privacy_policy">Πολιτική προστασίας προσωπικών δεδομένων</string>
+    <string name="help_report_issue">Αναφορά προβλήματος στο GitHub</string>
     <string name="help_source_code">Κώδικας πηγής</string>
     <string name="help_licenses">Αδειές</string>
     <string name="help_title">Βοήθεια</string>

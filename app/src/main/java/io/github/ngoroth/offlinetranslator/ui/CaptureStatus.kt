@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,8 +23,6 @@ import io.github.ngoroth.offlinetranslator.R
 internal data class CaptureIndicator(
     val label: Int,
     val active: Boolean,
-    val backdrop: Color,
-    val panel: Color,
     val ink: Color,
 )
 
@@ -34,19 +31,13 @@ internal data class CaptureIndicator(
 internal fun captureIndicator(status: Int): CaptureIndicator {
     val colors = MaterialTheme.colorScheme
     val dark = colors.surface.luminance() < 0.5f
-    return when (status) {
-        R.string.conversation_capture_active, R.string.listening_microphone -> if (dark) {
-            CaptureIndicator(status, true, Color(0xFF131D1B), Color(0xFF193A30), Color(0xFF95EBC1))
-        } else {
-            CaptureIndicator(status, true, Color(0xFFF1F6EE), Color(0xFFDCE9D6), Color(0xFF195732))
-        }
-        R.string.conversation_capture_wait -> if (dark) {
-            CaptureIndicator(status, false, Color(0xFF211C16), Color(0xFF40311F), Color(0xFFFFD38B))
-        } else {
-            CaptureIndicator(status, false, Color(0xFFFAF5EA), Color(0xFFF1E3C6), Color(0xFF704600))
-        }
-        else -> CaptureIndicator(status, false, colors.surface, colors.surfaceColorAtElevation(3.dp), colors.onSurfaceVariant)
+    val active = status == R.string.conversation_capture_active || status == R.string.listening_microphone
+    val ink = when {
+        active -> if (dark) Color(0xFF95EBC1) else Color(0xFF195732)
+        status == R.string.conversation_capture_wait -> if (dark) Color(0xFFFFD38B) else Color(0xFF704600)
+        else -> colors.onSurfaceVariant
     }
+    return CaptureIndicator(status, active, ink)
 }
 
 @Composable
@@ -72,7 +63,7 @@ internal fun CaptureStatus(
             modifier = Modifier.weight(1f, fill = false),
             style = textStyle,
             fontWeight = if (idle) FontWeight.Normal else FontWeight.SemiBold,
-            color = indicator.ink,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
     }

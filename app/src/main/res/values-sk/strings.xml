@@ -4,6 +4,7 @@
     <string name="help_action">Pomocník</string>
     <string name="help_about">Otázka</string>
     <string name="help_privacy_policy">Zásady ochrany súkromia</string>
+    <string name="help_report_issue">Nahlásiť problém na GitHube</string>
     <string name="help_source_code">Zdrojový kód</string>
     <string name="help_licenses">Licencie</string>
     <string name="help_title">Pomocník</string>

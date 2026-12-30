@@ -4,6 +4,7 @@
     <string name="help_action">Yardım</string>
     <string name="help_about">Uygulama hakkında</string>
     <string name="help_privacy_policy">Gizlilik politikası</string>
+    <string name="help_report_issue">GitHub’da sorun bildir</string>
     <string name="help_source_code">Kaynak kod</string>
     <string name="help_licenses">Lisanslar</string>
     <string name="help_title">Yardım</string>

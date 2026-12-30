@@ -1,10 +1,10 @@
 # Privacy Policy — Offline Translator
 
-Last updated: 28 December 2026
+Last updated: 29 December 2026
 
 ## About this policy
 
-Offline Translator (`io.github.ngoroth.offlinetranslator`) is developed by Daniil Sterkhov (Ngoroth). For privacy questions, contact [daniil.dm.sterkhov@gmail.com](mailto:daniil.dm.sterkhov@gmail.com).
+Offline Translator (`io.github.ngoroth.offlinetranslator`) is developed by Daniil Sterkhov (Ngoroth). For general questions, use [GitHub Issues](https://github.com/Ngoroth/offline-translator-android/issues/new).
 
 This policy describes Offline Translator with local Tencent Hy-MT3 or Mozilla translation. This policy does not describe earlier builds containing Google ML Kit.
 
@@ -56,7 +56,7 @@ The app disables Android cloud backup and device-transfer backup for its own dat
 
 ## Contacting the developer
 
-If you email us, we receive your email address and any information you choose to include. We use that information to respond to your request and keep it only as long as needed to handle the correspondence or meet applicable legal obligations. You can request deletion by contacting the same address. Please do not send private conversations or unredacted diagnostic logs unless you intentionally wish to share them.
+“Report a problem on GitHub” opens a blank form. The app does not send your conversations, translations or diagnostic logs to GitHub. If you choose to submit an issue on GitHub, your report and GitHub username will be public. Do not include personal information in your report. For confidential requests, use the support contact on the Google Play listing if available.
 
 ## Security and your choices
 
@@ -70,6 +70,6 @@ Offline Translator is intended for adults aged 18 and over and is not directed a
 
 ## Policy hosting and updates
 
-When this policy is hosted on GitHub Pages, GitHub processes website request information under its [Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-privacy-statement). That website traffic is separate from your locally processed conversations.
+When you visit GitHub or GitHub Pages, GitHub processes web requests and any information you submit under its [Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-privacy-statement). This is separate from the local processing of your conversations.
 
 We may update this policy when the app or its data practices change. The latest policy will show its revision date at the top.

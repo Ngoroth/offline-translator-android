@@ -153,8 +153,11 @@ class TranslatorHelpTest {
         }
         close()
         assertTrue(opened.isEmpty())
+        compose.onNodeWithText(label(R.string.help_report_issue)).performScrollTo().assertIsDisplayed().performClick()
+        val project = "https://github.com/Ngoroth/offline-translator-android"
+        assertEquals(listOf("$project/issues/new"), opened)
         compose.onNodeWithText(label(R.string.help_source_code)).performScrollTo().performClick()
-        assertEquals(listOf("https://github.com/Ngoroth/offline-translator-android"), opened)
+        assertEquals(listOf("$project/issues/new", project), opened)
     }
 
     @Test fun helpRemainsOpenWhenProviderArrivesAndLosesLegalBranchWhenProviderDisappears() {

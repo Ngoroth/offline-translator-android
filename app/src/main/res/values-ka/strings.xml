@@ -4,6 +4,7 @@
     <string name="help_action">დახმარება</string>
     <string name="help_about">ახლოდე</string>
     <string name="help_privacy_policy">კონფიდენციალურობის პოლიტიკა</string>
+    <string name="help_report_issue">პრობლემის შეტყობინება GitHub-ზე</string>
     <string name="help_source_code">წყარო კოდი</string>
     <string name="help_licenses">ლიცენზიები</string>
     <string name="help_title">დახმარება</string>
