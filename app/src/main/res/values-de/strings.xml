@@ -16,7 +16,6 @@
     <string name="conversation_empty">Sprecht abwechselnd.</string>
     <string name="conversation_empty_result">Deine Übersetzung erscheint hier.</string>
     <string name="close_action">Schließen</string>
-    <string name="swap_direction">Tauschen</string>
     <string name="input_hint">Text eingeben</string>
     <string name="error_input_too_long">Der Text ist zu lang. Maximale Länge: %1$d. Der bisherige Text wurde beibehalten.</string>
     <string name="result_label">Übersetzung</string>
@@ -196,7 +195,6 @@
     <string name="translation_artifact_update_action">Modell aktualisieren</string>
     <string name="mozilla_model_download_hint">Modelle für ausgewählte Sprachen · WLAN-Download</string>
     <string name="mozilla_model_explanation">Bereite Modelle für beide Richtungen der gewählten Sprachen über WLAN vor. Paare ohne Englisch werden über Englisch übersetzt. Beim Anbieterwechsel bleiben heruntergeladene Modelle und die erkannten Worte unverändert erhalten.</string>
-    <string name="recognition_service_on_device">Lokaler Android-Dienst</string>
     <string name="conversation_recognition_incompatible_service">Der ausgewählte Erkennungsdienst wurde nicht für Offline-Gespräche qualifiziert. Wähle in den erweiterten Einstellungen einen kompatiblen Dienst.</string>
     <string name="conversation_install_recognition_data">Sprachdaten für die Erkennung installieren</string>
     <string name="conversation_recognition_install_error">Das Sprachinstallationsprogramm des ausgewählten Erkennungsdienstes konnte nicht geöffnet werden.</string>
@@ -221,4 +219,9 @@
     <string name="theme_system">Systemstandard</string>
     <string name="theme_light">Hell</string>
     <string name="theme_dark">Dunkel</string>
+    <string name="recognition_models">Spracherkennungspakete</string>
+    <string name="recognition_bundled">Integriert: %1$s</string>
+    <string name="recognition_remove">Entfernen</string>
+    <string name="recognition_remove_confirm">Paket für %1$s entfernen? Zum erneuten Herunterladen ist WLAN erforderlich.</string>
+    <string name="recognition_models_error">Pakete konnten nicht aktualisiert werden. Erneut versuchen.</string>
 </resources>

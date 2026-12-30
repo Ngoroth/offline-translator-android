@@ -189,7 +189,7 @@ class ListeningRuntimeTest {
                     }
                 }, observeRecognition = { real ->
                     recognitionBuilds.incrementAndGet()
-                    assertTrue(real is io.github.ngoroth.offlinetranslator.sherpa.NativeConversationRecognitionEngine)
+                    assertTrue(real.incrementalDrafts)
                     object : ConversationRecognitionEngine by real {
                         override suspend fun install(): Unit = throw AssertionError("Implicit recognition install")
                     }

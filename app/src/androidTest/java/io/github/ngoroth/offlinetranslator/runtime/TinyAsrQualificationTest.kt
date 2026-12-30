@@ -1,5 +1,6 @@
 package io.github.ngoroth.offlinetranslator.runtime
 
+import io.github.ngoroth.offlinetranslator.tinyasr.TinyAsr
 import android.net.ConnectivityManager
 import android.os.SystemClock.elapsedRealtime
 import androidx.test.platform.app.InstrumentationRegistry

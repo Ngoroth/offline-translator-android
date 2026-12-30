@@ -2,7 +2,7 @@ package io.github.ngoroth.offlinetranslator.runtime
 
 import android.content.Context
 import io.github.ngoroth.offlinetranslator.core.*
-import io.github.ngoroth.offlinetranslator.sherpa.TinyAsr
+import io.github.ngoroth.offlinetranslator.tinyasr.TinyAsr
 import io.github.ngoroth.offlinetranslator.speechmodels.SpeechModelStore
 
 /** The installed ASR resource, its recognizer and the Listening capabilities qualified with it. */
@@ -15,10 +15,10 @@ internal enum class RecognitionSelection(
 
     fun createEngine(
         context: Context, store: SpeechModelStore, pair: LanguagePair, speechRecognitionService: String?,
-        listening: Boolean = false,
+        listening: Boolean = false, lifetime: TinyAsr.ModelLifetime? = null,
     ): ConversationRecognitionEngine {
         require(this == TINY_ASR && speechRecognitionService == null) { "Stale recognition selection" }
-        return TinyAsr.createEngine(context, store, pair, listening)
+        return TinyAsr.createEngine(context, store, pair, listening, lifetime)
     }
 
     companion object {

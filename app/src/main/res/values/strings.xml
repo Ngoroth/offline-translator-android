@@ -16,7 +16,6 @@
     <string name="conversation_empty">Take turns speaking.</string>
     <string name="conversation_empty_result">Your translation will appear here.</string>
     <string name="close_action">Close</string>
-    <string name="swap_direction">Swap</string>
     <string name="input_hint">Enter text</string>
     <string name="error_input_too_long">Text is too long. Maximum length: %1$d. The previous text was kept.</string>
     <string name="result_label">Translation</string>
@@ -196,7 +195,6 @@
     <string name="translation_artifact_update_action">Update model</string>
     <string name="mozilla_model_download_hint">Models for selected languages · Wi-Fi download</string>
     <string name="mozilla_model_explanation">Prepare models for both directions of your selected languages over Wi-Fi. Pairs without English translate through English. Switching providers keeps downloaded models; recognized words stay unchanged.</string>
-    <string name="recognition_service_on_device">Android on-device service</string>
     <string name="conversation_recognition_incompatible_service">The selected recognition service is not qualified for offline conversation. Choose a compatible service in advanced settings.</string>
     <string name="conversation_install_recognition_data">Install recognition language data</string>
     <string name="conversation_recognition_install_error">Could not open the selected recognition service\'s language installer.</string>
@@ -221,4 +219,9 @@
     <string name="theme_system">System default</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
+    <string name="recognition_models">Speech recognition packages</string>
+    <string name="recognition_bundled">Built in: %1$s</string>
+    <string name="recognition_remove">Remove</string>
+    <string name="recognition_remove_confirm">Remove the package for %1$s? You will need Wi-Fi to download it again.</string>
+    <string name="recognition_models_error">Could not update packages. Try again.</string>
 </resources>

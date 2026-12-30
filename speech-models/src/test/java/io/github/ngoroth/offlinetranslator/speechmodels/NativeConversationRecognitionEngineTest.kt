@@ -1,4 +1,4 @@
-package io.github.ngoroth.offlinetranslator.sherpa
+package io.github.ngoroth.offlinetranslator.speechmodels
 
 import io.github.ngoroth.offlinetranslator.core.ConversationPipeline
 import io.github.ngoroth.offlinetranslator.core.LanguageId

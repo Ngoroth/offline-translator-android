@@ -16,7 +16,6 @@
     <string name="conversation_empty">交互に話してください。</string>
     <string name="conversation_empty_result">ここに翻訳が表示されます。</string>
     <string name="close_action">閉じる</string>
-    <string name="swap_direction">入れ替え</string>
     <string name="input_hint">テキストを入力</string>
     <string name="error_input_too_long">テキストが長すぎます。最大長：%1$d。前のテキストを保持しました。</string>
     <string name="result_label">翻訳</string>
@@ -196,7 +195,6 @@
     <string name="translation_artifact_update_action">モデルを更新</string>
     <string name="mozilla_model_download_hint">選択した言語のモデル・Wi-Fiでダウンロード</string>
     <string name="mozilla_model_explanation">選択した言語の双方向モデルをWi-Fiで準備してください。英語を含まない言語ペアは英語を経由して翻訳します。プロバイダーを変更してもダウンロード済みモデルは保持され、認識した原文は変わりません。</string>
-    <string name="recognition_service_on_device">Android のオンデバイスサービス</string>
     <string name="conversation_recognition_incompatible_service">選択した認識サービスは、オフライン会話での動作が確認されていません。詳細設定で互換性のあるサービスを選択してください。</string>
     <string name="conversation_install_recognition_data">音声認識の言語データをインストール</string>
     <string name="conversation_recognition_install_error">選択した認識サービスの言語インストール画面を開けませんでした。</string>
@@ -221,4 +219,9 @@
     <string name="theme_system">システム設定に従う</string>
     <string name="theme_light">ライト</string>
     <string name="theme_dark">ダーク</string>
+    <string name="recognition_models">音声認識パッケージ</string>
+    <string name="recognition_bundled">内蔵：%1$s</string>
+    <string name="recognition_remove">削除</string>
+    <string name="recognition_remove_confirm">%1$s のパッケージを削除しますか？再ダウンロードには Wi-Fi が必要です。</string>
+    <string name="recognition_models_error">更新できません。もう一度お試しください。</string>
 </resources>

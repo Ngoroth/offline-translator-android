@@ -83,9 +83,9 @@ internal fun TranslationArtifactUpdateCard(
 @Composable
 internal fun PreparationProgress(
     label: String,
+    modifier: Modifier = Modifier,
     downloadedBytes: Double? = null,
     totalBytes: Double? = null,
-    modifier: Modifier = Modifier,
 ) {
     val total = totalBytes
     val downloaded = downloadedBytes

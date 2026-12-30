@@ -1,7 +1,6 @@
 package io.github.ngoroth.offlinetranslator.runtime
 
 import io.github.ngoroth.offlinetranslator.core.*
-import io.github.ngoroth.offlinetranslator.sherpa.NativeConversationRecognitionEngine
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.CoroutineScope
@@ -458,7 +457,7 @@ internal class ListeningRuntimeOwner(
     }
     val downloadPackages = selected.downloadPackages
     private val directed = object : SpeechRecognitionEngine {
-        private val local = (recognition as? NativeConversationRecognitionEngine)?.takeIf { initialPreview && it.incrementalDrafts }
+        private val local = recognition?.takeIf { initialPreview && it.incrementalDrafts }
         override val incrementalDrafts = local != null
         override suspend fun recognizeListeningDraft(pair: LanguagePair, snapshot: ListeningDraftSnapshot): String =
             local?.recognizeListeningDraft(snapshot) ?: recognize(pair, snapshot.segment)

@@ -170,6 +170,27 @@ class SpeechModelStore private constructor(
         }
     }
 
+    /** Only downloaded TinyASR models can be removed. Do not follow pointers or caller paths. */
+    suspend fun removeRecognitionModel(modelId: String) = mutex.withLock {
+        check(!closed.get())
+        val model = catalog.model(modelId)
+        val ref = (model.adapter as TinyAsrModel).model
+        val pkg = catalog.packageInfo(ref.packageId)
+        require(pkg.files.single().path == ref.path)
+        require(catalog.models.none { other -> other != model && other.requiredRefs.any { it.packageId == pkg.id } })
+        withContext(Dispatchers.IO) {
+            val directory = installedDirectory(pkg)
+            val pointer = File(base, "active-package-${pkg.id}.txt")
+            check(safeDirectory(directory) && validPointer(pointer, directory.name))
+            val file = File(directory, ref.path)
+            check(safeFile(file) && directory.listFiles()?.singleOrNull() == file)
+            check(file.delete())
+            verified.remove(pkg.id)
+            publish(pkg, SpeechModelInstallState.MISSING)
+            check(pointer.delete() && directory.delete())
+        }
+    }
+
     fun packageInfo(id: String): SpeechModelPackage = catalog.packageInfo(id)
 
     private fun selectedPackages(ids: Set<String>): List<SpeechModelPackage> {

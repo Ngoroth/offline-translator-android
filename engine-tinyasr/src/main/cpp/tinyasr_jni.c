@@ -5,7 +5,7 @@
 #include "tinyasr.h"
 #include "tinylid.h"
 
-#define JNI(name) Java_io_github_ngoroth_offlinetranslator_sherpa_TinyAsrNative_##name
+#define JNI(name) Java_io_github_ngoroth_offlinetranslator_tinyasr_TinyAsrNative_##name
 
 JNIEXPORT jlong JNICALL JNI(load)(JNIEnv *e, jobject self, jstring path, jstring vad) {
     const char *a = (*e)->GetStringUTFChars(e, path, NULL);

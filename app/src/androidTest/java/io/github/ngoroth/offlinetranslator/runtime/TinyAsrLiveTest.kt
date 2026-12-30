@@ -1,5 +1,6 @@
 package io.github.ngoroth.offlinetranslator.runtime
 
+import io.github.ngoroth.offlinetranslator.tinyasr.TinyAsr
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.ngoroth.offlinetranslator.core.*
 import io.github.ngoroth.offlinetranslator.sherpa.*
@@ -126,6 +127,43 @@ class TinyAsrLiveTest {
                 check(original.contains("can fly", ignoreCase = true))
             }
         } finally { owner.closeAndJoin().getOrThrow(); store.close() }
+    }
+
+    @Test fun switchModesWithOneRetainedModel() = runBlocking<Unit> {
+        val store = SpeechModelStore(context, SherpaSpeechModelCatalog.fromAssets(context))
+        val lifetime = TinyAsr.ModelLifetime(store)
+        val segment = SpeechSegment.fromPcm(pcm("en-2"))
+        var baseline: String? = null
+        suspend fun run(listening: Boolean, retain: Boolean): Long {
+            val engine = TinyAsr.createEngine(context, store, pair, listening, if (retain) lifetime else null)
+            try {
+                val start = android.os.SystemClock.elapsedRealtime()
+                engine.prepare()
+                val elapsed = android.os.SystemClock.elapsedRealtime() - start
+                val result = engine.recognize(segment)
+                check(result.direction == pair && "not take the bus" in result.text)
+                if (baseline == null) baseline = result.text
+                check(baseline == result.text)
+                return elapsed
+            } finally { engine.closeAndJoin() }
+        }
+        try {
+            lifetime.enterForeground()
+            run(false, true)
+            File(context.filesDir, "switch-model.tsv").bufferedWriter().use { out ->
+                repeat(8) { i ->
+                    val listening = i % 2 == 0
+                    val retainedFirst = i % 4 < 2
+                    val first = run(listening, retainedFirst)
+                    val second = run(listening, !retainedFirst)
+                    out.appendLine("$listening\t${if (retainedFirst) second else first}\t${if (retainedFirst) first else second}")
+                }
+            }
+            lifetime.trim()
+            run(true, true)
+            lifetime.close()
+            run(false, true)
+        } finally { lifetime.close(); store.close() }
     }
 
     @Test fun reuseAndRebuild() = runBlocking {

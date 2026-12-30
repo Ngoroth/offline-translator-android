@@ -1,5 +1,6 @@
 package io.github.ngoroth.offlinetranslator.runtime
 
+import io.github.ngoroth.offlinetranslator.tinyasr.TinyAsr
 import android.content.Context
 import io.github.ngoroth.offlinetranslator.core.*
 import io.github.ngoroth.offlinetranslator.settings.AppSettingsRepository
@@ -35,6 +36,7 @@ class AppRuntime private constructor(context: Context) {
     val scope = CoroutineScope(job + Dispatchers.Main.immediate)
     val settings = AppSettingsRepository(File(this.context.noBackupFilesDir, "settings/app-settings.json"))
     val speechModels = SpeechModelStore(this.context, SherpaSpeechModelCatalog.fromAssets(this.context))
+    private val recognitionLifetime = TinyAsr.ModelLifetime(speechModels)
     val catalog: SpeechModelCatalog get() = speechModels.catalog
     private val tencentArtifacts = io.github.ngoroth.offlinetranslator.tencent.TencentArtifactPreparation(this.context)
     private val mozillaPreparation = io.github.ngoroth.offlinetranslator.mozilla.MozillaTranslationPreparation(this.context)
@@ -56,9 +58,18 @@ class AppRuntime private constructor(context: Context) {
         if (--startedActivities == 0) leaveForeground()
     }
 
-    fun enterForeground() = translationLifetime.enterForeground()
-    fun leaveForeground() = translationLifetime.leaveForeground()
-    fun trimMemory() = translationLifetime.trimMemory()
+    fun enterForeground() {
+        recognitionLifetime.enterForeground()
+        translationLifetime.enterForeground()
+    }
+    fun leaveForeground() {
+        recognitionLifetime.close()
+        translationLifetime.leaveForeground()
+    }
+    fun trimMemory() {
+        recognitionLifetime.trim()
+        translationLifetime.trimMemory()
+    }
     internal val conversationCaptureFactory: (SpeechModelStore, ConversationSessionConfig) -> SpeechCaptureEngine =
         { store, selected -> SherpaSpeechCaptureEngine(this.context, store, selected.vadModelId, selected.vadMinSilenceMs) }
     internal val listeningCaptureFactory = ListeningCaptureRequest.Segmented { store, selected ->
@@ -76,6 +87,12 @@ class AppRuntime private constructor(context: Context) {
     fun textProblems(value: AppSettings): List<ConfigurationProblem> = validator.textProblems(value)
     fun conversationProblems(value: AppSettings): List<ConfigurationProblem> = validator.conversationProblems(value)
     fun conversationLanguageCoverage(value: AppSettings): Set<LanguageId> = validator.conversationLanguageCoverage(value)
+
+    internal suspend fun removeRecognitionModel(id: String): Boolean =
+        owners.saveIfIdle(retainOwner = { it is TextRuntimeOwner }) {
+            recognitionLifetime.trim()
+            withContext(NonCancellable) { TinyAsr.removeModel(context, speechModels, id) }
+        }
 
     /** Advanced settings never carry a stale main-screen pair across the shared ownership gate. */
     suspend fun applySettings(value: AppSettings): Boolean = applySettings(value, resetSpeechOutput = false)
@@ -229,7 +246,7 @@ class AppRuntime private constructor(context: Context) {
                         TinyAsr.modelIds(catalog, listOf(selected.pair.source)).singleOrNull() else null, selected.rolling)
                 if (!selected.rolling) {
                     val engine = selected.recognition.createEngine(context, speechModels, selected.pair,
-                        selected.speechRecognitionService, listening = true)
+                        selected.speechRecognitionService, listening = true, lifetime = recognitionLifetime)
                     recognition = engine
                     recognition = observeRecognition?.invoke(engine) ?: engine
                 }
@@ -296,7 +313,7 @@ class AppRuntime private constructor(context: Context) {
             capture = captureFactory(speechModels, config)
             require(selected == RecognitionSelection.forBackend(config.speechRecognitionBackend))
             recognition = selected.createEngine(context, speechModels, config.pairFor(config.languages.first()),
-                config.speechRecognitionService)
+                config.speechRecognitionService, lifetime = recognitionLifetime)
             output = when (config.speechOutputBackend) {
                 SpeechOutputBackend.SYSTEM_OFFLINE -> SystemConversationSpeechOutput(context, config)
                 SpeechOutputBackend.PIPER -> SherpaConversationSpeechOutput(context, speechModels, config)
@@ -357,7 +374,7 @@ class AppRuntime private constructor(context: Context) {
     suspend fun closeAndJoin() {
         val result = withContext(NonCancellable) {
             closed = true
-            translationLifetime.leaveForeground()
+            leaveForeground()
             closeLock.withLock {
                 closeResult?.let { return@withLock it }
                 var failure: Throwable? = null

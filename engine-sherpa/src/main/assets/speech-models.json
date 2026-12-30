@@ -753,6 +753,8 @@
       "sampleRateHz": 16000,
       "adapter": {
         "family": "tinyAsr",
+        "decodedBytes": 36923569,
+        "decodedSha256": "93d31b5893148bc52012611ad0075fd84d1b51eee5b32bac8fca39fa1c8afdf3",
         "model": {
           "packageId": "tinyasr-en-es-it-pt",
           "path": "en-es-it-pt.tzf.gz"
@@ -770,6 +772,8 @@
       "sampleRateHz": 16000,
       "adapter": {
         "family": "tinyAsr",
+        "decodedBytes": 37013290,
+        "decodedSha256": "18d414e8063fc51930fde88790432d1072043f8a23962c494371471d3cdbb4dc",
         "model": {
           "packageId": "tinyasr-fr-de",
           "path": "fr-de.tzf.gz"
@@ -786,6 +790,8 @@
       "sampleRateHz": 16000,
       "adapter": {
         "family": "tinyAsr",
+        "decodedBytes": 39697123,
+        "decodedSha256": "85fe86f3c4dd21c290d8e564def1b3c0b45c92590a39f17baf3205d16189ca84",
         "model": {
           "packageId": "tinyasr-pl-cs-sk",
           "path": "pl-cs-sk.tzf.gz"
@@ -802,6 +808,8 @@
       "sampleRateHz": 16000,
       "adapter": {
         "family": "tinyAsr",
+        "decodedBytes": 41179177,
+        "decodedSha256": "6c4f2ad58ad6444bae8c636c98d0ed6ef8305f266bac5769d948dcb366ade31f",
         "model": {
           "packageId": "tinyasr-vi",
           "path": "vi.tzf.gz"
@@ -818,6 +826,8 @@
       "sampleRateHz": 16000,
       "adapter": {
         "family": "tinyAsr",
+        "decodedBytes": 37020915,
+        "decodedSha256": "6cf71c6dff66da4e56b82cba4aa1b2042674cd3da3ba599e84e9fdf9b3533b3b",
         "model": {
           "packageId": "tinyasr-id-ms",
           "path": "id-ms.tzf.gz"
@@ -834,6 +844,8 @@
       "sampleRateHz": 16000,
       "adapter": {
         "family": "tinyAsr",
+        "decodedBytes": 49852403,
+        "decodedSha256": "77e634e6b16298862169df056b9f279dc9d4fd13f982eccc4f690c86a35e1bdd",
         "model": {
           "packageId": "tinyasr-zh",
           "path": "zh.tzf.gz"
@@ -850,6 +862,8 @@
       "sampleRateHz": 16000,
       "adapter": {
         "family": "tinyAsr",
+        "decodedBytes": 42241406,
+        "decodedSha256": "e35c44fd5da9f41daed7a7a2f18ef5cf3c00946a828de698258a28dce367dc4b",
         "model": {
           "packageId": "tinyasr-ko",
           "path": "ko.tzf.gz"
@@ -866,6 +880,8 @@
       "sampleRateHz": 16000,
       "adapter": {
         "family": "tinyAsr",
+        "decodedBytes": 41183271,
+        "decodedSha256": "2d80ed75a6ac3e7e7bf7a584f8ec3c879e82f100e5d0a5559147623e1764a42e",
         "model": {
           "packageId": "tinyasr-th-lo",
           "path": "th-lo.tzf.gz"
@@ -882,6 +898,8 @@
       "sampleRateHz": 16000,
       "adapter": {
         "family": "tinyAsr",
+        "decodedBytes": 37020527,
+        "decodedSha256": "7026d94521e77c9a85daa14a24a5b255cb27fce9455de2bb4d1c92a3ff2cd3e6",
         "model": {
           "packageId": "tinyasr-tr-az",
           "path": "tr-az.tzf.gz"
@@ -898,6 +916,8 @@
       "sampleRateHz": 16000,
       "adapter": {
         "family": "tinyAsr",
+        "decodedBytes": 42916681,
+        "decodedSha256": "8b936c34c4aa1857425c016e5e304db87419129d3509835fd539ade5ddd4a133",
         "model": {
           "packageId": "tinyasr-hi-mr-ur",
           "path": "hi-mr-ur.tzf.gz"
@@ -914,6 +934,8 @@
       "sampleRateHz": 16000,
       "adapter": {
         "family": "tinyAsr",
+        "decodedBytes": 43302166,
+        "decodedSha256": "a26b9d0a81371d26fd8bb53feff6488051496d9843da86a74f5838dc560b6da8",
         "model": {
           "packageId": "tinyasr-ja",
           "path": "ja.tzf.gz"
@@ -930,6 +952,8 @@
       "sampleRateHz": 16000,
       "adapter": {
         "family": "tinyAsr",
+        "decodedBytes": 42774575,
+        "decodedSha256": "e1e95c3cee91f2c3f812ef772588260b91312858924b791976af831baa1604be",
         "model": {
           "packageId": "tinyasr-nl-sv-no-da-is-af",
           "path": "nl-sv-no-da-is-af.tzf.gz"

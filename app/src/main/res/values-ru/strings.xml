@@ -16,7 +16,6 @@
     <string name="conversation_empty">Говорите по очереди.</string>
     <string name="conversation_empty_result">Перевод появится здесь.</string>
     <string name="close_action">Закрыть</string>
-    <string name="swap_direction">Поменять</string>
     <string name="input_hint">Введите текст</string>
     <string name="error_input_too_long">Текст слишком длинный. Максимальная длина: %1$d. Предыдущий текст сохранён.</string>
     <string name="result_label">Перевод</string>
@@ -196,7 +195,6 @@
     <string name="translation_artifact_update_action">Обновить модель</string>
     <string name="mozilla_model_download_hint">Модели выбранных языков · загрузка по Wi-Fi</string>
     <string name="mozilla_model_explanation">Подготовьте модели для обоих направлений выбранных языков по Wi-Fi. Пары без английского переводятся через английский. При смене переводчика загруженные модели сохраняются, а распознанные слова не меняются.</string>
-    <string name="recognition_service_on_device">Локальная служба Android</string>
     <string name="conversation_recognition_incompatible_service">Выбранная служба распознавания не прошла проверку для офлайн-разговора. Выберите совместимую службу в расширенных настройках.</string>
     <string name="conversation_install_recognition_data">Установить языковые данные распознавания</string>
     <string name="conversation_recognition_install_error">Не удалось открыть установщик языков выбранной службы распознавания.</string>
@@ -221,4 +219,9 @@
     <string name="theme_system">Как на телефоне</string>
     <string name="theme_light">Светлая</string>
     <string name="theme_dark">Тёмная</string>
+    <string name="recognition_models">Пакеты распознавания речи</string>
+    <string name="recognition_bundled">Встроены: %1$s</string>
+    <string name="recognition_remove">Удалить</string>
+    <string name="recognition_remove_confirm">Удалить пакет для языков: %1$s? Для повторной загрузки нужен Wi-Fi.</string>
+    <string name="recognition_models_error">Не удалось обновить пакеты. Повторите попытку.</string>
 </resources>

@@ -16,7 +16,6 @@
     <string name="conversation_empty">Sırayla konuşun.</string>
     <string name="conversation_empty_result">Çeviriniz burada görünecek.</string>
     <string name="close_action">Kapat</string>
-    <string name="swap_direction">Değiştir</string>
     <string name="input_hint">Metin girin</string>
     <string name="error_input_too_long">Metin çok uzun. En fazla uzunluk: %1$d. Önceki metin korundu.</string>
     <string name="result_label">Çeviri</string>
@@ -126,7 +125,7 @@
     <string name="language_pair_swap_description">Seçilen iki dili değiştir</string>
     <string name="language_conversation_supported">Konuşma destekleniyor</string>
     <string name="language_text_only">Yalnızca metin</string>
-    <string name="language_conversation_coverage_explanation">Konuşma için seçilen iki dilde de konuşma desteği gerekir. Yüklü kaynaklar ve çevrimdışı seslerin hazır olup olmadığı seçimden sonra ayrı ayrı kontrol edilir.</string>
+    <string name="language_conversation_coverage_explanation">Konuşma için seçilen iki dilde de konuşma desteği gerekir. Yüklü kaynaklar ve çevrimdışı seslerin hazır olup olmadığı seçimden sonra her biri için kontrol edilir.</string>
     <string name="conversation_pair_unavailable">Bu çift metin çevirisinde kullanılabilir, ancak konuşma için iki dilde de konuşma desteği gerekir.</string>
     <string name="conversation_open_text">Metin çevirisini aç</string>
     <string name="translation_open_error">Metin çevirisi açılamadı. Kayıtlı çift yukarıda gösteriliyor. Tekrar denemek için uygulamayı yeniden başlatın.</string>
@@ -196,7 +195,6 @@
     <string name="translation_artifact_update_action">Modeli güncelle</string>
     <string name="mozilla_model_download_hint">Seçilen dillerin modelleri · Wi-Fi ile indirme</string>
     <string name="mozilla_model_explanation">Seçilen dillerin iki yönlü modellerini Wi-Fi üzerinden hazırlayın. İngilizce içermeyen çiftler İngilizce üzerinden çevrilir. Sağlayıcı değiştirildiğinde indirilen modeller korunur, tanınan sözcükler değişmez.</string>
-    <string name="recognition_service_on_device">Android cihaz üzeri hizmeti</string>
     <string name="conversation_recognition_incompatible_service">Seçilen tanıma hizmetinin çevrimdışı konuşma için uygunluğu doğrulanmamıştır. Gelişmiş ayarlardan uyumlu bir hizmet seçin.</string>
     <string name="conversation_install_recognition_data">Tanıma dili verilerini yükle</string>
     <string name="conversation_recognition_install_error">Seçilen tanıma hizmetinin dil yükleyicisi açılamadı.</string>
@@ -221,4 +219,9 @@
     <string name="theme_system">Sistem varsayılanı</string>
     <string name="theme_light">Açık</string>
     <string name="theme_dark">Koyu</string>
+    <string name="recognition_models">Konuşma tanıma paketleri</string>
+    <string name="recognition_bundled">Dahili: %1$s</string>
+    <string name="recognition_remove">Sil</string>
+    <string name="recognition_remove_confirm">%1$s paketi silinsin mi? Yeniden indirmek için Wi-Fi gerekir.</string>
+    <string name="recognition_models_error">Paketler güncellenemedi. Tekrar deneyin.</string>
 </resources>

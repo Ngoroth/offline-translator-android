@@ -149,6 +149,7 @@ dependencies {
     implementation(project(":engine-tencent"))
     implementation(project(":engine-mozilla"))
     implementation(project(":engine-sherpa"))
+    implementation(project(":engine-tinyasr"))
     implementation(project(":speech-models"))
     // `:engine-sherpa` owns the runtime through the root's local verified artifact repo.
     implementation(platform(libs.androidx.compose.bom))

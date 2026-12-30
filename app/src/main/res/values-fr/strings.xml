@@ -16,7 +16,6 @@
     <string name="conversation_empty">Parlez à tour de rôle.</string>
     <string name="conversation_empty_result">Votre traduction apparaîtra ici.</string>
     <string name="close_action">Fermer</string>
-    <string name="swap_direction">Inverser</string>
     <string name="input_hint">Saisissez du texte</string>
     <string name="error_input_too_long">Le texte est trop long. Longueur maximale : %1$d. Le texte précédent a été conservé.</string>
     <string name="result_label">Traduction</string>
@@ -196,7 +195,6 @@
     <string name="translation_artifact_update_action">Mettre le modèle à jour</string>
     <string name="mozilla_model_download_hint">Modèles des langues choisies · téléchargement Wi-Fi</string>
     <string name="mozilla_model_explanation">Préparez en Wi-Fi les modèles pour les deux sens des langues choisies. Les paires sans anglais passent par l’anglais. Changer de fournisseur conserve les modèles téléchargés et ne modifie pas les mots reconnus.</string>
-    <string name="recognition_service_on_device">Service local d’Android</string>
     <string name="conversation_recognition_incompatible_service">Le service de reconnaissance sélectionné n’a pas été validé pour les conversations hors connexion. Choisissez un service compatible dans les paramètres avancés.</string>
     <string name="conversation_install_recognition_data">Installer les données linguistiques de reconnaissance</string>
     <string name="conversation_recognition_install_error">Impossible d’ouvrir le programme d’installation des langues du service de reconnaissance sélectionné.</string>
@@ -221,4 +219,9 @@
     <string name="theme_system">Selon le système</string>
     <string name="theme_light">Clair</string>
     <string name="theme_dark">Sombre</string>
+    <string name="recognition_models">Packs de reconnaissance vocale</string>
+    <string name="recognition_bundled">Inclus : %1$s</string>
+    <string name="recognition_remove">Supprimer</string>
+    <string name="recognition_remove_confirm">Supprimer le pack pour %1$s ? Le téléchargement nécessite une connexion Wi-Fi.</string>
+    <string name="recognition_models_error">Échec de la mise à jour des packs. Réessayez.</string>
 </resources>

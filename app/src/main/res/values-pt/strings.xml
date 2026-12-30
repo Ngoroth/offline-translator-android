@@ -16,7 +16,6 @@
     <string name="conversation_empty">Falem à vez.</string>
     <string name="conversation_empty_result">A sua tradução aparecerá aqui.</string>
     <string name="close_action">Fechar</string>
-    <string name="swap_direction">Trocar</string>
     <string name="input_hint">Introduza o texto</string>
     <string name="error_input_too_long">O texto é demasiado longo. Comprimento máximo: %1$d. O texto anterior foi mantido.</string>
     <string name="result_label">Tradução</string>
@@ -196,7 +195,6 @@
     <string name="translation_artifact_update_action">Atualizar modelo</string>
     <string name="mozilla_model_download_hint">Modelos dos idiomas escolhidos · download por Wi-Fi</string>
     <string name="mozilla_model_explanation">Prepare por Wi-Fi os modelos para ambos os sentidos dos idiomas escolhidos. Os pares sem inglês são traduzidos através do inglês. Mudar de fornecedor mantém os modelos transferidos e não altera as palavras reconhecidas.</string>
-    <string name="recognition_service_on_device">Serviço local do Android</string>
     <string name="conversation_recognition_incompatible_service">O serviço de reconhecimento selecionado não foi validado para conversas sem conexão. Escolha um serviço compatível nas configurações avançadas.</string>
     <string name="conversation_install_recognition_data">Instalar dados de idioma para reconhecimento</string>
     <string name="conversation_recognition_install_error">Não foi possível abrir o instalador de idiomas do serviço de reconhecimento selecionado.</string>
@@ -221,4 +219,9 @@
     <string name="theme_system">Padrão do sistema</string>
     <string name="theme_light">Claro</string>
     <string name="theme_dark">Escuro</string>
+    <string name="recognition_models">Pacotes de reconhecimento de voz</string>
+    <string name="recognition_bundled">Incluídos: %1$s</string>
+    <string name="recognition_remove">Excluir</string>
+    <string name="recognition_remove_confirm">Excluir o pacote para %1$s? Para baixar novamente, use Wi-Fi.</string>
+    <string name="recognition_models_error">Não foi possível atualizar os pacotes. Tente novamente.</string>
 </resources>

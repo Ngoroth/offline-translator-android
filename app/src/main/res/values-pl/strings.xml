@@ -16,7 +16,6 @@
     <string name="conversation_empty">Mówcie na zmianę.</string>
     <string name="conversation_empty_result">Tutaj pojawi się tłumaczenie.</string>
     <string name="close_action">Zamknij</string>
-    <string name="swap_direction">Zamień</string>
     <string name="input_hint">Wpisz tekst</string>
     <string name="error_input_too_long">Tekst jest za długi. Maksymalna długość: %1$d. Zachowano poprzedni tekst.</string>
     <string name="result_label">Tłumaczenie</string>
@@ -196,7 +195,6 @@
     <string name="translation_artifact_update_action">Zaktualizuj model</string>
     <string name="mozilla_model_download_hint">Modele wybranych języków · pobieranie przez Wi-Fi</string>
     <string name="mozilla_model_explanation">Przygotuj przez Wi-Fi modele dla obu kierunków wybranych języków. Pary bez angielskiego są tłumaczone przez angielski. Zmiana dostawcy zachowuje pobrane modele i nie zmienia rozpoznanych słów.</string>
-    <string name="recognition_service_on_device">Lokalna usługa Androida</string>
     <string name="conversation_recognition_incompatible_service">Wybrana usługa rozpoznawania nie została zweryfikowana do rozmów offline. Wybierz zgodną usługę w ustawieniach zaawansowanych.</string>
     <string name="conversation_install_recognition_data">Zainstaluj dane językowe rozpoznawania</string>
     <string name="conversation_recognition_install_error">Nie udało się otworzyć instalatora języków wybranej usługi rozpoznawania.</string>
@@ -221,4 +219,9 @@
     <string name="theme_system">Zgodny z systemem</string>
     <string name="theme_light">Jasny</string>
     <string name="theme_dark">Ciemny</string>
+    <string name="recognition_models">Pakiety rozpoznawania mowy</string>
+    <string name="recognition_bundled">Wbudowane: %1$s</string>
+    <string name="recognition_remove">Usuń</string>
+    <string name="recognition_remove_confirm">Usunąć pakiet dla: %1$s? Ponowne pobranie wymaga Wi-Fi.</string>
+    <string name="recognition_models_error">Nie udało się zaktualizować pakietów. Spróbuj ponownie.</string>
 </resources>

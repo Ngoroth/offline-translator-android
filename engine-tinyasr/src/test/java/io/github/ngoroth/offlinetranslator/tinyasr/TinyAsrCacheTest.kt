@@ -1,4 +1,4 @@
-package io.github.ngoroth.offlinetranslator.sherpa
+package io.github.ngoroth.offlinetranslator.tinyasr
 
 import io.github.ngoroth.offlinetranslator.core.PreparationFailure
 import org.junit.Assert.assertTrue

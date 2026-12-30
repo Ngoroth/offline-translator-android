@@ -47,7 +47,7 @@ pwsh -File tools/android/prepare-tencent-native.ps1
 pwsh -File tools/android/prepare-mozilla-native.ps1
 .\gradlew.bat :engine-sherpa:prepareSherpaArchive --console=plain
 
-.\gradlew.bat :core:testDebugUnitTest :engine-tencent:testDebugUnitTest :engine-mozilla:testDebugUnitTest :engine-sherpa:testDebugUnitTest :speech-models:testDebugUnitTest :app:testDebugUnitTest :translator-test-kit:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest :engine-mozilla:assembleDebugAndroidTest :engine-sherpa-model-smoke:assembleModelSmoke :engine-sherpa-model-smoke:assembleModelSmokeAndroidTest
+.\gradlew.bat :core:testDebugUnitTest :engine-tencent:testDebugUnitTest :engine-mozilla:testDebugUnitTest :engine-sherpa:testDebugUnitTest :engine-tinyasr:testDebugUnitTest :speech-models:testDebugUnitTest :app:testDebugUnitTest :translator-test-kit:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest :engine-mozilla:assembleDebugAndroidTest :engine-sherpa-model-smoke:assembleModelSmoke :engine-sherpa-model-smoke:assembleModelSmokeAndroidTest
 
 # The included build has a separate JVM test gate.
 .\gradlew.bat -p build-logic test --console=plain
@@ -66,7 +66,7 @@ python3 tools/android/prepare-tencent-native.py
 python3 tools/android/prepare-mozilla-native.py --installed-tools engine-tencent/.native-cache/tools
 bash ./gradlew :engine-sherpa:prepareSherpaArchive --console=plain
 
-bash ./gradlew :core:testDebugUnitTest :engine-tencent:testDebugUnitTest :engine-mozilla:testDebugUnitTest :engine-sherpa:testDebugUnitTest :speech-models:testDebugUnitTest :app:testDebugUnitTest :translator-test-kit:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest :engine-mozilla:assembleDebugAndroidTest :engine-sherpa-model-smoke:assembleModelSmoke :engine-sherpa-model-smoke:assembleModelSmokeAndroidTest
+bash ./gradlew :core:testDebugUnitTest :engine-tencent:testDebugUnitTest :engine-mozilla:testDebugUnitTest :engine-sherpa:testDebugUnitTest :engine-tinyasr:testDebugUnitTest :speech-models:testDebugUnitTest :app:testDebugUnitTest :translator-test-kit:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest :engine-mozilla:assembleDebugAndroidTest :engine-sherpa-model-smoke:assembleModelSmoke :engine-sherpa-model-smoke:assembleModelSmokeAndroidTest
 
 # The included build has a separate JVM test gate.
 bash ./gradlew -p build-logic test --console=plain
@@ -74,7 +74,7 @@ bash ./gradlew -p build-logic test --console=plain
 
 Using `bash ./gradlew` works even when the wrapper is not executable. Run the separate build-logic tests from a real repository checkout with valid Git metadata: existing recovery fixtures use the repository's `.git`. An export without Git metadata is not an equivalent test environment.
 
-Install rustup and Python 3.12+ on the build host (including Windows, outside WSL). Keep `RUSTUP_TOOLCHAIN` set when running Gradle. `prepare-tinyasr.py` verifies the pinned Rust source, C headers and compressed assets in `engine-sherpa/.native-cache/tinyasr` against `engine-sherpa/tinyasr.lock`. CMake builds both Android targets without Cargo downloads.
+Install rustup and Python 3.12+ on the build host (including Windows, outside WSL). Keep `RUSTUP_TOOLCHAIN` set when running Gradle. `prepare-tinyasr.py` verifies the pinned Rust source, C headers and compressed assets in `engine-tinyasr/.native-cache/tinyasr` against `engine-tinyasr/tinyasr.lock`. CMake builds both Android targets without Cargo downloads.
 
 Prepare the native dependencies explicitly before the application host gate. The Sherpa task acquires two unmodified official release assets in `engine-sherpa/libs/`: `sherpa-onnx-2.0.2.aar` and `piper-phonemize-1.5.9.aar`. It checks size and SHA-256 and reuses valid copies offline. Ordinary builds verify both archives locally and fail on missing or altered input without downloading, repairing or recompiling it. Do not submit the AARs or generated caches. See [Sherpa and Piper Phonemize provenance and redistribution conditions](engine-sherpa/THIRD_PARTY.md).
 

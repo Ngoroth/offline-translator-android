@@ -16,7 +16,6 @@
     <string name="conversation_empty">번갈아 말해 주세요.</string>
     <string name="conversation_empty_result">번역이 여기에 표시됩니다.</string>
     <string name="close_action">닫기</string>
-    <string name="swap_direction">바꾸기</string>
     <string name="input_hint">텍스트 입력</string>
     <string name="error_input_too_long">텍스트가 너무 깁니다. 최대 길이: %1$d. 이전 텍스트가 유지되었습니다.</string>
     <string name="result_label">번역</string>
@@ -196,7 +195,6 @@
     <string name="translation_artifact_update_action">모델 업데이트</string>
     <string name="mozilla_model_download_hint">선택한 언어의 모델 · Wi-Fi로 다운로드</string>
     <string name="mozilla_model_explanation">선택한 언어의 양방향 모델을 Wi-Fi로 준비하세요. 영어가 없는 언어 쌍은 영어를 거쳐 번역합니다. 제공업체를 변경해도 다운로드한 모델은 유지되며 인식된 원문은 바뀌지 않습니다.</string>
-    <string name="recognition_service_on_device">Android 기기 내 서비스</string>
     <string name="conversation_recognition_incompatible_service">선택한 인식 서비스는 오프라인 대화에 적합한지 검증되지 않았습니다. 고급 설정에서 호환되는 서비스를 선택하세요.</string>
     <string name="conversation_install_recognition_data">음성 인식 언어 데이터 설치</string>
     <string name="conversation_recognition_install_error">선택한 인식 서비스의 언어 설치 화면을 열 수 없습니다.</string>
@@ -221,4 +219,9 @@
     <string name="theme_system">시스템 설정 사용</string>
     <string name="theme_light">밝게</string>
     <string name="theme_dark">어둡게</string>
+    <string name="recognition_models">음성 인식 패키지</string>
+    <string name="recognition_bundled">기본 제공: %1$s</string>
+    <string name="recognition_remove">삭제</string>
+    <string name="recognition_remove_confirm">%1$s 패키지를 삭제할까요? 다시 다운로드하려면 Wi-Fi가 필요합니다.</string>
+    <string name="recognition_models_error">패키지를 업데이트할 수 없습니다. 다시 시도하세요.</string>
 </resources>

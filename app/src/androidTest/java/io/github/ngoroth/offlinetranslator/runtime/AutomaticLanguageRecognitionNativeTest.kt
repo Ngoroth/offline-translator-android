@@ -10,7 +10,7 @@ import io.github.ngoroth.offlinetranslator.core.SpeechSegment
 import io.github.ngoroth.offlinetranslator.core.SpeechOutputBackend
 import io.github.ngoroth.offlinetranslator.core.SpeechRecognitionBackend
 import io.github.ngoroth.offlinetranslator.speechmodels.SelectedSpeechResources
-import io.github.ngoroth.offlinetranslator.sherpa.TinyAsr
+import io.github.ngoroth.offlinetranslator.tinyasr.TinyAsr
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals

@@ -48,6 +48,31 @@ class SettingsSheetTest {
     private val defaults = AppSettings(translationEngineId = "mozilla", translationSetupComplete = true)
     private val providers = listOf(MozillaTranslationEngine.descriptor, TencentTranslationEngine.descriptor)
 
+    @Test fun sharedRecognitionPackageRequiresConfirmationAndLeavesBundledLanguages() {
+        val languages = setOf(LanguageId("fr"), LanguageId("de"))
+        var packages = listOf(SpeechModelStatus("shared", "", "", "", 32_000_000,
+            SpeechModelInstallState.READY, languages = languages))
+        compose.setContent { MaterialTheme {
+            SettingsSheet(SettingsUiState(draft = defaults, loading = false, editable = true),
+                providers, {}, {}, {}, {}, {}, recognitionModels = { enabled ->
+                    RecognitionModels(enabled, { packages }) { id ->
+                        assertEquals("shared", id)
+                        packages = emptyList()
+                        true
+                    }
+                })
+        } }
+        expandAdvanced()
+        compose.onNodeWithTag("recognition_models").performScrollTo().performClick()
+        compose.onNodeWithTag("remove_shared").performClick()
+        pressBack()
+        compose.onNodeWithTag("remove_shared").performClick()
+        compose.onNodeWithTag("confirm_remove").performClick()
+        compose.onNodeWithTag("remove_shared").assertDoesNotExist()
+        compose.onNodeWithTag("confirm_remove").assertDoesNotExist()
+        compose.runOnIdle { assertTrue(packages.isEmpty()) }
+    }
+
     @Test fun basicEditsAndExpandedControlsApplyOneCommonEngineWithoutChangingThePair() {
         val state = mutableStateOf(SettingsUiState(draft = defaults, loading = false, editable = true))
         var applied: AppSettings? = null

@@ -16,7 +16,6 @@
     <string name="conversation_empty">ผลัดกันพูด</string>
     <string name="conversation_empty_result">คำแปลของคุณจะปรากฏที่นี่</string>
     <string name="close_action">ปิด</string>
-    <string name="swap_direction">สลับ</string>
     <string name="input_hint">ป้อนข้อความ</string>
     <string name="error_input_too_long">ข้อความยาวเกินไป ความยาวสูงสุด: %1$d เก็บข้อความเดิมไว้แล้ว</string>
     <string name="result_label">คำแปล</string>
@@ -196,7 +195,6 @@
     <string name="translation_artifact_update_action">อัปเดตโมเดล</string>
     <string name="mozilla_model_download_hint">โมเดลภาษาที่เลือก · ดาวน์โหลดผ่าน Wi-Fi</string>
     <string name="mozilla_model_explanation">เตรียมโมเดลสำหรับทั้งสองทิศทางของภาษาที่เลือกผ่าน Wi-Fi คู่ภาษาที่ไม่มีภาษาอังกฤษจะแปลผ่านภาษาอังกฤษ การเปลี่ยนผู้ให้บริการจะเก็บโมเดลที่ดาวน์โหลดไว้และไม่เปลี่ยนข้อความที่รู้จำ</string>
-    <string name="recognition_service_on_device">บริการบนอุปกรณ์ของ Android</string>
     <string name="conversation_recognition_incompatible_service">บริการรู้จำเสียงที่เลือกยังไม่ได้รับการยืนยันว่าเหมาะสำหรับการสนทนาออฟไลน์ เลือกบริการที่เข้ากันได้ในการตั้งค่าขั้นสูง</string>
     <string name="conversation_install_recognition_data">ติดตั้งข้อมูลภาษาสำหรับการรู้จำเสียง</string>
     <string name="conversation_recognition_install_error">ไม่สามารถเปิดตัวติดตั้งภาษาของบริการรู้จำเสียงที่เลือกได้</string>
@@ -221,4 +219,9 @@
     <string name="theme_system">ตามระบบ</string>
     <string name="theme_light">สว่าง</string>
     <string name="theme_dark">มืด</string>
+    <string name="recognition_models">แพ็กเกจการรู้จำเสียงพูด</string>
+    <string name="recognition_bundled">ในตัว: %1$s</string>
+    <string name="recognition_remove">ลบ</string>
+    <string name="recognition_remove_confirm">ลบแพ็กเกจสำหรับ %1$s ไหม ต้องใช้ Wi-Fi เพื่อดาวน์โหลดอีกครั้ง</string>
+    <string name="recognition_models_error">อัปเดตแพ็กเกจไม่สำเร็จ โปรดลองอีกครั้ง</string>
 </resources>

@@ -16,7 +16,6 @@
     <string name="conversation_empty">请轮流说话。</string>
     <string name="conversation_empty_result">翻译内容将显示在这里。</string>
     <string name="close_action">关闭</string>
-    <string name="swap_direction">交换</string>
     <string name="input_hint">输入文字</string>
     <string name="error_input_too_long">文字过长。长度上限为 %1$d。已保留之前的文字。</string>
     <string name="result_label">翻译</string>
@@ -196,7 +195,6 @@
     <string name="translation_artifact_update_action">更新模型</string>
     <string name="mozilla_model_download_hint">所选语言的模型 · 通过 Wi-Fi 下载</string>
     <string name="mozilla_model_explanation">请通过 Wi-Fi 准备所选语言双向翻译的模型。不含英语的语言对通过英语中转。切换翻译器会保留已下载的模型，识别出的原文保持不变。</string>
-    <string name="recognition_service_on_device">Android 设备端服务</string>
     <string name="conversation_recognition_incompatible_service">所选识别服务尚未通过离线对话验证。请在高级设置中选择兼容的服务。</string>
     <string name="conversation_install_recognition_data">安装语音识别语言数据</string>
     <string name="conversation_recognition_install_error">无法打开所选识别服务的语言安装程序。</string>
@@ -221,4 +219,9 @@
     <string name="theme_system">跟随系统</string>
     <string name="theme_light">浅色</string>
     <string name="theme_dark">深色</string>
+    <string name="recognition_models">语音识别包</string>
+    <string name="recognition_bundled">内置：%1$s</string>
+    <string name="recognition_remove">删除</string>
+    <string name="recognition_remove_confirm">删除以下语言的识别包：%1$s？重新下载需要 Wi-Fi。</string>
+    <string name="recognition_models_error">无法更新识别包。请重试。</string>
 </resources>

@@ -16,7 +16,6 @@
     <string name="conversation_empty">बारी-बारी से बोलें।</string>
     <string name="conversation_empty_result">आपका अनुवाद यहाँ दिखाई देगा।</string>
     <string name="close_action">बंद करें</string>
-    <string name="swap_direction">अदला-बदली करें</string>
     <string name="input_hint">पाठ दर्ज करें</string>
     <string name="error_input_too_long">पाठ बहुत लंबा है। अधिकतम लंबाई: %1$d। पिछला पाठ रखा गया है।</string>
     <string name="result_label">अनुवाद</string>
@@ -196,7 +195,6 @@
     <string name="translation_artifact_update_action">मॉडल अपडेट करें</string>
     <string name="mozilla_model_download_hint">चुनी गई भाषाओं के मॉडल · वाई-फ़ाई से डाउनलोड</string>
     <string name="mozilla_model_explanation">चुनी गई भाषाओं की दोनों दिशाओं के मॉडल वाई-फ़ाई से तैयार करें। अंग्रेज़ी के बिना वाली जोड़ियों का अनुवाद अंग्रेज़ी के माध्यम से होता है। प्रदाता बदलने पर डाउनलोड किए गए मॉडल बने रहते हैं और पहचाने गए शब्द नहीं बदलते।</string>
-    <string name="recognition_service_on_device">Android की डिवाइस पर चलने वाली सेवा</string>
     <string name="conversation_recognition_incompatible_service">चुनी गई पहचान सेवा ऑफ़लाइन बातचीत के लिए सत्यापित नहीं है। बेहतर सेटिंग में कोई संगत सेवा चुनें।</string>
     <string name="conversation_install_recognition_data">वाक् पहचान की भाषा का डेटा इंस्टॉल करें</string>
     <string name="conversation_recognition_install_error">चुनी गई पहचान सेवा का भाषा इंस्टॉलर नहीं खोला जा सका।</string>
@@ -221,4 +219,9 @@
     <string name="theme_system">सिस्टम के अनुसार</string>
     <string name="theme_light">हल्की</string>
     <string name="theme_dark">गहरी</string>
+    <string name="recognition_models">वाक् पहचान पैकेज</string>
+    <string name="recognition_bundled">पहले से उपलब्ध: %1$s</string>
+    <string name="recognition_remove">हटाएँ</string>
+    <string name="recognition_remove_confirm">%1$s का पैकेज हटाएँ? दोबारा डाउनलोड करने के लिए वाई-फ़ाई चाहिए।</string>
+    <string name="recognition_models_error">पैकेज अपडेट नहीं हुए। फिर कोशिश करें।</string>
 </resources>

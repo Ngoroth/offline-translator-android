@@ -63,6 +63,7 @@ fun SettingsSheet(
     initiallyExpanded: Boolean = false,
     appTheme: AppTheme = AppTheme.SYSTEM,
     onAppThemeSelected: (AppTheme) -> Unit = {},
+    recognitionModels: @Composable (enabled: Boolean) -> Unit = {},
 ) {
     val draft = state.draft
     val enabled = state.editable && !state.loading && !state.saving && !state.loadError && !state.teardownError
@@ -121,6 +122,7 @@ fun SettingsSheet(
                                 Choice(stringResource(R.string.settings_silence), draft.vadMinSilenceMs.toString(), (VAD_MIN_SILENCE_MS_RANGE step 100).map {
                                     it.toString() to stringResource(R.string.settings_milliseconds, it)
                                 }, enabled, SettingsTestTags.SILENCE) { onDraftChanged(draft.copy(vadMinSilenceMs = it.toInt())) }
+                                recognitionModels(enabled)
                                 Text(stringResource(R.string.settings_advanced_reset_explanation), style = MaterialTheme.typography.bodySmall)
                                 TextButton(onReset, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(SettingsTestTags.RESET),
                                     enabled = state.canReset, contentPadding = PaddingValues(horizontal = 12.dp)) {

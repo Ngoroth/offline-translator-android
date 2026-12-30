@@ -1170,3 +1170,6 @@ class AndroidRecognitionPreparationIntegrationTest {
         override fun close() = Unit
     }
 }
+
+private suspend fun ConversationViewModel.recognitionDataInstallRequest(isFresh: () -> Boolean) =
+    withIdleRecognition(isFresh) { (it as? AndroidConversationRecognitionEngine)?.recognitionDataInstallRequest() }

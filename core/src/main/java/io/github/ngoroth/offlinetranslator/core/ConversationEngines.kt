@@ -38,6 +38,11 @@ enum class SpeechRecognitionReadiness {
 
 /** Recognizes an utterance and determines its direction, or retains text without guessing one. */
 interface ConversationRecognitionEngine : AutoCloseable {
+    /** A delegating observer forwards both the capability and the incremental operation. */
+    val incrementalDrafts: Boolean get() = false
+    suspend fun leaveForegroundAndJoin() = Unit
+    suspend fun recognizeListeningDraft(snapshot: ListeningDraftSnapshot): String =
+        error("This recognizer does not support incremental Listening drafts")
     val readinessState: StateFlow<SpeechRecognitionReadiness>
     suspend fun readiness(): SpeechRecognitionReadiness
     suspend fun install()

@@ -105,7 +105,7 @@ class AndroidConversationRecognitionEngine internal constructor(
     }
 
     /** Background cancels and drains requests before removing the package observer. */
-    suspend fun leaveForegroundAndJoin() {
+    override suspend fun leaveForegroundAndJoin() {
         withContext(main) { packageChanged() }
         withContext(NonCancellable) {
             mutex.withLock {

@@ -6,7 +6,7 @@ import tempfile
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, build_opener
 
-MODULE = Path(__file__).resolve().parents[2] / 'engine-sherpa'
+MODULE = Path(__file__).resolve().parents[2] / 'engine-tinyasr'
 SOURCE = 'https://raw.githubusercontent.com/dkaraush/tinyasr/8bdecc4d2bdd3eb53f3c7961372f8b102ea86dd0/'
 MODELS = 'https://huggingface.co/TelegramMessenger/TinyASR/resolve/fd84d0d9d53869464859e521b7e783ddae89f056/'
 

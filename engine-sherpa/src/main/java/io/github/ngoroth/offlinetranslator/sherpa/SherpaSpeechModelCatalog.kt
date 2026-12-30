@@ -1,6 +1,8 @@
 package io.github.ngoroth.offlinetranslator.sherpa
 
 import android.content.Context
+import io.github.ngoroth.offlinetranslator.speechmodels.SpeechModelAdapter
+import io.github.ngoroth.offlinetranslator.speechmodels.TinyAsrModel
 import io.github.ngoroth.offlinetranslator.core.LanguageId
 import io.github.ngoroth.offlinetranslator.core.SpeechModelRole
 import io.github.ngoroth.offlinetranslator.speechmodels.SpeechModelAdapterReader
@@ -15,14 +17,15 @@ object SherpaSpeechModelCatalog {
     fun parse(input: InputStream): SpeechModelCatalog =
         SpeechModelCatalog.parse(input, "sherpa-onnx-2.0.2", ::decodeAdapter)
 
-    private fun decodeAdapter(reader: SpeechModelAdapterReader): SherpaSpeechModelAdapter = with(reader) {
+    private fun decodeAdapter(reader: SpeechModelAdapterReader): SpeechModelAdapter = with(reader) {
         fun threads() = intRange("numThreads", 1..16)
         fun features() = intRange("featureDim", 80..80)
         when (text("family")) {
             "tinyAsr" -> {
-                fields("family", "model")
+                fields("family", "model", "decodedBytes", "decodedSha256")
                 require(role == SpeechModelRole.ASR && sampleRateHz == 16_000 && languages.isNotEmpty())
-                SherpaSpeechModelAdapter.TinyAsr(ref("model"))
+                TinyAsrModel(ref("model"), intRange("decodedBytes", 1..134_217_728).toLong(),
+                    text("decodedSha256").also { require(it.matches(Regex("[a-f0-9]{64}"))) })
             }
             "silero" -> {
                 fields("family", "model", "numThreads", "threshold", "minSpeechDuration", "maxSpeechDuration", "windowSize")

@@ -7,8 +7,6 @@ import io.github.ngoroth.offlinetranslator.runtime.ConversationRuntimeOwner
 import io.github.ngoroth.offlinetranslator.runtime.RuntimeOwnerController
 import io.github.ngoroth.offlinetranslator.runtime.SpeechOutputUnavailableException
 import io.github.ngoroth.offlinetranslator.speech.SystemConversationSpeechOutput
-import io.github.ngoroth.offlinetranslator.speech.AndroidConversationRecognitionEngine
-import io.github.ngoroth.offlinetranslator.speech.AndroidRecognitionDataInstallRequest
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -178,17 +176,17 @@ class ConversationViewModel(
         }
     }
 
-    /** Attestation ends at the owner gate; the caller launches external consent only after this returns. */
-    internal suspend fun recognitionDataInstallRequest(isFresh: () -> Boolean): AndroidRecognitionDataInstallRequest? {
+    internal suspend fun <T> withIdleRecognition(
+        isFresh: () -> Boolean, action: suspend (ConversationRecognitionEngine) -> T?,
+    ): T? {
         fun allowed() = !disposed && foreground && hasCurrentOwner && !owners.artifactUpdateReserved.value && isFresh() &&
             !state.value.sessionActive && preparationJob?.isActive != true && !readinessJob.isActive
         if (!allowed()) return null
         return owners.use(owner) {
             if (!allowed()) return@use null
-            val recognition = owner.recognition as? AndroidConversationRecognitionEngine ?: return@use null
-            val request = recognition.recognitionDataInstallRequest()
+            val result = action(owner.recognition)
             currentCoroutineContext().ensureActive()
-            if (allowed()) request else null
+            if (allowed()) result else null
         }
     }
     private val mutablePermissionDenied = MutableStateFlow(false)
@@ -490,9 +488,7 @@ class ConversationViewModel(
                     preparing?.join()
                     updating?.join()
                     if (pipeline.clear().isFailure) cleanup()
-                    if (config.speechRecognitionService != null) {
-                        (owner.recognition as? AndroidConversationRecognitionEngine)?.leaveForegroundAndJoin()
-                    }
+                    owner.recognition.leaveForegroundAndJoin()
                 } catch (_: Throwable) {
                     cleanup()
                 }

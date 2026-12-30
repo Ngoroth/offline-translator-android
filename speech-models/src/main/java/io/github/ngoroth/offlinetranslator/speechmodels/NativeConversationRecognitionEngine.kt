@@ -1,4 +1,4 @@
-package io.github.ngoroth.offlinetranslator.sherpa
+package io.github.ngoroth.offlinetranslator.speechmodels
 
 import io.github.ngoroth.offlinetranslator.core.ConversationPipeline
 import io.github.ngoroth.offlinetranslator.core.ConversationRecognitionEngineWithParts
@@ -27,14 +27,14 @@ import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.coroutineContext
 
 /** One resident recognizer owns the immutable selected language pair. */
-class NativeConversationRecognitionEngine internal constructor(
+class NativeConversationRecognitionEngine constructor(
     private val pair: LanguagePair,
     private val ready: suspend () -> Boolean,
     private val installSelected: suspend () -> Unit,
     private val createRecognizer: suspend () -> NativeConversationRecognizer,
     private val listening: Boolean = false,
     private val padShortInputs: Boolean = true,
-    val incrementalDrafts: Boolean = false,
+    override val incrementalDrafts: Boolean = false,
 ) : ConversationRecognitionEngineWithParts {
     private val reverse = pair.reverse()
     private val mutex = Mutex()
@@ -105,7 +105,7 @@ class NativeConversationRecognitionEngine internal constructor(
         }
     }
 
-    suspend fun recognizeListeningDraft(snapshot: ListeningDraftSnapshot): String = serialized { caller ->
+    override suspend fun recognizeListeningDraft(snapshot: ListeningDraftSnapshot): String = serialized { caller ->
         val native = checkNotNull(recognizer) as NativeListeningDraft
         check(listening && incrementalDrafts)
         val samples = FloatArray(snapshot.segment.sampleCount).also { snapshot.segment.copyNormalizedTo(it) }
@@ -210,12 +210,12 @@ class NativeConversationRecognitionEngine internal constructor(
     }
 }
 
-internal data class NativeConversationRecognitionResult(val text: String, val language: String)
+data class NativeConversationRecognitionResult(val text: String, val language: String)
 
-internal interface NativeListeningDraft {
+interface NativeListeningDraft {
     fun draft(cut: Any, samples: FloatArray): String
 }
 
-internal interface NativeConversationRecognizer : AutoCloseable {
+interface NativeConversationRecognizer : AutoCloseable {
     suspend fun recognize(samples: FloatArray, ensureActive: suspend () -> Unit): NativeConversationRecognitionResult
 }

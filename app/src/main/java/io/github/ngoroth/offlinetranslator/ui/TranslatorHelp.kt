@@ -81,7 +81,7 @@ fun TranslatorHelp(
     if (!helpOpen) return
     val showingTerms = termsOpen && activeProvider != null
     var document by rememberSaveable { mutableStateOf<HelpDocument?>(null) }
-    var licenses by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    var licenses by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
     val dismiss = {
         when {
             licenses.isNotEmpty() -> licenses = ArrayList(licenses.dropLast(1))

@@ -45,7 +45,8 @@ internal fun ListeningPreparation(checked: Boolean, speechReady: Boolean, instal
     if (transfer != null) {
         val verifying = transfer.state == SpeechModelInstallState.VERIFYING
         io.github.ngoroth.offlinetranslator.ui.PreparationProgress(stringResource(if (verifying) R.string.speech_verifying else R.string.speech_downloading),
-            if (verifying) null else transfer.downloadedBytes.toDouble(), if (verifying) null else transfer.sizeBytes.toDouble())
+            downloadedBytes = if (verifying) null else transfer.downloadedBytes.toDouble(),
+            totalBytes = if (verifying) null else transfer.sizeBytes.toDouble())
     } else if (!checked && translation?.phase in listOf(null, TranslationPreparationPhase.MISSING, TranslationPreparationPhase.READY)) {
         Text(stringResource(R.string.conversation_checking))
     } else {

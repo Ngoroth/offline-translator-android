@@ -1,5 +1,6 @@
 package io.github.ngoroth.offlinetranslator.runtime
 
+import io.github.ngoroth.offlinetranslator.tinyasr.TinyAsr
 import android.content.ContextWrapper
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.ngoroth.offlinetranslator.core.*
@@ -11,6 +12,47 @@ import java.io.File
 import io.github.ngoroth.offlinetranslator.speechmodels.SelectedSpeechResources
 
 class TinyAsrDownloadTest {
+    @Test fun removeSharedPackageOffline() = runBlocking<Unit> {
+        val params = InstrumentationRegistry.getArguments()
+        org.junit.Assume.assumeTrue(params.getString("tinyFixtures") == "true")
+        val base = InstrumentationRegistry.getInstrumentation().targetContext
+        val context = object : ContextWrapper(base) {
+            override fun getNoBackupFilesDir() = File(base.noBackupFilesDir, "test-remove").apply { mkdirs() }
+            override fun getCacheDir() = File(noBackupFilesDir, "cache").apply { mkdirs() }
+        }
+        val catalog = SherpaSpeechModelCatalog.fromAssets(base)
+        val source = SpeechModelStore(base, catalog)
+        val store = SpeechModelStore(context, catalog)
+        try {
+            val french = LanguageId("fr")
+            val german = LanguageId("de")
+            val id = TinyAsr.modelIds(catalog, listOf(french, german)).single()
+            val pkg = catalog.packageInfo(catalog.requiredPackages(setOf(id)).single())
+            val archive = source.modelFile(pkg.id, pkg.files.single().path)
+            val stage = File(context.noBackupFilesDir, "speech-models/staging/${pkg.id}").apply { mkdirs() }
+            archive.copyTo(File(stage, "archive.complete"), overwrite = true)
+            store.install(setOf(pkg.id))
+            check(TinyAsr.installedModels(store).single().languages == setOf(french, german))
+            TinyAsr.removeModel(context, store, id)
+            check(TinyAsr.installedModels(store).isEmpty())
+            for (language in listOf(french, german, LanguageId("en"))) {
+                val pair = LanguagePair(LanguageId("ru"), language)
+                val engine = TinyAsr.createEngine(context, store, pair, false)
+                try {
+                    check(engine.readiness() == if (language.value == "en") SpeechRecognitionReadiness.READY
+                        else SpeechRecognitionReadiness.MISSING_LOCAL_MODEL)
+                } finally { engine.closeAndJoin() }
+            }
+            archive.copyTo(File(stage, "archive.complete"), overwrite = true)
+            store.install(setOf(pkg.id))
+            check(store.availability(setOf(pkg.id)))
+        } finally {
+            store.close()
+            source.close()
+            context.noBackupFilesDir.deleteRecursively()
+        }
+    }
+
     @Test fun prepareConversationSpeechCapture() = runBlocking<Unit> {
         val device = InstrumentationRegistry.getInstrumentation()
         org.junit.Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("checkDownload") == "online")

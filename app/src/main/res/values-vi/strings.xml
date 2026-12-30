@@ -16,7 +16,6 @@
     <string name="conversation_empty">Hãy lần lượt nói.</string>
     <string name="conversation_empty_result">Bản dịch sẽ xuất hiện ở đây.</string>
     <string name="close_action">Đóng</string>
-    <string name="swap_direction">Hoán đổi</string>
     <string name="input_hint">Nhập văn bản</string>
     <string name="error_input_too_long">Văn bản quá dài. Độ dài tối đa: %1$d. Văn bản trước đó được giữ lại.</string>
     <string name="result_label">Bản dịch</string>
@@ -196,7 +195,6 @@
     <string name="translation_artifact_update_action">Cập nhật mô hình</string>
     <string name="mozilla_model_download_hint">Mô hình cho ngôn ngữ đã chọn · tải qua Wi-Fi</string>
     <string name="mozilla_model_explanation">Chuẩn bị mô hình cho cả hai chiều của ngôn ngữ đã chọn qua Wi-Fi. Các cặp không có tiếng Anh được dịch qua tiếng Anh. Đổi nhà cung cấp vẫn giữ mô hình đã tải và không thay đổi lời đã nhận dạng.</string>
-    <string name="recognition_service_on_device">Dịch vụ trên thiết bị của Android</string>
     <string name="conversation_recognition_incompatible_service">Dịch vụ nhận dạng đã chọn chưa được xác nhận phù hợp cho hội thoại ngoại tuyến. Hãy chọn dịch vụ tương thích trong cài đặt nâng cao.</string>
     <string name="conversation_install_recognition_data">Cài đặt dữ liệu ngôn ngữ nhận dạng</string>
     <string name="conversation_recognition_install_error">Không thể mở trình cài đặt ngôn ngữ của dịch vụ nhận dạng đã chọn.</string>
@@ -221,4 +219,9 @@
     <string name="theme_system">Theo hệ thống</string>
     <string name="theme_light">Sáng</string>
     <string name="theme_dark">Tối</string>
+    <string name="recognition_models">Gói nhận dạng giọng nói</string>
+    <string name="recognition_bundled">Tích hợp: %1$s</string>
+    <string name="recognition_remove">Xóa</string>
+    <string name="recognition_remove_confirm">Xóa gói cho %1$s? Cần Wi-Fi để tải lại.</string>
+    <string name="recognition_models_error">Không thể cập nhật gói. Hãy thử lại.</string>
 </resources>

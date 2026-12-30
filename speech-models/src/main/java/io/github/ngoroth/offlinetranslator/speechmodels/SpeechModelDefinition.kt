@@ -18,3 +18,6 @@ data class SpeechModelDefinition(
 
 /** A compiled provider profile; catalog metadata cannot select arbitrary classes or libraries. */
 interface SpeechModelAdapter
+
+/** Bounds and digest for the decoded native file, distinct from the verified download. */
+data class TinyAsrModel(val model: SpeechModelRef, val decodedBytes: Long, val decodedSha256: String) : SpeechModelAdapter

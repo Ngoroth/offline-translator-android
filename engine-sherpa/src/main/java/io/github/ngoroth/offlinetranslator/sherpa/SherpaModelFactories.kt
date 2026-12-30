@@ -1,5 +1,9 @@
 package io.github.ngoroth.offlinetranslator.sherpa
 
+import io.github.ngoroth.offlinetranslator.speechmodels.NativeConversationRecognitionEngine
+import io.github.ngoroth.offlinetranslator.speechmodels.NativeConversationRecognitionResult
+import io.github.ngoroth.offlinetranslator.speechmodels.NativeConversationRecognizer
+
 import android.content.Context
 import io.github.ngoroth.offlinetranslator.core.SpeechModelRole
 import io.github.ngoroth.offlinetranslator.core.LanguagePair

@@ -123,7 +123,7 @@ jobs:
           :core:testDebugUnitTest
           :engine-tencent:testDebugUnitTest
           :engine-mozilla:testDebugUnitTest
-          :engine-sherpa:testDebugUnitTest
+          :engine-sherpa:testDebugUnitTest :engine-tinyasr:testDebugUnitTest
           :speech-models:testDebugUnitTest
           :app:testDebugUnitTest
           :translator-test-kit:testDebugUnitTest
@@ -174,6 +174,7 @@ jobs:
             engine-tencent/build/test-results/testDebugUnitTest/
             engine-mozilla/build/test-results/testDebugUnitTest/
             engine-sherpa/build/test-results/testDebugUnitTest/
+            engine-tinyasr/build/test-results/testDebugUnitTest/
             speech-models/build/test-results/testDebugUnitTest/
             app/build/test-results/testDebugUnitTest/
             translator-test-kit/build/test-results/testDebugUnitTest/

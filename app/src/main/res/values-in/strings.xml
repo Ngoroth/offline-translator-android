@@ -16,7 +16,6 @@
     <string name="conversation_empty">Bicaralah bergantian.</string>
     <string name="conversation_empty_result">Terjemahan Anda akan muncul di sini.</string>
     <string name="close_action">Tutup</string>
-    <string name="swap_direction">Tukar</string>
     <string name="input_hint">Masukkan teks</string>
     <string name="error_input_too_long">Teks terlalu panjang. Panjang maksimum: %1$d. Teks sebelumnya tetap disimpan.</string>
     <string name="result_label">Terjemahan</string>
@@ -196,7 +195,6 @@
     <string name="translation_artifact_update_action">Perbarui model</string>
     <string name="mozilla_model_download_hint">Model bahasa pilihan · unduh lewat Wi-Fi</string>
     <string name="mozilla_model_explanation">Siapkan model untuk kedua arah bahasa pilihan melalui Wi-Fi. Pasangan tanpa bahasa Inggris diterjemahkan melalui bahasa Inggris. Mengganti penyedia mempertahankan model yang diunduh dan tidak mengubah kata yang dikenali.</string>
-    <string name="recognition_service_on_device">Layanan di perangkat Android</string>
     <string name="conversation_recognition_incompatible_service">Layanan pengenalan yang dipilih belum diverifikasi untuk percakapan offline. Pilih layanan yang kompatibel di setelan lanjutan.</string>
     <string name="conversation_install_recognition_data">Instal data bahasa pengenalan</string>
     <string name="conversation_recognition_install_error">Tidak dapat membuka penginstal bahasa dari layanan pengenalan yang dipilih.</string>
@@ -221,4 +219,9 @@
     <string name="theme_system">Ikuti sistem</string>
     <string name="theme_light">Terang</string>
     <string name="theme_dark">Gelap</string>
+    <string name="recognition_models">Paket pengenalan ucapan</string>
+    <string name="recognition_bundled">Bawaan: %1$s</string>
+    <string name="recognition_remove">Hapus</string>
+    <string name="recognition_remove_confirm">Hapus paket untuk %1$s? Wi-Fi diperlukan untuk mengunduhnya kembali.</string>
+    <string name="recognition_models_error">Paket tidak dapat diperbarui. Coba lagi.</string>
 </resources>

@@ -16,7 +16,6 @@
     <string name="conversation_empty">Hablad por turnos.</string>
     <string name="conversation_empty_result">Tu traducción aparecerá aquí.</string>
     <string name="close_action">Cerrar</string>
-    <string name="swap_direction">Intercambiar</string>
     <string name="input_hint">Escribe el texto</string>
     <string name="error_input_too_long">El texto es demasiado largo. Longitud máxima: %1$d. Se ha conservado el texto anterior.</string>
     <string name="result_label">Traducción</string>
@@ -196,7 +195,6 @@
     <string name="translation_artifact_update_action">Actualizar modelo</string>
     <string name="mozilla_model_download_hint">Modelos de los idiomas elegidos · descarga por Wi-Fi</string>
     <string name="mozilla_model_explanation">Prepara por Wi-Fi los modelos de ambos sentidos de los idiomas elegidos. Los pares sin inglés se traducen a través del inglés. Cambiar de proveedor conserva los modelos descargados y no modifica las palabras reconocidas.</string>
-    <string name="recognition_service_on_device">Servicio local de Android</string>
     <string name="conversation_recognition_incompatible_service">El servicio de reconocimiento seleccionado no se ha verificado para conversaciones sin conexión. Elige un servicio compatible en los ajustes avanzados.</string>
     <string name="conversation_install_recognition_data">Instalar datos de idiomas para el reconocimiento</string>
     <string name="conversation_recognition_install_error">No se pudo abrir el instalador de idiomas del servicio de reconocimiento seleccionado.</string>
@@ -221,4 +219,9 @@
     <string name="theme_system">Predeterminado del sistema</string>
     <string name="theme_light">Claro</string>
     <string name="theme_dark">Oscuro</string>
+    <string name="recognition_models">Paquetes de reconocimiento de voz</string>
+    <string name="recognition_bundled">Incluidos: %1$s</string>
+    <string name="recognition_remove">Eliminar</string>
+    <string name="recognition_remove_confirm">¿Eliminar el paquete para %1$s? Necesitarás Wi-Fi para volver a descargarlo.</string>
+    <string name="recognition_models_error">No se pudieron actualizar los paquetes. Inténtalo de nuevo.</string>
 </resources>
