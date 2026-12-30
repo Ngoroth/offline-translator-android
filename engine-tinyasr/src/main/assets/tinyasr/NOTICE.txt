@@ -1,0 +1,3 @@
+TinyASR + TinyLID: https://github.com/dkaraush/tinyasr/tree/8bdecc4d2bdd3eb53f3c7961372f8b102ea86dd0
+Models: https://huggingface.co/TelegramMessenger/TinyASR/tree/fd84d0d9d53869464859e521b7e783ddae89f056
+See LICENSE and LICENSE-EXCEPTION.md. Silero VAD: https://github.com/snakers4/silero-vad (MIT).

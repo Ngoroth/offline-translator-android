@@ -437,37 +437,35 @@ class ConversationRuntimeOwner internal constructor(
 internal class ListeningRuntimeOwner(
     val pair: LanguagePair,
     private val capture: SpeechCaptureEngine,
-    val recognition: ConversationRecognitionEngine?,
+    val recognition: ConversationRecognitionEngine,
     nativeModels: ConversationModelRepository,
     val translation: ListeningTranslationLease,
     private val scope: CoroutineScope,
-    streaming: Boolean,
-    streamObserver: ListeningStreamObserver?,
-    initialPreview: Boolean,
     overlapListeningStages: Boolean = false,
-    systemRecognition: Boolean = false,
 ) : RuntimeOwner {
-    val serviceReadiness = if (systemRecognition) requireNotNull(recognition).readinessState else null
-    private val selected = recognition?.let { ConversationResources(nativeModels, it) } ?: nativeModels
+    private val selected = ConversationResources(nativeModels, recognition)
     val models = object : SpeechModelRepository {
         override val models = selected.models
-        override suspend fun install() = selected.install(false)
-        override suspend fun isReady(pair: LanguagePair) = pair == this@ListeningRuntimeOwner.pair && selected.isConversationReady(false)
+        override suspend fun install() = selected.install()
+        override suspend fun isReady(pair: LanguagePair) = pair == this@ListeningRuntimeOwner.pair && selected.isConversationReady()
         override fun close() = selected.close()
     }
     val downloadPackages = selected.downloadPackages
     private val directed = object : SpeechRecognitionEngine {
+        private val local = recognition.takeIf { it.incrementalDrafts }
+        override val incrementalDrafts = local != null
+        override suspend fun recognizeListeningDraft(pair: LanguagePair, snapshot: ListeningDraftSnapshot): String =
+            local?.recognizeListeningDraft(snapshot) ?: recognize(pair, snapshot.segment)
         override suspend fun recognize(pair: LanguagePair, segment: SpeechSegment): String {
-            val result = checkNotNull(recognition).recognize(segment)
+            val result = recognition.recognize(segment)
             if (result !is RecognizedUtterance || result.direction != pair) throw UnsupportedSpeechLanguageException()
             return result.text
         }
-        override fun close() { recognition?.close() }
+        override fun close() { recognition.close() }
     }
     val pipeline = SpeechToTextPipeline(capture, directed, models, translation, scope, policy = SpeechSegmentPolicy.Listening,
-        listeningDraftTranslation = translation, listeningStream = streaming, streamObserver = streamObserver,
-        initialListeningPreview = initialPreview, overlapListeningStages = overlapListeningStages,
-        serviceReadiness = serviceReadiness)
+        listeningDraftTranslation = translation,
+        initialListeningPreview = true, overlapListeningStages = overlapListeningStages)
     init {
         scope.launch(Dispatchers.Main) {
             // Don't take the session monitor inline from a lease state update under the lifetime lock.
@@ -501,7 +499,7 @@ internal class ListeningRuntimeOwner(
             release { scope.coroutineContext[Job]?.join() }
             release { pipeline.clear() }
             release { capture.closeAndJoin() }
-            release { recognition?.closeAndJoin() }
+            release { recognition.closeAndJoin() }
             release { translation.closeAndJoin() }
             release { models.close() }
             (failure?.let { Result.failure<Unit>(it) } ?: Result.success(Unit)).also { result = it }
@@ -515,14 +513,14 @@ private class ConversationResources(
 ) : ConversationModelRepository {
     override val models: StateFlow<List<SpeechModelStatus>> get() = native.models
     override val downloadPackages: StateFlow<List<SpeechModelStatus>> get() = native.downloadPackages
-    override suspend fun install(speechOutputRequired: Boolean) {
-        native.install(speechOutputRequired)
+    override suspend fun install() {
+        native.install()
         recognition.install()
     }
-    override suspend fun isConversationReady(speechOutputRequired: Boolean): Boolean {
-        // Recheck recognition even when a native package is missing: expose the actual OS state.
+    override suspend fun isConversationReady(): Boolean {
+        // Recheck recognition even when a native package is missing: expose the selected recognition package state.
         val recognitionReady = recognition.readiness() == SpeechRecognitionReadiness.READY
-        return native.isConversationReady(speechOutputRequired) && recognitionReady
+        return native.isConversationReady() && recognitionReady
     }
     // The owner awaits recognition release once, before closing this native projection.
     override fun close() = native.close()

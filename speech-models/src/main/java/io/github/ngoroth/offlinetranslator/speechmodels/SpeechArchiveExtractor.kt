@@ -3,6 +3,7 @@ package io.github.ngoroth.offlinetranslator.speechmodels
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
 import java.io.BufferedInputStream
+import java.io.SequenceInputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -16,6 +17,18 @@ class SpeechArchiveExtractor {
             !Files.isSymbolicLink(staging.toPath()) && staging.list().isNullOrEmpty()) { "Staging must be private and empty" }
         require(archive.isFile && archive.canonicalFile == archive.absoluteFile &&
             !Files.isSymbolicLink(archive.toPath())) { "Unsafe model archive" }
+        // Stream the verified download and the catalog's small metadata suffix as one file.
+        // Both installed files have independent pins; the network cannot supply the metadata.
+        if (pkg.format == "rawWithMetadata") {
+            require(archive.length() == pkg.archiveBytes) { "Raw model file size mismatch" }
+            val suffix = pkg.suffixHex.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+            val (model, sidecar) = pkg.files
+            SequenceInputStream(FileInputStream(archive), suffix.inputStream()).use {
+                copyAndVerify(it, File(staging, model.path), model)
+            }
+            copyAndVerify(pkg.sidecarText.byteInputStream(), File(staging, sidecar.path), sidecar)
+            return
+        }
         if (pkg.format == "raw") {
             val spec = pkg.files.single()
             require(archive.length() == spec.bytes) { "Raw model file size mismatch" }

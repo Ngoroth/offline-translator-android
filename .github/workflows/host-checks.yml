@@ -106,9 +106,11 @@ jobs:
         shell: bash
         run: python3 tools/android/test_mozilla_native_preparation.py
 
-      - name: Prepare verified Sherpa and Piper runtimes
-        shell: bash
-        run: bash ./gradlew :engine-sherpa:prepareSherpaArchive --no-daemon --console=plain
+      - name: Prepare pinned TinyASR sources, models and Rust targets
+        run: |
+          rustup toolchain install 1.92.0 --profile minimal --target aarch64-linux-android,x86_64-linux-android
+          echo 'RUSTUP_TOOLCHAIN=1.92.0' >> "$GITHUB_ENV"
+          python3 tools/android/prepare-tinyasr.py
 
       - name: Run application host checks
         shell: bash
@@ -117,7 +119,7 @@ jobs:
           :core:testDebugUnitTest
           :engine-tencent:testDebugUnitTest
           :engine-mozilla:testDebugUnitTest
-          :engine-sherpa:testDebugUnitTest
+          :engine-tinyasr:testDebugUnitTest
           :speech-models:testDebugUnitTest
           :app:testDebugUnitTest
           :translator-test-kit:testDebugUnitTest
@@ -167,7 +169,7 @@ jobs:
             core/build/test-results/testDebugUnitTest/
             engine-tencent/build/test-results/testDebugUnitTest/
             engine-mozilla/build/test-results/testDebugUnitTest/
-            engine-sherpa/build/test-results/testDebugUnitTest/
+            engine-tinyasr/build/test-results/testDebugUnitTest/
             speech-models/build/test-results/testDebugUnitTest/
             app/build/test-results/testDebugUnitTest/
             translator-test-kit/build/test-results/testDebugUnitTest/

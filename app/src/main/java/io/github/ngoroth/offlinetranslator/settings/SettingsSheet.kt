@@ -10,6 +10,10 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -21,6 +25,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import io.github.ngoroth.offlinetranslator.R
 import io.github.ngoroth.offlinetranslator.core.*
+import io.github.ngoroth.offlinetranslator.ui.AppTheme
 import io.github.ngoroth.offlinetranslator.ui.InterfaceLanguage
 import io.github.ngoroth.offlinetranslator.ui.configurationProblemMessage
 
@@ -36,9 +41,9 @@ object SettingsTestTags {
     const val SETUP = "translation_setup"
     const val SILENCE = "settings_silence"
     const val SPEED = "settings_speed"
-    const val OUTPUT_BACKEND = "settings_output_backend"
     const val RECOGNITION_BACKEND = "settings_recognition_backend"
     const val RECOGNITION_SERVICE = "settings_recognition_service"
+    const val THEME = "settings_theme"
     const val INTERFACE_LANGUAGE = "settings_interface_language"
 }
 
@@ -55,6 +60,10 @@ fun SettingsSheet(
     onInterfaceLanguageSelected: (LanguageId) -> Unit = {},
     interfaceLanguageError: Boolean = false,
     initiallyExpanded: Boolean = false,
+    appTheme: AppTheme = AppTheme.SYSTEM,
+    onAppThemeSelected: (AppTheme) -> Unit = {},
+    recognitionModels: @Composable (enabled: Boolean) -> Unit = {},
+    replacesPair: Boolean = false,
 ) {
     val draft = state.draft
     val enabled = state.editable && !state.loading && !state.saving && !state.loadError && !state.teardownError
@@ -65,6 +74,7 @@ fun SettingsSheet(
     val resources = androidx.compose.ui.platform.LocalResources.current
     val interfaceLanguageChoices = remember { InterfaceLanguage.choices.map { it.first.value to it.second } }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        DialogSystemBars()
         CompositionLocalProvider(
             androidx.compose.ui.platform.LocalContext provides context,
             LocalConfiguration provides config,
@@ -83,12 +93,18 @@ fun SettingsSheet(
                             TranslationEngineChoice(draft.translationEngineId, providers, enabled) {
                                 onDraftChanged(draft.copy(translationEngineId = it))
                             }
+                            if (replacesPair) Text(stringResource(R.string.settings_pair_replaced),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Choice(stringResource(R.string.settings_interface_language), interfaceLanguage.value,
                                 interfaceLanguageChoices, true, SettingsTestTags.INTERFACE_LANGUAGE) {
                                 onInterfaceLanguageSelected(LanguageId(it))
                             }
                             Text(stringResource(R.string.settings_interface_language_immediate), style = MaterialTheme.typography.bodySmall)
                             if (interfaceLanguageError) Text(stringResource(R.string.settings_interface_language_error), color = MaterialTheme.colorScheme.error)
+                            Choice(stringResource(R.string.settings_theme), appTheme.id,
+                                AppTheme.entries.map { it.id to stringResource(it.label) }, true, SettingsTestTags.THEME) { id ->
+                                onAppThemeSelected(AppTheme.entries.first { it.id == id })
+                            }
                             Choice(stringResource(R.string.settings_speed), draft.ttsSpeedPercent.toString(), (TTS_SPEED_PERCENT_RANGE step 5).map {
                                 it.toString() to stringResource(R.string.settings_percent, it)
                             }, enabled, SettingsTestTags.SPEED) { onDraftChanged(draft.copy(ttsSpeedPercent = it.toInt())) }
@@ -99,30 +115,10 @@ fun SettingsSheet(
                                     .semantics { stateDescription = expansionDescription },
                             ) { Text(stringResource(R.string.settings_advanced)) }
                             if (advancedExpanded) {
-                                Choice(stringResource(R.string.settings_recognition_backend), draft.speechRecognitionBackend.persistedId, listOf(
-                                    SpeechRecognitionBackend.WHISPER.persistedId to stringResource(R.string.settings_recognition_whisper),
-                                    SpeechRecognitionBackend.SYSTEM_OFFLINE.persistedId to stringResource(R.string.settings_recognition_system),
-                                ), enabled, SettingsTestTags.RECOGNITION_BACKEND) { selected ->
-                                    onDraftChanged(draft.copy(speechRecognitionBackend = SpeechRecognitionBackend.entries.first { it.persistedId == selected }))
-                                }
-                                if (state.usesSystemRecognition) {
-                                    val services = listOf(DEFAULT_RECOGNITION_SERVICE to stringResource(R.string.recognition_service_on_device)) +
-                                        state.recognitionServices.mapNotNull { (component, label) -> component?.let { it to label } }
-                                    Choice(stringResource(R.string.settings_recognition_service),
-                                        draft.speechRecognitionService ?: DEFAULT_RECOGNITION_SERVICE,
-                                        services, enabled, SettingsTestTags.RECOGNITION_SERVICE) { selected ->
-                                        onDraftChanged(draft.copy(speechRecognitionService = selected.takeUnless { it == DEFAULT_RECOGNITION_SERVICE }))
-                                    }
-                                }
-                                Choice(stringResource(R.string.settings_output_backend), draft.speechOutputBackend.persistedId, listOf(
-                                    SpeechOutputBackend.SYSTEM_OFFLINE.persistedId to stringResource(R.string.settings_output_system),
-                                    SpeechOutputBackend.PIPER.persistedId to stringResource(R.string.settings_output_piper),
-                                ), enabled, SettingsTestTags.OUTPUT_BACKEND) { selected ->
-                                    onDraftChanged(draft.copy(speechOutputBackend = SpeechOutputBackend.entries.first { it.persistedId == selected }))
-                                }
                                 Choice(stringResource(R.string.settings_silence), draft.vadMinSilenceMs.toString(), (VAD_MIN_SILENCE_MS_RANGE step 100).map {
                                     it.toString() to stringResource(R.string.settings_milliseconds, it)
                                 }, enabled, SettingsTestTags.SILENCE) { onDraftChanged(draft.copy(vadMinSilenceMs = it.toInt())) }
+                                recognitionModels(enabled)
                                 Text(stringResource(R.string.settings_advanced_reset_explanation), style = MaterialTheme.typography.bodySmall)
                                 TextButton(onReset, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(SettingsTestTags.RESET),
                                     enabled = state.canReset, contentPadding = PaddingValues(horizontal = 12.dp)) {
@@ -179,6 +175,7 @@ internal fun TranslationSetupGate(
         properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false,
             usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
+        DialogSystemBars()
         CompositionLocalProvider(
             androidx.compose.ui.platform.LocalContext provides context,
             LocalConfiguration provides configuration,
@@ -273,8 +270,18 @@ private fun SettingsNotices(state: SettingsUiState, onRetry: () -> Unit, showRet
     }
 }
 
-// A UI-only ID: flattened Android components always contain a slash.
-internal const val DEFAULT_RECOGNITION_SERVICE = "on-device"
+// A full-screen dialog controls its own system bars, independently of the activity.
+@Composable
+private fun DialogSystemBars() {
+    val window = (LocalView.current.parent as? DialogWindowProvider)?.window ?: return
+    val light = MaterialTheme.colorScheme.surface.luminance() > 0.5f
+    SideEffect {
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = light
+            isAppearanceLightNavigationBars = light
+        }
+    }
+}
 
 @Composable
 private fun Choice(label: String, selected: String, options: List<Pair<String, String>>, enabled: Boolean, tag: String, onSelect: (String) -> Unit) {

@@ -4,16 +4,14 @@ import androidx.compose.runtime.*
 import io.github.ngoroth.offlinetranslator.R
 import io.github.ngoroth.offlinetranslator.core.*
 import io.github.ngoroth.offlinetranslator.runtime.*
-import io.github.ngoroth.offlinetranslator.speech.AndroidConversationRecognitionEngine
-import io.github.ngoroth.offlinetranslator.speech.AndroidRecognitionDataInstallRequest
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
 
 /** Mounted screen only; no saved state or Activity reference. Revocation precedes asynchronous release. */
 internal class ListeningViewModel(private val runtime: AppRuntime, private val fresh: () -> Boolean) {
     var owner by mutableStateOf<ListeningRuntimeOwner?>(null); private set
     private var confirmed by mutableStateOf(false)
-    val ready get() = confirmed && owner?.translation?.preparation?.value?.phase == TranslationPreparationPhase.READY &&
-        owner?.serviceReadiness?.let { it.value == SpeechRecognitionReadiness.READY } != false
+    val ready get() = confirmed && owner?.translation?.preparation?.value?.phase == TranslationPreparationPhase.READY
     var checked by mutableStateOf(false); private set
     var speechReady by mutableStateOf(false); private set
     var installing by mutableStateOf(false); private set
@@ -72,8 +70,14 @@ internal class ListeningViewModel(private val runtime: AppRuntime, private val f
             catch (e: CancellationException) {
                 if (available()) { confirmed = false; error = R.string.conversation_recognition_check_failed }
                 throw e
-            } catch (_: PreparationFailure.WifiRequired) {
-                if (available()) { confirmed = false; checked = true; error = R.string.error_wifi_required }
+            } catch (_: PreparationFailure.Recognition) {
+                if (available()) { confirmed = false; checked = true; error = R.string.speech_package_error }
+            } catch (failure: TranslationFailure) {
+                if (available()) {
+                    confirmed = false
+                    checked = true
+                    error = io.github.ngoroth.offlinetranslator.ui.translationFailureLabel(failure)
+                }
             } catch (failure: Exception) {
                 android.util.Log.e("Listening", "Listening operation failed", failure)
                 if (available()) { confirmed = false; error = R.string.error_preparation_failed }
@@ -98,17 +102,21 @@ internal class ListeningViewModel(private val runtime: AppRuntime, private val f
 
     fun start() = action { selected ->
         if (!ready || selected.isBusy) return@action
-        selected.recognition?.prepare()
+        selected.recognition.prepare()
         currentCoroutineContext().ensureActive()
         if (available() && !selected.pipeline.start(selected.pair)) confirmed = false
     }
     fun stop() = action { it.pipeline.stop() }
-    fun installer(launch: (AndroidRecognitionDataInstallRequest) -> Boolean) = action { selected ->
-        if (selected.isBusy) return@action
-        val service = selected.recognition as? AndroidConversationRecognitionEngine ?: return@action
-        val request = service.recognitionDataInstallRequest()
-        currentCoroutineContext().ensureActive()
-        if (available() && (request == null || !launch(request))) error = R.string.conversation_recognition_install_error
+    suspend fun finishForSettings() {
+        val selected = owner ?: return
+        // A Start may be preparing recognition, or a user Stop may already be flushing.
+        if (ready || selected.isBusy) operation?.join()
+        if (!available() || !selected.pipeline.state.value.sessionActive) return
+        if (selected.pipeline.state.value.captureActive) {
+            stop()
+            operation?.join()
+        }
+        selected.pipeline.state.first { !it.sessionActive }
     }
 
     fun revoke(): SpeechPipelineState? {

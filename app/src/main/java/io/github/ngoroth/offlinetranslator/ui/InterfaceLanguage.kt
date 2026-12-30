@@ -9,16 +9,7 @@ import java.util.Locale
 
 /** The platform application locales are the only persisted interface-language preference. */
 object InterfaceLanguage {
-    private val packs = InterfaceLanguagePacks(
-        listOf(
-            LanguageCatalog.ENGLISH, LanguageCatalog.VIETNAMESE, LanguageCatalog.SPANISH,
-            LanguageCatalog.INDONESIAN, LanguageCatalog.ITALIAN, LanguageCatalog.CHINESE,
-            LanguageCatalog.KOREAN, LanguageCatalog.GERMAN, LanguageCatalog.POLISH,
-            LanguageCatalog.PORTUGUESE, LanguageCatalog.RUSSIAN, LanguageCatalog.THAI,
-            LanguageCatalog.TURKISH, LanguageCatalog.FRENCH, LanguageCatalog.HINDI,
-            LanguageCatalog.JAPANESE, LanguageCatalog.DUTCH,
-        ),
-    )
+    private val packs = InterfaceLanguagePacks(LanguageCatalog.entries.map { it.id })
     val choices get() = packs.choices
 
     fun current(context: Context): LanguageId = current(manager(context).applicationLocales)
@@ -39,6 +30,8 @@ object InterfaceLanguage {
 
     fun localeTag(language: LanguageId): String = packs.localeTag(language)
 
+    internal fun matches(language: LanguageId, locale: Locale) = packs.resolve(locale) == language
+
     private fun manager(context: Context): LocaleManager =
         requireNotNull(context.getSystemService(LocaleManager::class.java))
 
@@ -48,24 +41,38 @@ object InterfaceLanguage {
 internal class InterfaceLanguagePacks(private val languages: List<LanguageId>) {
     val choices: List<Pair<LanguageId, String>> = languages.map { language ->
         val locale = Locale.forLanguageTag(localeTag(language))
-        language to locale.getDisplayName(locale)
+        val name = when (language.value) {
+            "kmr" -> "Kurdî (Kurmancî)"
+            "ckb" -> "کوردی (سۆرانی)"
+            else -> locale.getDisplayName(locale)
+        }
+        language to name
     }
 
     fun localeTag(language: LanguageId): String {
         require(language in languages) { "Unsupported interface language: $language" }
-        return if (language == LanguageCatalog.CHINESE) "zh-Hans" else language.value
+        return when (language.value) {
+            "zh" -> "zh-Hans"
+            "no" -> "nb"
+            "kmr" -> "ku-Latn"
+            else -> language.value
+        }
+    }
+
+    fun resolve(locale: Locale): LanguageId? {
+        val code = when (locale.language) {
+            "in" -> "id"
+            "iw" -> "he"
+            "nb" -> "no"
+            "ku" -> if (locale.script.isEmpty() || locale.script == "Latn") "kmr" else return null
+            "zh" -> if (locale.script == "Hant" || locale.country in setOf("TW", "HK", "MO")) return null else "zh"
+            else -> locale.language
+        }
+        return languages.firstOrNull { it.value == code }
     }
 
     inline fun current(size: Int, localeAt: (Int) -> Locale): LanguageId {
-        for (index in 0 until size) {
-            val locale = localeAt(index)
-            val code = if (locale.language == "in") "id" else locale.language
-            val language = languages.firstOrNull { it.value == code } ?: continue
-            if (language == LanguageCatalog.CHINESE &&
-                (locale.script == "Hant" || locale.country == "TW" ||
-                    locale.country == "HK" || locale.country == "MO")) continue
-            return language
-        }
+        for (index in 0 until size) resolve(localeAt(index))?.let { return it }
         return LanguageCatalog.ENGLISH
     }
 }

@@ -2,7 +2,7 @@ package io.github.ngoroth.offlinetranslator.settings
 
 import io.github.ngoroth.offlinetranslator.core.*
 import io.github.ngoroth.offlinetranslator.runtime.SettingsValidator
-import io.github.ngoroth.offlinetranslator.sherpa.SherpaSpeechModelCatalog
+import io.github.ngoroth.offlinetranslator.tinyasr.TinyAsrSpeechModelCatalog
 import io.github.ngoroth.offlinetranslator.tencent.TencentTranslationEngine
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.cancel
@@ -56,7 +56,7 @@ class SettingsViewModelTest {
         Dispatchers.setMain(dispatcher)
         val repo = AppSettingsRepository(File(temp.root, "validation.json"), dispatcher)
         val editable = MutableStateFlow(true)
-        val catalog = File("../engine-sherpa/src/main/assets/speech-models.json").inputStream().use(SherpaSpeechModelCatalog::parse)
+        val catalog = File("../engine-tinyasr/src/main/assets/tinyasr-models.json").inputStream().use(TinyAsrSpeechModelCatalog::parse)
         val validator = SettingsValidator(catalog, setOf("tencent"), { _, pair -> TencentTranslationEngine.capability(pair) })
         val vm = SettingsViewModel(repo, editable, validator::problems,
             { repo.save(it.copy(languagePair = repo.current().languagePair)); true }, MutableStateFlow(false),
@@ -104,14 +104,10 @@ class SettingsViewModelTest {
         try {
             runCurrent()
             vm.beginEditing()
-            vm.updateDraft(vm.state.value.draft.copy(speechRecognitionBackend = SpeechRecognitionBackend.SYSTEM_OFFLINE,
-                speechOutputBackend = SpeechOutputBackend.PIPER, ttsSpeedPercent = 110, translationEngineId = "mozilla"))
-            vm.updateDraft(vm.state.value.draft.copy(speechRecognitionService = "missing.provider/.RecognitionService"))
+            vm.updateDraft(vm.state.value.draft.copy(ttsSpeedPercent = 110, translationEngineId = "mozilla"))
             repo.save(repo.current().copy(languagePair = frenchSpanish))
             runCurrent()
-            val draft = AppSettings(languagePair = frenchSpanish, speechRecognitionBackend = SpeechRecognitionBackend.SYSTEM_OFFLINE,
-                speechOutputBackend = SpeechOutputBackend.PIPER, ttsSpeedPercent = 110, translationEngineId = "mozilla")
-                .copy(speechRecognitionService = "missing.provider/.RecognitionService")
+            val draft = AppSettings(languagePair = frenchSpanish, ttsSpeedPercent = 110, translationEngineId = "mozilla")
             assertEquals(draft, vm.state.value.draft)
             vm.cancelDraft()
             assertEquals(AppSettings(languagePair = frenchSpanish), vm.state.value.draft)
@@ -125,8 +121,6 @@ class SettingsViewModelTest {
             vm.reset()
             runCurrent()
             assertEquals(AppSettingsTestFixtures.freshInstall.copy(languagePair = frenchSpanish), repo.current())
-            assertEquals(SpeechOutputBackend.SYSTEM_OFFLINE, vm.state.value.draft.speechOutputBackend)
-            assertEquals(SpeechRecognitionBackend.WHISPER, vm.state.value.draft.speechRecognitionBackend)
         } finally { repo.closeAndJoin(); Dispatchers.resetMain() }
     }
 
@@ -143,16 +137,14 @@ class SettingsViewModelTest {
         try {
             runCurrent()
             vm.beginEditing()
-            vm.updateDraft(vm.state.value.draft.copy(ttsSpeedPercent = 120, speechOutputBackend = SpeechOutputBackend.PIPER,
-                speechRecognitionBackend = SpeechRecognitionBackend.SYSTEM_OFFLINE))
+            vm.updateDraft(vm.state.value.draft.copy(ttsSpeedPercent = 120))
             vm.apply()
             runCurrent()
             assertTrue(vm.state.value.saving)
             repo.save(repo.current().copy(languagePair = frenchSpanish))
             runCurrent()
             gate.complete(Unit)
-            val actual = AppSettings(languagePair = frenchSpanish, ttsSpeedPercent = 120,
-                speechOutputBackend = SpeechOutputBackend.PIPER, speechRecognitionBackend = SpeechRecognitionBackend.SYSTEM_OFFLINE)
+            val actual = AppSettings(languagePair = frenchSpanish, ttsSpeedPercent = 120)
             vm.state.first { !it.saving }
             assertEquals(actual, repo.current())
             assertEquals(actual, vm.state.value.draft)
@@ -187,207 +179,41 @@ class SettingsViewModelTest {
         } finally { repo.closeAndJoin(); Dispatchers.resetMain() }
     }
 
-    @Test fun independentRecognitionAndOutputChoicesPersistAndReloadWithoutChangingPair() = runTest {
+    @Test fun outputAndResetPreserveOtherSettings() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
-        val file = File(temp.root, "independent-backends.json")
+        val file = File(temp.root, "settings.json")
         val repo = AppSettingsRepository(file, dispatcher)
         val vm = SettingsViewModel(repo, MutableStateFlow(true), { emptyList() },
-            { repo.save(it.copy(languagePair = repo.current().languagePair)); true }, MutableStateFlow(false),
-            completeSetup = { error("Unexpected setup action") })
+            { repo.save(it); true }, MutableStateFlow(false), completeSetup = { error("Unexpected setup") })
+        val selected = AppSettings(languagePair = frenchSpanish, translationSetupComplete = true,
+            translationEngineId = "mozilla", vadMinSilenceMs = 1200)
         try {
-            runCurrent()
-            val reversed = LanguagePair(LanguageCatalog.ENGLISH, LanguageCatalog.RUSSIAN)
-            repo.save(repo.current().copy(languagePair = reversed,
-                speechRecognitionBackend = SpeechRecognitionBackend.SYSTEM_OFFLINE))
-            runCurrent()
-            vm.beginEditing()
-            vm.updateDraft(vm.state.value.draft.copy(speechOutputBackend = SpeechOutputBackend.PIPER))
-            assertEquals(SpeechRecognitionBackend.SYSTEM_OFFLINE, vm.state.value.draft.speechRecognitionBackend)
-            vm.apply()
-            runCurrent()
-            vm.updateDraft(vm.state.value.draft.copy(speechRecognitionBackend = SpeechRecognitionBackend.WHISPER))
-            assertEquals(SpeechOutputBackend.PIPER, vm.state.value.draft.speechOutputBackend)
-            assertFalse(vm.state.value.usesSystemRecognition)
-            vm.apply()
-            runCurrent()
-            vm.updateDraft(vm.state.value.draft.copy(speechOutputBackend = SpeechOutputBackend.SYSTEM_OFFLINE))
-            assertEquals(SpeechRecognitionBackend.WHISPER, vm.state.value.draft.speechRecognitionBackend)
-            vm.apply()
-            runCurrent()
-            assertEquals(reversed, repo.current().languagePair)
-            vm.updateDraft(vm.state.value.draft.copy(speechRecognitionBackend = SpeechRecognitionBackend.SYSTEM_OFFLINE))
-            vm.cancelDraft()
-            assertEquals(SpeechRecognitionBackend.WHISPER, vm.state.value.draft.speechRecognitionBackend)
-            assertEquals(reversed, vm.state.value.draft.languagePair)
-            val committed = repo.current()
-            vm.viewModelScope.cancel()
-            repo.closeAndJoin()
-            val reloaded = AppSettingsRepository(file, dispatcher)
-            try {
-                runCurrent()
-                assertEquals(committed, reloaded.current())
-                assertEquals(SpeechRecognitionBackend.WHISPER, reloaded.current().speechRecognitionBackend)
-                assertEquals(SpeechOutputBackend.SYSTEM_OFFLINE, reloaded.current().speechOutputBackend)
-            } finally { reloaded.closeAndJoin() }
-        } finally { repo.closeAndJoin(); Dispatchers.resetMain() }
-    }
-
-    @Test fun whisperRetainsSystemServiceAndResetPreservesCompletedSetup() = runTest {
-        val dispatcher = StandardTestDispatcher(testScheduler)
-        Dispatchers.setMain(dispatcher)
-        val file = File(temp.root, "whisper-draft.json")
-        val repo = AppSettingsRepository(file, dispatcher)
-        val selected = AppSettings(languagePair = LanguagePair(LanguageCatalog.DUTCH, LanguageCatalog.ENGLISH),
-            speechRecognitionBackend = SpeechRecognitionBackend.SYSTEM_OFFLINE,
-            speechOutputBackend = SpeechOutputBackend.PIPER,
-            translationEngineId = "mozilla", translationSetupComplete = true,
-            speechRecognitionService = "installed.provider/.RecognitionService",
-            vadMinSilenceMs = 1200, ttsSpeedPercent = 115)
-        val vm = SettingsViewModel(repo, MutableStateFlow(true), { emptyList() },
-            { repo.save(it); true }, MutableStateFlow(false),
-            { listOf(selected.speechRecognitionService to "Installed recognition") },
-            completeSetup = { error("Unexpected setup action") })
-        try {
-            runCurrent()
             repo.save(selected)
             runCurrent()
             vm.beginEditing()
-            vm.updateDraft(vm.state.value.draft.copy(speechRecognitionBackend = SpeechRecognitionBackend.WHISPER))
-            val whisper = selected.copy(speechRecognitionBackend = SpeechRecognitionBackend.WHISPER)
-            assertEquals(whisper, vm.state.value.draft)
-            assertFalse(vm.state.value.usesSystemRecognition)
-            vm.cancelDraft()
-            assertEquals(selected, vm.state.value.draft)
-            assertEquals(selected, repo.current())
-            vm.beginEditing()
-            vm.updateDraft(whisper)
+            vm.updateDraft(selected.copy(ttsSpeedPercent = 115))
             vm.apply()
             runCurrent()
-            assertEquals(whisper, repo.current())
+            val expected = selected.copy(ttsSpeedPercent = 115)
+            assertEquals(expected, repo.current())
+            assertEquals(expected, vm.state.value.draft)
+            vm.updateDraft(expected.copy(ttsSpeedPercent = 100))
             vm.cancelDraft()
+            assertEquals(expected, vm.state.value.draft)
             vm.beginEditing()
-            assertEquals(whisper, vm.state.value.draft)
-            vm.updateDraft(whisper.copy(speechRecognitionBackend = SpeechRecognitionBackend.SYSTEM_OFFLINE))
-            assertTrue(vm.state.value.usesSystemRecognition)
-            assertEquals(selected.speechRecognitionService, vm.state.value.draft.speechRecognitionService)
-            vm.cancelDraft()
-            assertTrue(vm.state.value.recognitionServices.isEmpty())
             vm.reset()
             runCurrent()
-            val reset = AppSettingsTestFixtures.freshInstall.copy(languagePair = selected.languagePair, translationSetupComplete = true)
+            val reset = AppSettings(languagePair = frenchSpanish, translationSetupComplete = true)
             assertEquals(reset, repo.current())
-            assertEquals(repo.current(), vm.state.value.draft)
-            assertFalse(vm.state.value.usesSystemRecognition)
-            assertEquals(null, vm.state.value.draft.speechRecognitionService)
+            assertEquals(reset, vm.state.value.draft)
             vm.viewModelScope.cancel()
             repo.closeAndJoin()
             val reopened = AppSettingsRepository(file, dispatcher)
-            try {
-                runCurrent()
-                assertEquals(reset, reopened.current())
-            } finally { reopened.closeAndJoin() }
-        } finally {
-            vm.viewModelScope.cancel()
-            repo.closeAndJoin()
-            Dispatchers.resetMain()
-        }
+            try { assertEquals(reset, reopened.current()) } finally { reopened.closeAndJoin() }
+        } finally { vm.viewModelScope.cancel(); repo.closeAndJoin(); Dispatchers.resetMain() }
     }
 
-    @Test fun explicitSystemSelectionRefreshesCurrentServiceChoicesAfterNativeBackends() = runTest {
-        val dispatcher = StandardTestDispatcher(testScheduler)
-        Dispatchers.setMain(dispatcher)
-        val repo = AppSettingsRepository(File(temp.root, "native-reset-services.json"), dispatcher)
-        val firstService = "installed.provider/.RecognitionService"
-        val replacementService = "replacement.provider/.RecognitionService"
-        var inventory: List<Pair<String?, String>> = listOf(firstService to "Installed service")
-        var discoveries = 0
-        val vm = SettingsViewModel(repo, MutableStateFlow(true), { emptyList() },
-            { repo.save(it); true }, MutableStateFlow(false), { discoveries++; inventory },
-            completeSetup = { error("Unexpected setup action") })
-        try {
-            runCurrent()
-            repo.save(AppSettings(speechRecognitionBackend = SpeechRecognitionBackend.WHISPER))
-            runCurrent()
-            vm.beginEditing()
-            assertTrue(vm.state.value.recognitionServices.isEmpty())
-            assertEquals("Whisper settings must not probe Android services", 0, discoveries)
-
-            vm.updateDraft(vm.state.value.draft.copy(speechRecognitionBackend = SpeechRecognitionBackend.SYSTEM_OFFLINE))
-            runCurrent()
-            assertTrue(vm.state.value.usesSystemRecognition)
-            assertTrue("Selecting System must immediately offer the installed provider",
-                vm.state.value.recognitionServices.any { it.first == firstService })
-            vm.updateDraft(vm.state.value.draft.copy(speechRecognitionService = firstService))
-            vm.apply()
-            runCurrent()
-            assertEquals(firstService, repo.current().speechRecognitionService)
-
-            val discoveriesBeforeWhisper = discoveries
-            vm.updateDraft(vm.state.value.draft.copy(speechRecognitionBackend = SpeechRecognitionBackend.WHISPER))
-            vm.apply()
-            runCurrent()
-            assertTrue(vm.state.value.recognitionServices.isEmpty())
-            assertEquals("Whisper settings must not probe Android services", discoveriesBeforeWhisper, discoveries)
-            inventory = listOf(replacementService to "Replacement service")
-
-            vm.updateDraft(vm.state.value.draft.copy(speechRecognitionBackend = SpeechRecognitionBackend.SYSTEM_OFFLINE))
-            runCurrent()
-            assertTrue(vm.state.value.usesSystemRecognition)
-            assertTrue("Selecting System again must offer the current, not cached, installed provider",
-                vm.state.value.recognitionServices.any { it.first == replacementService })
-            assertFalse(vm.state.value.recognitionServices.any { it.first == firstService })
-            vm.updateDraft(vm.state.value.draft.copy(speechRecognitionService = replacementService))
-            vm.apply()
-            runCurrent()
-            assertEquals(replacementService, repo.current().speechRecognitionService)
-        } finally {
-            vm.viewModelScope.cancel()
-            repo.closeAndJoin()
-            Dispatchers.resetMain()
-        }
-    }
-
-    @Test fun inventoryRefreshRetainsMissingDraftUntilUserRepairsOrResetsIt() = runTest {
-        val dispatcher = StandardTestDispatcher(testScheduler)
-        Dispatchers.setMain(dispatcher)
-        val repo = AppSettingsRepository(File(temp.root, "services.json"), dispatcher)
-        val selected = "installed.provider/.RecognitionService"
-        var inventory: List<Pair<String?, String>> = listOf(null to "Default", selected to "Installed service")
-        val vm = SettingsViewModel(repo, MutableStateFlow(true), { emptyList() },
-            { repo.save(it); true }, MutableStateFlow(false), { inventory },
-            completeSetup = { error("Unexpected setup action") })
-        try {
-            runCurrent()
-            repo.save(AppSettings(speechRecognitionBackend = SpeechRecognitionBackend.SYSTEM_OFFLINE))
-            runCurrent()
-            vm.beginEditing()
-            vm.updateDraft(vm.state.value.draft.copy(speechRecognitionService = selected))
-            inventory = listOf(null to "Default")
-            vm.refreshRecognitionServices()
-            assertEquals(selected, vm.state.value.draft.speechRecognitionService)
-            assertTrue(vm.state.value.canApply)
-            assertEquals(inventory, vm.state.value.recognitionServices)
-            vm.apply()
-            runCurrent()
-            assertEquals(selected, repo.current().speechRecognitionService)
-            vm.updateDraft(vm.state.value.draft.copy(speechRecognitionService = null))
-            vm.cancelDraft()
-            assertEquals(selected, vm.state.value.draft.speechRecognitionService)
-            vm.beginEditing()
-            inventory = listOf(null to "Default", selected to "Reinstalled service")
-            vm.refreshRecognitionServices()
-            assertEquals(selected, vm.state.value.draft.speechRecognitionService)
-            assertEquals(inventory, vm.state.value.recognitionServices)
-            vm.reset()
-            runCurrent()
-            assertEquals(null, repo.current().speechRecognitionService)
-        } finally {
-            vm.viewModelScope.cancel()
-            repo.closeAndJoin()
-            Dispatchers.resetMain()
-        }
-    }
     @Test fun firstChoiceCompletesOnlyAfterPersistenceAndCannotBeRepeated() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)

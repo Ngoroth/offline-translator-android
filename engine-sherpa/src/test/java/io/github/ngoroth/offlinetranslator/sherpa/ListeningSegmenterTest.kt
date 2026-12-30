@@ -379,6 +379,23 @@ class ListeningSegmenterTest {
         }
     }
 
+    @Test fun skippedDraftStillDeliversEveryNewSampleAfterCaptureReusesItsBuffer() {
+        val drafts = mutableListOf<ListeningDraftSnapshot>()
+        val pcm = ShortArray(400 * ListeningSegmenter.FRAME) { (it * 31).toShort() }
+        ListeningSegmenter(0.5f, 512, 8192, { 1f }, { drafts.add(it) }) {}.use { capture ->
+            capture.incrementalDrafts = true
+            capture.accept(pcm) {}
+            capture.flush {}
+        }
+        val consumed = drafts.first().sampleCount
+        val third = drafts[2]
+        val expected = FloatArray(third.sampleCount - consumed) { pcm[it + consumed] / 32768f }
+        pcm.fill(0)
+        assertArrayEquals(expected, third.normalizedAfter(consumed), 0f)
+        assertArrayEquals(expected.copyOfRange(1, expected.size), third.normalizedAfter(consumed + 1), 0f)
+        assertSame(drafts.first().cut, third.cut)
+    }
+
     @Test fun firstPreviewDoesNotCutSpeechOrRecurAfterEndpointAndCap() {
         val input = ShortArray(145 * frame + cap + 65 * frame + 67) {
             if (it in 140 * frame until 145 * frame) 0 else (2000 + it % 512).toShort()

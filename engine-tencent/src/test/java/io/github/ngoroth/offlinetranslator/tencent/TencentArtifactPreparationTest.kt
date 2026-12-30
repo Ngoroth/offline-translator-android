@@ -47,7 +47,7 @@ class TencentArtifactPreparationTest {
             assertEquals(TranslationPreparationPhase.MISSING, engine.preparation.value.phase)
             val installed = selected.publishCurrent()
             assertArrayEquals(bytes, installed.readBytes())
-            assertEquals(installed, selected.verifiedFile()?.file)
+            assertEquals(installed, selected.verifiedFile())
             assertEquals(1, connections.get())
         } finally { engine.closeAndJoin() }
     }
@@ -63,7 +63,7 @@ class TencentArtifactPreparationTest {
         assertEquals(File(root, "tencent-translation/$currentFileName"), installed)
         assertArrayEquals(bytes, installed.readBytes())
         val restarted = TencentArtifactPreparation(alias, pin, { false }, { error("Cold reuse must remain offline") })
-        assertEquals(installed, restarted.verifiedFile()?.file)
+        assertEquals(installed, restarted.verifiedFile())
         assertEquals(installed, restarted.publishCurrent())
         assertEquals(1, connections.get())
     }
@@ -105,7 +105,7 @@ class TencentArtifactPreparationTest {
         assertArrayEquals(bytes, file.readBytes())
         assertFalse(File(root, "tencent-translation/model.part").exists())
         val restarted = TencentArtifactPreparation(root, pin, { false }, { error("Offline attestation must not connect") })
-        assertEquals(file, restarted.verifiedFile()?.file)
+        assertEquals(file, restarted.verifiedFile())
         assertEquals(file, restarted.publishCurrent())
         assertEquals(1, connections.get())
     }
@@ -131,8 +131,8 @@ class TencentArtifactPreparationTest {
             { error("Local verification must not query Wi-Fi") },
             { error("Local verification must not connect") })
         var verifications = 0
-        assertEquals(installed, selected.verifiedFile { verifications++ }?.file)
-        assertEquals(installed, selected.verifiedFile { verifications++ }?.file)
+        assertEquals(installed, selected.verifiedFile { verifications++ })
+        assertEquals(installed, selected.verifiedFile { verifications++ })
         assertEquals(1, verifications)
 
         val timestamp = Files.getLastModifiedTime(installed.toPath())
@@ -248,7 +248,7 @@ class TencentArtifactPreparationTest {
     }
 
     private suspend fun TencentArtifactPreparation.publishCurrent(probe: suspend (File) -> Unit = {}): File =
-        prepareCurrent(TencentArtifactPreparation.Commit(), {}, probe).file
+        prepareCurrent(TencentArtifactPreparation.Commit(), {}, probe)
 
     private fun store(root: File, connection: (URL) -> HttpURLConnection) = TencentArtifactPreparation(root, pin, { true }, connection)
     private fun hash(value: ByteArray) = MessageDigest.getInstance("SHA-256").digest(value).joinToString("") { "%02x".format(it.toInt() and 255) }

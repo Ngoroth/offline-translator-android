@@ -7,10 +7,8 @@ import io.github.ngoroth.offlinetranslator.conversation.ConversationProofFixture
 import io.github.ngoroth.offlinetranslator.core.LanguageCatalog
 import io.github.ngoroth.offlinetranslator.core.LanguagePair
 import io.github.ngoroth.offlinetranslator.core.SpeechSegment
-import io.github.ngoroth.offlinetranslator.core.SpeechOutputBackend
-import io.github.ngoroth.offlinetranslator.core.SpeechRecognitionBackend
 import io.github.ngoroth.offlinetranslator.speechmodels.SelectedSpeechResources
-import io.github.ngoroth.offlinetranslator.sherpa.WhisperConversationRecognitionEngine
+import io.github.ngoroth.offlinetranslator.tinyasr.TinyAsr
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
@@ -19,7 +17,7 @@ import org.junit.Test
 import java.io.File
 import java.util.Locale
 
-/** Fresh-process offline joint Whisper fixture smoke, not general recognition qualification. */
+/** Fresh-process offline joint TinyASR fixture smoke, not general recognition qualification. */
 class AutomaticLanguageRecognitionNativeTest {
     @Test fun preparedOfflineRecommendedRecognitionAfterRestart() = runBlocking<Unit> {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -31,16 +29,14 @@ class AutomaticLanguageRecognitionNativeTest {
         try {
             commitNativeSettings(runtime, original.copy(
                 languagePair = LanguagePair(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH),
-                speechOutputBackend = SpeechOutputBackend.PIPER,
-                speechRecognitionBackend = SpeechRecognitionBackend.WHISPER,
             ))
             val config = runtime.settings.current().conversationConfig()
             assertEquals(setOf(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH), config.languages.toSet())
             val resources = SelectedSpeechResources.forConversation(runtime.speechModels, config,
-                setOf(WhisperConversationRecognitionEngine.MODEL_ID))
+                TinyAsr.modelIds(runtime.speechModels.catalog, config.languages), TinyAsr.bundledLanguages)
             try {
-                assertTrue("Selected conversation resources must already be ready", resources.isConversationReady(speechOutputRequired = true))
-                val engine = WhisperConversationRecognitionEngine(runtime.speechModels, config.pairFor(config.languages.first()))
+                assertTrue("Selected conversation resources must already be ready", resources.isConversationReady())
+                val engine = TinyAsr.createEngine(context, runtime.speechModels, config.pairFor(config.languages.first()), listening = false)
                 try {
                     withTimeout(120_000) { engine.prepare() }
                     for (fixture in listOf(
@@ -72,8 +68,6 @@ class AutomaticLanguageRecognitionNativeTest {
                             val utterance = withTimeout(120_000) {
                                 engine.recognize(SpeechSegment.fromPcm(pcm))
                             }
-                            assertTrue("Whisper must establish a paired direction", utterance is io.github.ngoroth.offlinetranslator.core.RecognizedUtterance)
-                            val recognized = utterance as io.github.ngoroth.offlinetranslator.core.RecognizedUtterance
                             val normalized = utterance.text.lowercase(Locale.ROOT)
                                 .replace('ё', 'е')
                                 .replace(Regex("\\p{P}+"), " ")
@@ -88,10 +82,10 @@ class AutomaticLanguageRecognitionNativeTest {
                                     true
                                 }
                             }
-                            val direction = recognized.direction
+                            val direction = utterance.direction
                             Log.i(
                                 TAG,
-                                "fixture=${fixture.asset} model=${WhisperConversationRecognitionEngine.MODEL_ID} " +
+                                "fixture=${fixture.asset} model=tinyasr " +
                                     "direction=${direction.source.value}->${direction.target.value} " +
                                     "oracle=$oraclePassed complete=true",
                             )

@@ -30,8 +30,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import io.github.ngoroth.offlinetranslator.R
+import io.github.ngoroth.offlinetranslator.ui.mainActionColors
 import io.github.ngoroth.offlinetranslator.core.*
 import io.github.ngoroth.offlinetranslator.ui.CaptureStatus
+import io.github.ngoroth.offlinetranslator.ui.captureIndicator
 import io.github.ngoroth.offlinetranslator.ui.LanguagePairControls
 import io.github.ngoroth.offlinetranslator.ui.languageName
 import io.github.ngoroth.offlinetranslator.ui.ProviderAttribution
@@ -39,19 +41,17 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.StateFlow
 
 @Composable
-internal fun ListeningPreparation(checked: Boolean, speechReady: Boolean, installing: Boolean, recognition: SpeechRecognitionReadiness?,
+internal fun ListeningPreparation(checked: Boolean, installing: Boolean,
     translation: TranslationPreparationState?, packages: List<SpeechModelStatus>) {
     val transfer = if (installing) packages.firstOrNull { it.state == SpeechModelInstallState.DOWNLOADING || it.state == SpeechModelInstallState.VERIFYING } else null
     if (transfer != null) {
         val verifying = transfer.state == SpeechModelInstallState.VERIFYING
         io.github.ngoroth.offlinetranslator.ui.PreparationProgress(stringResource(if (verifying) R.string.speech_verifying else R.string.speech_downloading),
-            if (verifying) null else transfer.downloadedBytes.toDouble(), if (verifying) null else transfer.sizeBytes.toDouble())
+            downloadedBytes = if (verifying) null else transfer.downloadedBytes.toDouble(),
+            totalBytes = if (verifying) null else transfer.sizeBytes.toDouble())
     } else if (!checked && translation?.phase in listOf(null, TranslationPreparationPhase.MISSING, TranslationPreparationPhase.READY)) {
         Text(stringResource(R.string.conversation_checking))
     } else {
-        if (checked && !speechReady && recognition == SpeechRecognitionReadiness.READY) {
-            Text(stringResource(R.string.model_vad_silero) + ": " + stringResource(R.string.model_prepare_hint))
-        }
         if (translation != null && translation.phase != TranslationPreparationPhase.READY) io.github.ngoroth.offlinetranslator.ui.TranslationPreparation(translation)
     }
 }
@@ -83,6 +83,11 @@ internal fun ListeningScreen(pair: LanguagePair, state: SpeechPipelineState, rea
         val density = LocalDensity.current
         SideEffect { observer.onStateApplied(state, density.fontScale, density.density) }
     }
+    val indicator = captureIndicator(when {
+        !state.sessionActive -> R.string.conversation_capture_off
+        state.captureActive -> R.string.listening_microphone
+        else -> R.string.conversation_capture_wait
+    })
     Column(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }.background(MaterialTheme.colorScheme.surface)
         .observeViewport(observer, "screen"), horizontalAlignment = Alignment.CenterHorizontally) {
         if (state.sessionActive) Row(
@@ -138,14 +143,16 @@ internal fun ListeningScreen(pair: LanguagePair, state: SpeechPipelineState, rea
                             .semantics(mergeDescendants = true) {}.observeViewport(observer, "draft")
                             .background(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.shapes.medium)
                             .padding(horizontal = ListeningCardInset, vertical = 8.dp)) {
-                            Text(label, style = labelStyle)
+                            Text(label, style = labelStyle, color = MaterialTheme.colorScheme.onPrimaryContainer)
                             val body = Modifier.fillMaxWidth().padding(vertical = 4.dp)
                             when {
                                 fits -> Box(body.heightIn(min = reservedHeight), contentAlignment = Alignment.TopStart) {
-                                    ListeningRenderedText(checkNotNull(liveText), "listening_draft", Modifier.fillMaxWidth(), observer)
+                                    ListeningRenderedText(checkNotNull(liveText), "listening_draft", Modifier.fillMaxWidth(), observer,
+                                        MaterialTheme.colorScheme.onPrimaryContainer)
                                 }
                                 liveText == null && draft.translationPending -> Box(body.height(reservedHeight), propagateMinConstraints = false) {
-                                    Text(stringResource(R.string.listening_clarifying), overflow = TextOverflow.Clip)
+                                    Text(stringResource(R.string.listening_clarifying), overflow = TextOverflow.Clip,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer)
                                 }
                                 else -> Spacer(body.height(reservedHeight))
                             }
@@ -168,7 +175,7 @@ internal fun ListeningScreen(pair: LanguagePair, state: SpeechPipelineState, rea
                     Box(Modifier.fillMaxWidth().padding(vertical = 4.dp)
                         .heightIn(min = if (row.id == promoted?.id) reservedHeight else 0.dp)) {
                         ListeningRenderedText(row.translation ?: stringResource(R.string.listening_gap), tag,
-                            Modifier.fillMaxWidth(), observer)
+                            Modifier.fillMaxWidth(), observer, contentColorFor(container))
                     }
                 }
             }
@@ -210,8 +217,7 @@ internal fun ListeningScreen(pair: LanguagePair, state: SpeechPipelineState, rea
                         color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
                         textAlign = TextAlign.Center)
                     val status: @Composable (Modifier) -> Unit = { modifier ->
-                        CaptureStatus(state.captureActive,
-                            if (state.captureActive) R.string.listening_microphone else R.string.conversation_capture_off,
+                        CaptureStatus(indicator,
                             modifier.testTag("listening_microphone").semantics(mergeDescendants = true) {
                                 liveRegion = LiveRegionMode.Polite
                             },
@@ -219,6 +225,7 @@ internal fun ListeningScreen(pair: LanguagePair, state: SpeechPipelineState, rea
                     }
                     val action: @Composable (Modifier) -> Unit = { modifier ->
                         Button(onClick = onAction, enabled = if (state.sessionActive) canStop else ready,
+                            colors = mainActionColors(),
                             modifier = modifier.heightIn(min = if (compact) 48.dp else 56.dp)
                                 .testTag("listening_action")) {
                             Text(stringResource(if (state.sessionActive) R.string.listening_stop else R.string.conversation_start_short),
@@ -274,13 +281,14 @@ private fun ListeningRenderedText(
     tag: String,
     modifier: Modifier,
     observer: ListeningRenderObserver?,
+    color: androidx.compose.ui.graphics.Color,
     lines: Int? = null,
 ) {
     val overflow = if (lines == null) TextOverflow.Clip else TextOverflow.Ellipsis
     val inset = Modifier.fillMaxWidth().padding(horizontal = ListeningTextInset)
     val clipBounds = modifier.clipToBounds()
     if (observer == null) {
-        Box(clipBounds) { Text(text, inset, overflow = overflow, maxLines = lines ?: Int.MAX_VALUE) }
+        Box(clipBounds) { Text(text, inset, color = color, overflow = overflow, maxLines = lines ?: Int.MAX_VALUE) }
         return
     }
     val placement = remember { TextPlacement() }
@@ -294,7 +302,7 @@ private fun ListeningRenderedText(
             if (coordinates != null && coordinates.isAttached && clip != null && clip.isAttached && layout != null) {
                 observer.onTextDrawn(tag, layout, coordinates.localToRoot(Offset.Zero), clip.boundsInRoot())
             }
-        }), overflow = overflow, maxLines = lines ?: Int.MAX_VALUE, onTextLayout = { placement.layout = it })
+        }), color = color, overflow = overflow, maxLines = lines ?: Int.MAX_VALUE, onTextLayout = { placement.layout = it })
     }
 }
 

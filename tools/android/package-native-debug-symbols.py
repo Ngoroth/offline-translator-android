@@ -17,9 +17,11 @@ import zipfile
 from native_debug_symbols import MOZILLA_MEMBERS, TENCENT_MEMBERS, verify_elf_pair, write_zip_member, zip_inventory
 
 NATIVE_MEMBER = re.compile(r"[^/]+/lib/(?P<abi>[^/]+)/(?P<library>[^/]+\.so)", re.ASCII)
-LISTENING_MEMBERS = frozenset({"arm64-v8a/liblistening_whisper.so", "x86_64/liblistening_whisper.so"})
+BUNDLE_MEMBERS = frozenset(
+    f"{abi}/libtinyasr.so" for abi in ("arm64-v8a", "x86_64")
+)
 SYMBOL_METADATA = "BUNDLE-METADATA/com.android.tools.build.debugsymbols/"
-OWNED_MEMBERS = TENCENT_MEMBERS | MOZILLA_MEMBERS | LISTENING_MEMBERS
+OWNED_MEMBERS = TENCENT_MEMBERS | MOZILLA_MEMBERS | BUNDLE_MEMBERS
 OWNED_LIBRARIES = {name.split("/")[1] for name in OWNED_MEMBERS}
 ZIP_NAME = "native-debug-symbols.zip"
 REPORT_NAME = "native-debug-symbols.json"
@@ -38,6 +40,8 @@ def bundle_inventory(bundle: zipfile.ZipFile) -> tuple[dict[str, zipfile.ZipInfo
         seen.add(entry.filename)
         abi, library = match.group("abi", "library")
         name = f"{abi}/{library}"
+        if library == "liblistening_whisper.so":
+            raise ValueError("Comparison library in release bundle")
         if library not in OWNED_LIBRARIES:
             unmatched.append({"abi": abi, "library": library, "bundle_entry": entry.filename})
         elif name in owned:
@@ -50,18 +54,18 @@ def bundle_inventory(bundle: zipfile.ZipFile) -> tuple[dict[str, zipfile.ZipInfo
     return owned, sorted(unmatched, key=lambda entry: entry["bundle_entry"])
 
 
-def listening_symbols(bundle: zipfile.ZipFile) -> dict[str, zipfile.ZipInfo]:
-    expected = {f"{SYMBOL_METADATA}{name}.sym": name for name in LISTENING_MEMBERS}
+def bundle_symbols(bundle: zipfile.ZipFile) -> dict[str, zipfile.ZipInfo]:
+    expected = {f"{SYMBOL_METADATA}{name}.sym": name for name in BUNDLE_MEMBERS}
     members = {}
     for entry in bundle.infolist():
         name = expected.get(entry.filename)
         if name is None:
             continue
         if entry.orig_filename != entry.filename or not entry.file_size or name in members:
-            raise ValueError(f"Invalid or duplicate Listening symbols: {entry.orig_filename!r}")
+            raise ValueError(f"Invalid or duplicate bundled symbols: {entry.orig_filename!r}")
         members[name] = entry
-    if members.keys() != LISTENING_MEMBERS:
-        raise ValueError(f"Missing Listening symbols: {sorted(LISTENING_MEMBERS - members.keys())}")
+    if members.keys() != BUNDLE_MEMBERS:
+        raise ValueError(f"Missing bundled symbols: {sorted(BUNDLE_MEMBERS - members.keys())}")
     return members
 
 
@@ -106,7 +110,7 @@ def package(args: argparse.Namespace) -> None:
             }
             with zipfile.ZipFile(stream) as bundle, zipfile.ZipFile(scratch / ZIP_NAME, "w") as packed:
                 owned, unmatched = bundle_inventory(bundle)
-                sources.update((name, (bundle, entry)) for name, entry in listening_symbols(bundle).items())
+                sources.update((name, (bundle, entry)) for name, entry in bundle_symbols(bundle).items())
                 for name, entry in sorted(owned.items()):
                     copy_member(bundle, entry, runtime)
                     copy_member(*sources[name], symbols)

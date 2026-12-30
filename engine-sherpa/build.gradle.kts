@@ -8,7 +8,6 @@ plugins {
 data class ArchivePin(val archive: File, val url: String, val bytes: Long, val sha256: String) : java.io.Serializable
 
 val sherpaOnnxVersion = libs.versions.sherpa.onnx.get()
-val piperPhonemizeVersion = libs.versions.piper.phonemize.get()
 val archives = listOf(
     ArchivePin(
         layout.projectDirectory.file("libs/sherpa-onnx-$sherpaOnnxVersion.aar").asFile,
@@ -16,16 +15,11 @@ val archives = listOf(
         52_321_252L,
         "6420cfb86c2ef8462dadd77b2202b7430487bdfb2bc715e9ce2864871209a80e",
     ),
-    ArchivePin(
-        layout.projectDirectory.file("libs/piper-phonemize-$piperPhonemizeVersion.aar").asFile,
-        "https://github.com/csukuangfj/piper-phonemize/releases/download/v$piperPhonemizeVersion/piper-phonemize-$piperPhonemizeVersion.aar",
-        12_672_185L,
-        "d0ed1cc8ac8029937a10099539ff4e532e4ec875a4745137283b618d9075daa2",
-    ),
+
 )
 val prepareSherpaArchive = tasks.register("prepareSherpaArchive") {
     group = "build setup"
-    description = "Explicitly downloads and verifies the pinned official Sherpa and Piper AARs."
+    description = "Explicitly downloads and verifies the pinned official Sherpa AAR."
     val pins = archives
     doLast {
         pins.forEach { (archive, url, bytes, sha256) ->
@@ -36,7 +30,7 @@ val prepareSherpaArchive = tasks.register("prepareSherpaArchive") {
 }
 val verifySherpaArchive = tasks.register("verifySherpaArchive") {
     group = "verification"
-    description = "Verifies the pinned Sherpa and Piper AARs offline without repairing them."
+    description = "Verifies the pinned Sherpa AAR offline without repairing them."
     mustRunAfter(prepareSherpaArchive)
     val pins = archives
     doLast {
@@ -79,6 +73,10 @@ android {
         }
     }
 
+    buildTypes.getByName("debug") {
+        externalNativeBuild.cmake.arguments += "-DBUILD_WHISPER_COMPARISON=ON"
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -90,9 +88,6 @@ dependencies {
     implementation(project(":speech-models"))
     // Public factory configuration types and isolated JNI tests use Sherpa SDK types.
     api(libs.sherpa.onnx.runtime) {
-        artifact { type = "aar" }
-    }
-    implementation(libs.piper.phonemize.runtime) {
         artifact { type = "aar" }
     }
 
@@ -116,4 +111,41 @@ tasks.register("connectedModelSmokeAndroidTest") {
     group = "verification"
     description = "Runs real-weight VAD and RU/EN ASR in a separate test application."
     dependsOn(":engine-sherpa-model-smoke:connectedModelSmokeAndroidTest")
+}
+
+// Keep the historical model-smoke fixtures in debug, not in the user-facing catalog.
+abstract class ReleaseSpeechModelCatalog : DefaultTask() {
+    @get:InputFile @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val catalog: RegularFileProperty
+    @get:OutputDirectory abstract val assets: DirectoryProperty
+
+    @TaskAction fun generate() {
+        val input = catalog.get().asFile
+        val data = groovy.json.JsonSlurper().parse(input, "UTF-8") as Map<*, *>
+        val models = (data["models"] as List<*>).map { it as Map<*, *> }.filter { model ->
+            model["role"] != "ASR"
+        }
+        val packageIds = models.flatMap { model ->
+            (model["adapter"] as Map<*, *>).values.mapNotNull { (it as? Map<*, *>)?.get("packageId") }
+        }.toSet()
+        val packages = (data["packages"] as List<*>).filter { (it as Map<*, *>)["id"] in packageIds }
+        check(packages.size == packageIds.size && models.isNotEmpty()) { "Incomplete release speech catalog" }
+        val release = data.mapValues { (key, value) ->
+            when (key) {
+                "models" -> models
+                "packages" -> packages
+                else -> value
+            }
+        }
+        assets.file(input.name).get().asFile.writeText(groovy.json.JsonOutput.toJson(release))
+    }
+}
+
+val releaseSpeechModels = tasks.register<ReleaseSpeechModelCatalog>("releaseSpeechModels") {
+    catalog.set(layout.projectDirectory.file("src/main/assets/speech-models.json"))
+    assets.set(layout.buildDirectory.dir("generated/releaseSpeechModels"))
+}
+
+androidComponents.onVariants(androidComponents.selector().withBuildType("release")) { variant ->
+    variant.sources.assets?.addGeneratedSourceDirectory(releaseSpeechModels, ReleaseSpeechModelCatalog::assets)
 }

@@ -28,6 +28,7 @@ skill: ubiquitous-language
 ## Index
 
 - **App settings** `AppSettings` kind:value
+- **App theme** `AppTheme` kind:value
 - **Conversation** `ConversationPipeline` kind:process
 - **Conversation failure** `ConversationFailure` kind:state
 - **Conversation phase** `ConversationPhase` kind:state
@@ -45,7 +46,6 @@ skill: ubiquitous-language
 - **Pivot translation** `Pivot` kind:value
 - **Playback start** `SpeechPlaybackStart` kind:value
 - **Prepare** `Prepare` kind:command
-- **Recognition backend** `SpeechRecognitionBackend` kind:policy
 - **Recognition readiness** `SpeechRecognitionReadiness` kind:state
 - **Recognition result** `ConversationRecognitionResult` kind:value
 - **Recognized utterance** `RecognizedUtterance` kind:value
@@ -59,6 +59,8 @@ skill: ubiquitous-language
 - **Speech resource package** `SpeechModelPackage` kind:entity
 - **Speech segment** `SpeechSegment` kind:value
 - **System voice** `TtsVoice` kind:value
+- **TinyASR** `TinyAsr` kind:service
+- **TinyLID** `TinyLid` kind:service
 - **Translate** `Translate` kind:command
 - **Translation artifact** `TranslationArtifact` kind:entity
 - **Translation artifact update** `TranslationArtifactUpdate` kind:process
@@ -78,9 +80,12 @@ skill: ubiquitous-language
 
 ### App settings
 - **Definition**: Persisted user choices for the shared language pair, common translation engine, explicit Translation setup completion, speech output backend, whether speech output is enabled, and speech-processing parameters.
-- **NOT**: Installed models or the current processing phase; Whisper handles the selected recognition pair and Piper voices are selected automatically from the languages.
+- **NOT**: Installed models or the current processing phase; TinyASR handles the selected recognition pair and Piper voices are selected automatically from the languages.
 - **Related**: Language pair, Speech output backend.
 - **Evidence**: `core/src/main/java/io/github/ngoroth/offlinetranslator/core/AppSettings.kt:13-35`.
+
+### App theme
+- **Definition**: The interface color preference: follow the system, always light or always dark. It is independent of the translation languages and engines.
 
 ### Conversation
 - **Definition**: Sequential processing of utterances in two selected languages with automatic translation direction and optional half-duplex speech output.
@@ -172,16 +177,10 @@ skill: ubiquitous-language
 - **Related**: Conversation preparation.
 - **Evidence**: `core/src/main/java/io/github/ngoroth/offlinetranslator/core/TranslationEngine.kt` (`prepare`), `ConversationEngines.kt:49,66` in the same directory.
 
-### Recognition backend
-- **Definition**: A choice between Android system offline and joint Whisper recognition, independent of the Speech output backend.
-- **NOT**: Speech output backend or Translation engine; this choice neither replaces speech output nor enables automatic switching between backends.
-- **Related**: Utterance recognition, Speech output backend, Recognition readiness.
-- **Evidence**: `core/src/main/java/io/github/ngoroth/offlinetranslator/core/AppSettings.kt` (`SpeechRecognitionBackend`).
-
 ### Recognition readiness
-- **Definition**: The state of the selected recognition backend and its selected resources for the current language pair: ready, missing local model, unsupported, engine unavailable, scheduled, downloading, download failed or check failed.
+- **Definition**: The state of the recognizer and its selected resources for the current language pair: ready, missing local model, unsupported, engine unavailable, scheduled, downloading, download failed or check failed.
 - **NOT**: Language identification quality, Speech output readiness or Translation model readiness.
-- **Related**: Recognition backend, Conversation preparation.
+- **Related**: TinyASR, Conversation preparation.
 - **Evidence**: `core/src/main/java/io/github/ngoroth/offlinetranslator/core/ConversationEngines.kt:38-42`.
 
 ### Recognition result
@@ -209,7 +208,7 @@ skill: ubiquitous-language
 
 ### Speech model role
 - **Definition**: The purpose of a speech resource: voice activity detection (VAD), speech recognition (ASR) or speech synthesis (TTS).
-- **NOT**: The model's language, family or installation status; Whisper resolves the utterance language during joint recognition rather than through a separately selected role.
+- **NOT**: The model's language, family or installation status; TinyLID resolves the utterance language for Conversation.
 - **Evidence**: `core/src/main/java/io/github/ngoroth/offlinetranslator/core/RuntimeConfiguration.kt:3`, `SpeechModelRepository.kt:14-24` in the same directory.
 
 ### Speech model status
@@ -225,7 +224,7 @@ skill: ubiquitous-language
 
 ### Speech output backend
 - **Definition**: The explicit choice between Android system offline speech output and local Piper voices.
-- **NOT**: Translation provider or Recognition backend; system speech output does not move the entire speech path to system components, and Piper is not its automatic fallback.
+- **NOT**: Translation provider or TinyASR; system speech output does not move the entire speech path to system components, and Piper is not its automatic fallback.
 - **Evidence**: `core/src/main/java/io/github/ngoroth/offlinetranslator/core/AppSettings.kt:3-6`, `app/src/main/res/values-ru/strings.xml:136,140-144`.
 
 ### Speech output readiness
@@ -248,6 +247,12 @@ skill: ubiquitous-language
 - **NOT**: A guarantee that every installed voice supports offline output; Piper uses a Speech model rather than this system object.
 - **Related**: Speech output readiness.
 - **Evidence**: `app/src/main/java/io/github/ngoroth/offlinetranslator/speech/AndroidTtsClient.kt:38-43`, `app/src/main/res/values-ru/strings.xml:131-135`.
+
+### TinyASR
+- **Definition**: The on-device recognition backend that uses the selected language package in Listening and the selected pair in Conversation.
+
+### TinyLID
+- **Definition**: The on-device language detector used by TinyASR to choose a direction within the conversation pair.
 
 ### Translate
 - **Definition**: Request translation of text from the source language to the target language of the selected pair.
@@ -326,12 +331,11 @@ meaning rather than mechanically substituting an arbitrary Index term.
 
 ## Legacy
 
+- `SpeechRecognitionBackend` → — (see `TinyAsr`, `ConversationRecognitionEngine`) — retired backend selection. Schema 7 retains the serialized field only.
+
 - `SpeechTranscriber` → — (see `ConversationRecognitionEngine`) in: `core` — retired with the removed Parakeet-only unconditioned transcription strategy.
 - `TextLanguageIdentifier` → — (see `ConversationRecognitionEngine`) in: `core`, `engine-mlkit` — retired with the removed Parakeet-only text classifier.
-The evaluation `SpeechToTextPipeline` is not the user-facing Text mode:
-the application uses `ConversationPipeline` and `TranslationRoute`, while the
-separate speech pipeline is used by `engine-sherpa-model-smoke`. Do not declare
-it legacy without a decision about its purpose.
+The active `SpeechToTextPipeline` serves Listening and model evaluation. It is not Text mode.
 
 ## Unresolved
 

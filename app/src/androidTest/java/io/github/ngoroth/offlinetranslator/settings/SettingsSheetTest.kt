@@ -45,14 +45,72 @@ import java.io.File
 class SettingsSheetTest {
     @get:Rule val compose = createComposeRule()
     @get:Rule val temp = TemporaryFolder()
-    private val defaults = AppSettings(translationEngineId = "mozilla", translationSetupComplete = true,
-        speechRecognitionBackend = SpeechRecognitionBackend.SYSTEM_OFFLINE)
+    private val defaults = AppSettings(translationEngineId = "mozilla", translationSetupComplete = true)
     private val providers = listOf(MozillaTranslationEngine.descriptor, TencentTranslationEngine.descriptor)
+
+    @Test fun cancellingRestoreClosesDialogAndLeavesPackageAvailableForRetry() {
+        val model = SpeechModelStatus("shared", "", "", "", 32_000_000,
+            SpeechModelInstallState.ERROR, languages = setOf(LanguageId("fr"), LanguageId("de")))
+        var attempts = 0
+        var cancelled = false
+        compose.setContent { MaterialTheme {
+            RecognitionModels(true, { listOf(model) }, {
+                attempts++
+                if (attempts == 1) {
+                    try { kotlinx.coroutines.awaitCancellation() } finally { cancelled = true }
+                }
+                if (attempts == 2) throw io.github.ngoroth.offlinetranslator.core.PreparationFailure.WifiRequired()
+                true
+            }) { error("Unexpected removal") }
+        } }
+        fun restore() {
+            compose.onNodeWithTag("recognition_models").performClick()
+            compose.onNodeWithTag("restore_shared").performClick()
+            compose.onNodeWithTag("confirm_restore").performClick()
+        }
+        restore()
+        compose.onNodeWithTag("dismiss_recognition_models").performClick()
+        compose.runOnIdle { assertTrue(cancelled) }
+        restore()
+        compose.onNodeWithText(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.getString(io.github.ngoroth.offlinetranslator.R.string.error_wifi_required)).assertExists()
+        compose.onNodeWithTag("confirm_restore").performClick()
+        compose.onNodeWithTag("remove_shared").assertExists()
+        compose.runOnIdle { assertEquals(3, attempts) }
+    }
+
+    @Test fun sharedRecognitionPackageRequiresConfirmationAndLeavesBundledLanguages() {
+        val languages = setOf(LanguageId("fr"), LanguageId("de"))
+        var packages = listOf(SpeechModelStatus("shared", "", "", "", 32_000_000,
+            SpeechModelInstallState.READY, languages = languages))
+        compose.setContent { MaterialTheme {
+            SettingsSheet(SettingsUiState(draft = defaults, loading = false, editable = true),
+                providers, {}, {}, {}, {}, {}, recognitionModels = { enabled ->
+                    RecognitionModels(enabled, { packages }, { id ->
+                        packages = listOf(packages.single().copy(sizeBytes = 69_000_000))
+                        id == "shared"
+                    }) { id ->
+                        assertEquals("shared", id)
+                        packages = emptyList()
+                        true
+                    }
+                })
+        } }
+        expandAdvanced()
+        compose.onNodeWithTag("recognition_models").performScrollTo().performClick()
+        compose.onNodeWithTag("restore_shared").performClick()
+        compose.onNodeWithTag("confirm_restore").performClick()
+        compose.runOnIdle { assertEquals(69_000_000L, packages.single().sizeBytes) }
+        compose.onNodeWithTag("remove_shared").performClick()
+        pressBack()
+        compose.onNodeWithTag("remove_shared").performClick()
+        compose.onNodeWithTag("confirm_remove").performClick()
+        compose.onNodeWithTag("remove_shared").assertDoesNotExist()
+        compose.onNodeWithTag("confirm_remove").assertDoesNotExist()
+        compose.runOnIdle { assertTrue(packages.isEmpty()) }
+    }
 
     @Test fun basicEditsAndExpandedControlsApplyOneCommonEngineWithoutChangingThePair() {
         val state = mutableStateOf(SettingsUiState(draft = defaults, loading = false, editable = true))
-        val service = "installed.provider/.RecognitionService"
-        state.value = state.value.copy(recognitionServices = listOf(service to "Installed recognition"))
         var applied: AppSettings? = null
         compose.setContent { MaterialTheme {
             SettingsSheet(state.value, providers, { state.value = state.value.copy(draft = it) },
@@ -68,9 +126,6 @@ class SettingsSheetTest {
             compose.onNodeWithTag("${SettingsTestTags.SPEED}_option_125").assertExists()
         }
         expandAdvanced()
-        choose(SettingsTestTags.RECOGNITION_SERVICE, service)
-        choose(SettingsTestTags.OUTPUT_BACKEND, "piper")
-        choose(SettingsTestTags.RECOGNITION_BACKEND, "whisper")
         compose.onNodeWithTag(SettingsTestTags.RECOGNITION_SERVICE).assertDoesNotExist()
         choose(SettingsTestTags.SILENCE, "900") {
             compose.onNodeWithTag("${SettingsTestTags.SILENCE}_option_300").assertExists()
@@ -81,8 +136,7 @@ class SettingsSheetTest {
         compose.runOnIdle { assertEquals(null, applied) }
         compose.onNodeWithTag(SettingsTestTags.APPLY).assertIsDisplayed().performClick()
         compose.runOnIdle {
-            assertEquals(defaults.copy(translationEngineId = "tencent", speechOutputBackend = SpeechOutputBackend.PIPER,
-                speechRecognitionBackend = SpeechRecognitionBackend.WHISPER, speechRecognitionService = service,
+            assertEquals(defaults.copy(translationEngineId = "tencent",
                 vadMinSilenceMs = 900, ttsSpeedPercent = 110), applied)
         }
         compose.onNodeWithTag(SettingsTestTags.CLOSE).assertIsDisplayed()
@@ -103,28 +157,17 @@ class SettingsSheetTest {
         compose.onNodeWithTag(SettingsTestTags.RECOGNITION_BACKEND).assertDoesNotExist()
     }
 
-    @Test fun recognitionServiceSurvivesWhisperAndCollapseWithoutChangingSpeechOutput() {
-        val missing = "removed.provider/.RecognitionService"
-        val installed = "installed.provider/.RecognitionService"
-        val state = mutableStateOf(SettingsUiState(draft = defaults.copy(speechRecognitionService = missing),
-            loading = false, editable = true, recognitionServices = listOf(installed to "Installed recognition")))
+    @Test fun advancedSettingsDoNotExposeSpeechEngineSelectors() {
+        val state = mutableStateOf(SettingsUiState(draft = defaults, loading = false, editable = true))
         compose.setContent { MaterialTheme {
             SettingsSheet(state.value, providers, { state.value = state.value.copy(draft = it) }, {}, {}, {}, {}, initiallyExpanded = true)
         } }
-        compose.onNodeWithTag(SettingsTestTags.RECOGNITION_SERVICE).performScrollTo()
-            .assertIsEnabled().assertTextContains(missing, substring = true)
-        choose(SettingsTestTags.RECOGNITION_SERVICE, installed)
-        choose(SettingsTestTags.OUTPUT_BACKEND, "piper")
-        choose(SettingsTestTags.RECOGNITION_BACKEND, "whisper")
+        expandAdvanced()
+        compose.onNodeWithTag("settings_output_backend").assertDoesNotExist()
+        expandAdvanced()
+        compose.onNodeWithTag(SettingsTestTags.RECOGNITION_BACKEND).assertDoesNotExist()
         compose.onNodeWithTag(SettingsTestTags.RECOGNITION_SERVICE).assertDoesNotExist()
-        expandAdvanced()
-        compose.onNodeWithTag(SettingsTestTags.OUTPUT_BACKEND).assertDoesNotExist()
-        expandAdvanced()
-        choose(SettingsTestTags.RECOGNITION_BACKEND, "system-offline")
-        compose.onNodeWithTag(SettingsTestTags.RECOGNITION_SERVICE).performScrollTo().assertTextContains("Installed recognition")
-        compose.runOnIdle { assertEquals(SpeechOutputBackend.PIPER, state.value.draft.speechOutputBackend) }
-        choose(SettingsTestTags.RECOGNITION_SERVICE, DEFAULT_RECOGNITION_SERVICE)
-        compose.runOnIdle { assertEquals(null, state.value.draft.speechRecognitionService) }
+        compose.runOnIdle { assertEquals(defaults, state.value.draft) }
     }
 
     @Test fun shortFontTwoRussianFailureAndFooterStayReachableWhenAdvancedIsCollapsed() {
@@ -178,16 +221,11 @@ class SettingsSheetTest {
         selectEngine("tencent")
         choose(SettingsTestTags.SPEED, "115")
         expandAdvanced()
-        choose(SettingsTestTags.OUTPUT_BACKEND, "piper")
-        choose(SettingsTestTags.RECOGNITION_BACKEND, "whisper")
         compose.onNodeWithTag(SettingsTestTags.RECOGNITION_SERVICE).assertDoesNotExist()
-        choose(SettingsTestTags.RECOGNITION_BACKEND, "system-offline")
-        compose.onNodeWithTag(SettingsTestTags.RECOGNITION_SERVICE).performScrollTo().assertIsEnabled()
         compose.onNodeWithTag(SettingsTestTags.APPLY).assertIsDisplayed().assertIsEnabled()
         compose.onNodeWithTag(SettingsTestTags.CLOSE).assertIsDisplayed()
         compose.runOnIdle {
             assertEquals(pair, state.value.draft.languagePair)
-            assertEquals(SpeechOutputBackend.PIPER, state.value.draft.speechOutputBackend)
             assertEquals(115, state.value.draft.ttsSpeedPercent)
         }
     }

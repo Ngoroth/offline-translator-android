@@ -6,14 +6,11 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class RuntimeConfigurationTest {
-    @Test fun silentPiperPairBuildsRecognitionConfigurationWithoutResolvingUnsupportedVoices() {
-        val settings = AppSettings(languagePair = LanguagePair(LanguageCatalog.DUTCH, LanguageCatalog.ENGLISH),
-            speechOutputBackend = SpeechOutputBackend.PIPER, speechOutputEnabled = false)
+    @Test fun silentPairBuildsRecognitionConfigurationWithoutResolvingUnsupportedVoices() {
+        val settings = AppSettings(languagePair = LanguagePair(LanguageCatalog.DUTCH, LanguageCatalog.ENGLISH), speechOutputEnabled = false)
         val config = settings.conversationConfig()
         assertEquals(settings.languagePair, config.pairFor(LanguageCatalog.DUTCH))
         assertEquals(settings.languagePair.reverse(), config.pairFor(LanguageCatalog.ENGLISH))
-        val unavailable = assertThrows(InvalidConfigurationException::class.java) { config.ttsModelIds }
-        assertEquals(ConfigurationProblem.UNSUPPORTED_VOICE, unavailable.problem)
         assertThrows(IllegalArgumentException::class.java) {
             settings.copy(ttsSpeedPercent = 126).conversationConfig()
         }
@@ -55,19 +52,13 @@ class RuntimeConfigurationTest {
     }
 
     @Test fun snapshotOwnsCollectionsAndRoutesIdentifiedSourceWithoutDefaulting() {
-        val settings = AppSettings(
-            speechRecognitionBackend = SpeechRecognitionBackend.WHISPER,
-            speechOutputBackend = SpeechOutputBackend.PIPER,
-        )
+        val settings = AppSettings()
         val languages = listOf(settings.languagePair.source, settings.languagePair.target).toMutableList()
         val snapshot = ConversationSessionConfig(
             languages = languages,
             engineId = "tencent",
-            speechRecognitionBackend = SpeechRecognitionBackend.WHISPER,
-            vadModelId = settings.vadModelId,
             vadMinSilenceMs = 900,
             ttsSpeedPercent = 110,
-            speechOutputBackend = SpeechOutputBackend.PIPER,
         )
         languages.clear()
         assertEquals(2, snapshot.languages.size)
@@ -75,54 +66,34 @@ class RuntimeConfigurationTest {
         assertThrows(UnsupportedSpeechLanguageException::class.java) { snapshot.pairFor(LanguageCatalog.GERMAN) }
     }
 
-    @Test fun systemRecognitionDoesNotRequireCuratedNativeModels() {
+    @Test fun systemOutputDoesNotRequireCuratedVoices() {
         val settings = AppSettings(
             languagePair = LanguagePair(LanguageCatalog.ENGLISH, LanguageCatalog.GERMAN),
-            speechRecognitionBackend = SpeechRecognitionBackend.SYSTEM_OFFLINE,
         )
         val system = settings.conversationConfig()
-        assertEquals(SpeechRecognitionBackend.SYSTEM_OFFLINE, system.speechRecognitionBackend)
         assertEquals(listOf(LanguageCatalog.ENGLISH, LanguageCatalog.GERMAN), system.languages)
-        assertEquals(null, RecommendedConversationVoices.modelId(LanguageCatalog.GERMAN))
     }
 
     @Test fun sharedPairKeepsRecognitionAndOutputSelectionsIndependent() {
-        val settings = AppSettings(languagePair = LanguagePair(LanguageCatalog.ENGLISH, LanguageCatalog.RUSSIAN),
-            speechRecognitionBackend = SpeechRecognitionBackend.SYSTEM_OFFLINE)
+        val settings = AppSettings(languagePair = LanguagePair(LanguageCatalog.ENGLISH, LanguageCatalog.RUSSIAN))
         assertEquals(settings.languagePair, settings.textConfig().pair)
         val system = settings.conversationConfig()
         assertEquals(listOf(settings.languagePair.source, settings.languagePair.target), system.languages)
-        assertEquals(SpeechRecognitionBackend.SYSTEM_OFFLINE, system.speechRecognitionBackend)
-        assertEquals(SpeechOutputBackend.SYSTEM_OFFLINE, system.speechOutputBackend)
-        assertEquals(emptyMap<LanguageId, String>(), system.ttsModelIds)
 
-        val piper = settings.copy(speechOutputBackend = SpeechOutputBackend.PIPER).conversationConfig()
-        assertEquals(SpeechRecognitionBackend.SYSTEM_OFFLINE, piper.speechRecognitionBackend)
-        assertEquals("tts-en-piper-lessac-medium", piper.ttsModelIds[LanguageCatalog.ENGLISH])
-        assertEquals("tts-ru-piper-irina-medium", piper.ttsModelIds[LanguageCatalog.RUSSIAN])
     }
 
-    @Test fun whisperRoutesEitherParticipantWithoutChangingSystemServiceChoice() {
+    @Test fun routesEitherParticipantIndependentlyOfSpeechOutput() {
         val settings = AppSettings(
             languagePair = LanguagePair(LanguageCatalog.DUTCH, LanguageCatalog.RUSSIAN),
-            speechRecognitionBackend = SpeechRecognitionBackend.WHISPER,
-            speechRecognitionService = "missing.provider/.RecognitionService",
         )
         val config = settings.conversationConfig()
-        assertEquals(emptyMap<LanguageId, String>(), config.ttsModelIds)
         assertEquals(settings.languagePair, config.pairFor(LanguageCatalog.DUTCH))
         assertEquals(settings.languagePair.reverse(), config.pairFor(LanguageCatalog.RUSSIAN))
         assertThrows(UnsupportedSpeechLanguageException::class.java) { config.pairFor(LanguageCatalog.ENGLISH) }
-        assertEquals(settings.speechRecognitionService, config.speechRecognitionService)
-        val piper = settings.copy(languagePair = LanguagePair(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH),
-            speechOutputBackend = SpeechOutputBackend.PIPER).conversationConfig()
-        assertEquals(mapOf(LanguageCatalog.RUSSIAN to "tts-ru-piper-irina-medium",
-            LanguageCatalog.ENGLISH to "tts-en-piper-lessac-medium"), piper.ttsModelIds)
     }
 
     @Test fun unknownSelectionsRemainPersistableButInvalidNumericSnapshotCannotRun() {
-        val settings = AppSettings(vadModelId = "removed-model", vadMinSilenceMs = 12345)
-        assertEquals("removed-model", settings.vadModelId)
+        val settings = AppSettings(vadMinSilenceMs = 12345)
         assertNotEquals(AppSettings(), settings)
         assertThrows(IllegalArgumentException::class.java) { settings.conversationConfig() }
     }

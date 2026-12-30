@@ -12,7 +12,7 @@ import org.junit.Test
 
 class TranslationEngineLifetimeTest {
     private val pair = LanguagePair(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH)
-    private val previous = TencentTranslationEngine.descriptor.copy(displayName = "Tencent Hy-MT2", attribution = "Hy-MT2 by Tencent")
+    private val previous = TencentTranslationEngine.descriptor.copy(displayName = "Previous provider", attribution = "Previous attribution")
 
     private class Provider(
         update: (suspend (MutableStateFlow<TranslationArtifactUpdateState>) -> Unit)? = null,
@@ -627,10 +627,20 @@ class TranslationEngineLifetimeTest {
             assertEquals(listOf(both), prepared)
             val listening = lifetime.listeningLease("tencent", pair)
             assertEquals(ModelAvailability.READY, listening.prepareLocal())
-            assertEquals(listOf(both, setOf(pair)), prepared)
+            assertEquals(listOf(both), prepared)
             assertTrue(runCatching { listening.translate(pair.reverse(), "reverse") }.exceptionOrNull() is IllegalArgumentException)
             assertEquals("forward", listening.translate(pair, "forward"))
             listening.closeAndJoin()
+            val reversed = lifetime.listeningLease("tencent", pair.reverse())
+            assertEquals(ModelAvailability.READY, reversed.prepareLocal())
+            assertEquals("reverse", reversed.translate(pair.reverse(), "reverse"))
+            reversed.closeAndJoin()
+            assertEquals(listOf(both), prepared)
+
+            val forwardOnly = lifetime.listeningLease("mozilla", pair)
+            assertEquals(ModelAvailability.READY, forwardOnly.prepareLocal())
+            forwardOnly.closeAndJoin()
+            assertEquals(listOf(both, setOf(pair)), prepared)
         } finally { lifetime.closeAndJoin() }
     }
 
@@ -667,13 +677,13 @@ class TranslationEngineLifetimeTest {
         first.translation.prepare()
         val conversation = controller.replace {
             ConversationRuntimeOwner(
-                ConversationSessionConfig(listOf(pair.source, pair.target), "tencent", SpeechRecognitionBackend.SYSTEM_OFFLINE,
-                    "vad", 500, 100, SpeechOutputBackend.SYSTEM_OFFLINE),
+                ConversationSessionConfig(listOf(pair.source, pair.target), "tencent",
+                    500, 100),
                 object : ConversationModelRepository {
                     override val models = MutableStateFlow(emptyList<SpeechModelStatus>())
                     override val downloadPackages = MutableStateFlow(emptyList<SpeechModelStatus>())
-                    override suspend fun install(speechOutputRequired: Boolean) = Unit
-                    override suspend fun isConversationReady(speechOutputRequired: Boolean) = true
+                    override suspend fun install() = Unit
+                    override suspend fun isConversationReady() = true
                     override fun close() = Unit
                 },
                 object : SpeechCaptureEngine {

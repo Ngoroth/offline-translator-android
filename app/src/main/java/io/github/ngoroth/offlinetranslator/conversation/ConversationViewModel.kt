@@ -7,8 +7,6 @@ import io.github.ngoroth.offlinetranslator.runtime.ConversationRuntimeOwner
 import io.github.ngoroth.offlinetranslator.runtime.RuntimeOwnerController
 import io.github.ngoroth.offlinetranslator.runtime.SpeechOutputUnavailableException
 import io.github.ngoroth.offlinetranslator.speech.SystemConversationSpeechOutput
-import io.github.ngoroth.offlinetranslator.speech.AndroidConversationRecognitionEngine
-import io.github.ngoroth.offlinetranslator.speech.AndroidRecognitionDataInstallRequest
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -178,19 +176,6 @@ class ConversationViewModel(
         }
     }
 
-    /** Attestation ends at the owner gate; the caller launches external consent only after this returns. */
-    internal suspend fun recognitionDataInstallRequest(isFresh: () -> Boolean): AndroidRecognitionDataInstallRequest? {
-        fun allowed() = !disposed && foreground && hasCurrentOwner && !owners.artifactUpdateReserved.value && isFresh() &&
-            !state.value.sessionActive && preparationJob?.isActive != true && !readinessJob.isActive
-        if (!allowed()) return null
-        return owners.use(owner) {
-            if (!allowed()) return@use null
-            val recognition = owner.recognition as? AndroidConversationRecognitionEngine ?: return@use null
-            val request = recognition.recognitionDataInstallRequest()
-            currentCoroutineContext().ensureActive()
-            if (allowed()) request else null
-        }
-    }
     private val mutablePermissionDenied = MutableStateFlow(false)
     val permissionDenied = mutablePermissionDenied.asStateFlow()
     private var foreground = true
@@ -312,13 +297,9 @@ class ConversationViewModel(
         }
     }
 
-    /** Explicit recovery may prepare output resources without enabling them or blocking silent Start. */
     fun prepareLanguages() {
         if (disposed || !foreground || !hasCurrentOwner || owners.artifactUpdateReserved.value || preparationJob?.isActive == true ||
             speechOutputChanging.value || state.value.sessionActive || pipeline.releaseFailed) return
-        val recoveringSpeechOutput = config.speechOutputBackend == SpeechOutputBackend.PIPER &&
-            !speechOutputEnabled.value && speechOutputUnavailable.value &&
-            speechOutputConfigurationProblem.value == null
         mutableReady.value = false
         mutablePreparation.value = ConversationPreparation.INSTALLING
         mutablePreparationFailure.value = null
@@ -326,12 +307,8 @@ class ConversationViewModel(
             readinessJob.cancelAndJoin()
             try {
                 val ready = owners.use(owner) { withScreenAwake {
-                    models.install(speechOutputEnabled.value || recoveringSpeechOutput)
+                    models.install()
                     currentCoroutineContext().ensureActive()
-                    if (recoveringSpeechOutput) {
-                        mutableOutputReadiness.value = pipeline.checkSpeechOutputForEnable() ?: mutableOutputReadiness.value
-                        mutableSpeechOutputUnavailable.value = mutableOutputReadiness.value != SpeechOutputReadiness.READY
-                    }
                     mutablePreparation.value = ConversationPreparation.TRANSLATION
                     val translationReady = owner.translation.prepare() == ModelAvailability.READY
                     when (recognitionReadiness.value) {
@@ -349,7 +326,7 @@ class ConversationViewModel(
                 if (disposed || !foreground || !hasCurrentOwner) return@launch
                 if (ready) translationRecovered = state.value.translationRecoveryRequired
                 mutableReady.value = ready
-                mutablePreparation.value = if (ready && (!recoveringSpeechOutput || !speechOutputUnavailable.value))
+                mutablePreparation.value = if (ready)
                     ConversationPreparation.IDLE else ConversationPreparation.ERROR
             } catch (cancelled: CancellationException) {
                 if (!disposed && foreground && hasCurrentOwner && preparationJob === currentCoroutineContext()[Job] &&
@@ -366,16 +343,7 @@ class ConversationViewModel(
                     cleanup()
                     return@launch
                 }
-                mutableReady.value = if (recoveringSpeechOutput && !translationRecoveryRequired) {
-                    try {
-                        owners.use(owner) { resourcesReady() } == true
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (_: Exception) {
-                        if (pipeline.releaseFailed) cleanup()
-                        false
-                    }
-                } else false
+                mutableReady.value = false
                 currentCoroutineContext().ensureActive()
                 if (disposed || !foreground || !hasCurrentOwner) return@launch
                 mutablePreparationFailure.value = failure as? TranslationFailure
@@ -490,9 +458,7 @@ class ConversationViewModel(
                     preparing?.join()
                     updating?.join()
                     if (pipeline.clear().isFailure) cleanup()
-                    if (config.speechRecognitionService != null) {
-                        (owner.recognition as? AndroidConversationRecognitionEngine)?.leaveForegroundAndJoin()
-                    }
+                    owner.recognition.leaveForegroundAndJoin()
                 } catch (_: Throwable) {
                     cleanup()
                 }
@@ -519,7 +485,7 @@ class ConversationViewModel(
         if (required == stillRequired) {
             mutableOutputReadiness.value = if (required || speechOutputUnavailable.value) output ?: mutableOutputReadiness.value else null
         }
-        val speechReady = owner.models.isConversationReady(stillRequired) &&
+        val speechReady = owner.models.isConversationReady() &&
             (!stillRequired || output == SpeechOutputReadiness.READY)
         if (localTranslation != null) return localTranslation.getOrThrow() && speechReady
         if (!speechReady) return false

@@ -17,7 +17,6 @@ class SettingsViewModel(
     private val validate: (AppSettings) -> List<ConfigurationProblem>,
     private val persist: suspend (AppSettings) -> Boolean,
     private val teardownFailed: StateFlow<Boolean>,
-    private val recognitionServices: () -> List<Pair<String?, String>> = { emptyList() },
     private val completeSetup: suspend (String) -> Boolean,
     private val persistReset: suspend (AppSettings) -> Boolean = persist,
 ) : ViewModel() {
@@ -53,12 +52,6 @@ class SettingsViewModel(
         editing = true
         val draft = committed ?: mutableState.value.draft
         mutableState.value = mutableState.value.copy(draft = draft, saveError = false, problems = validate(draft))
-        refreshRecognitionServices()
-    }
-
-    fun refreshRecognitionServices() {
-        val services = if (state.value.usesSystemRecognition) recognitionServices() else emptyList()
-        mutableState.value = mutableState.value.copy(recognitionServices = services)
     }
 
     fun updateDraft(value: AppSettings) {
@@ -70,7 +63,6 @@ class SettingsViewModel(
             speechOutputEnabled = committed?.speechOutputEnabled ?: current.draft.speechOutputEnabled,
         )
         mutableState.value = current.copy(draft = frozen, saveError = false, problems = validate(frozen))
-        if (current.draft.speechRecognitionBackend != frozen.speechRecognitionBackend) refreshRecognitionServices()
     }
 
     fun apply() {
@@ -98,10 +90,8 @@ class SettingsViewModel(
 
     fun cancelDraft() {
         editing = false
-        val previousBackend = state.value.draft.speechRecognitionBackend
         val original = committed ?: state.value.draft
         mutableState.value = state.value.copy(draft = original, saveError = false, problems = validate(original))
-        if (previousBackend != original.speechRecognitionBackend) refreshRecognitionServices()
     }
 
     fun retry() {
@@ -132,7 +122,6 @@ class SettingsViewModel(
                         draft = actual, translationSetupComplete = actual.translationSetupComplete,
                         problems = validate(actual), corruptionNotice = false,
                     )
-                    if (current.draft.speechRecognitionBackend != actual.speechRecognitionBackend) refreshRecognitionServices()
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled

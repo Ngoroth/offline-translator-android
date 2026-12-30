@@ -6,8 +6,6 @@ import io.github.ngoroth.offlinetranslator.core.LanguageCatalog
 import io.github.ngoroth.offlinetranslator.core.LanguagePair
 import io.github.ngoroth.offlinetranslator.core.SpeechModelInstallState
 import io.github.ngoroth.offlinetranslator.core.SpeechModelRole
-import io.github.ngoroth.offlinetranslator.core.SpeechOutputBackend
-import io.github.ngoroth.offlinetranslator.core.SpeechRecognitionBackend
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -30,37 +28,6 @@ import java.util.concurrent.CopyOnWriteArrayList
 class SelectedSpeechResourcesTest {
     @get:Rule val temporary = TemporaryFolder()
 
-    @Test fun rollingListeningInstallsVadAndCompositeAsrButNeverResolvesVoices() = runBlocking {
-        val fixture = fixture(composite = true)
-        val requested = CopyOnWriteArrayList<String>()
-        TestHttpsServer { exchange ->
-            val id = exchange.requestURI.path.removePrefix("/")
-            requested += id
-            val bytes = fixture.bytes.getValue(id)
-            exchange.sendResponseHeaders(200, bytes.size.toLong())
-            exchange.responseBody.use { it.write(bytes) }
-        }.use { https ->
-            val store = store(fixture.catalog, SpeechModelDownloader(https::openConnection))
-            val pair = LanguagePair(LanguageCatalog.ENGLISH, LanguageCatalog.DUTCH)
-            val config = AppSettings(languagePair = pair, speechOutputBackend = SpeechOutputBackend.PIPER).conversationConfig()
-            val listening = SelectedSpeechResources.forListening(store, pair, VAD, "multilingual", rolling = true)
-            val conversation = SelectedSpeechResources.forConversation(store, config, setOf("multilingual"))
-            try {
-                store.install(setOf(VAD))
-                requested.clear()
-                assertEquals(setOf(VAD, "asr-en", "multilingual"), listening.downloadPackages.value.map { it.id }.toSet())
-                assertFalse(listening.isConversationReady(false))
-                assertTrue(conversation.isConversationReady(false))
-                assertTrue(requested.isEmpty())
-                listening.install(speechOutputRequired = true)
-                assertEquals(setOf("asr-en", "multilingual"), requested.toSet())
-                assertTrue(listening.isConversationReady(speechOutputRequired = true))
-            } finally {
-                listening.close(); conversation.close(); store.close()
-            }
-        }
-    }
-
     @Test fun segmentedListeningUsesOnlySourceAsrAndLeavesItsInstallationToTheRecognizer() = runBlocking {
         val fixture = fixture()
         val requested = CopyOnWriteArrayList<String>()
@@ -73,21 +40,18 @@ class SelectedSpeechResourcesTest {
         }.use { https ->
             val store = store(fixture.catalog, SpeechModelDownloader(https::openConnection))
             val pair = LanguagePair(LanguageCatalog.ENGLISH, LanguageCatalog.DUTCH)
-            val resources = SelectedSpeechResources.forListening(store, pair, VAD, "asr-en", rolling = false)
+            val resources = SelectedSpeechResources.forListening(store, pair, "asr-en")
             try {
                 assertThrows(IllegalArgumentException::class.java) {
-                    SelectedSpeechResources.forListening(store, pair, VAD, "asr-en", rolling = true)
+                    SelectedSpeechResources.forListening(store, pair, "asr-ru")
                 }
                 assertThrows(IllegalArgumentException::class.java) {
-                    SelectedSpeechResources.forListening(store, pair, VAD, "asr-ru", rolling = false)
+                    SelectedSpeechResources.forListening(store, pair.reverse(), "asr-en")
                 }
-                assertThrows(IllegalArgumentException::class.java) {
-                    SelectedSpeechResources.forListening(store, pair.reverse(), VAD, "asr-en", rolling = false)
-                }
-                resources.install(speechOutputRequired = true)
-                assertEquals(listOf(VAD), requested.toList())
-                assertTrue(resources.isConversationReady(speechOutputRequired = true))
-                assertEquals(setOf(VAD, "asr-en"), resources.downloadPackages.value.map { it.id }.toSet())
+                resources.install()
+                assertTrue(requested.isEmpty())
+                assertTrue(resources.isConversationReady())
+                assertEquals(setOf("asr-en"), resources.downloadPackages.value.map { it.id }.toSet())
                 assertFalse(store.availability(setOf("asr-en")))
             } finally { resources.close(); store.close() }
         }
@@ -107,7 +71,7 @@ class SelectedSpeechResourcesTest {
             }
         }.use { https ->
             val store = store(fixture.catalog, SpeechModelDownloader(https::openConnection))
-            val config = AppSettings(speechOutputBackend = SpeechOutputBackend.SYSTEM_OFFLINE).conversationConfig()
+            val config = AppSettings().conversationConfig()
             val resources = SelectedSpeechResources.forConversation(store, config, setOf("multilingual"))
             val installing = async(Dispatchers.IO) { store.install(setOf("multilingual")) }
             try {
@@ -118,7 +82,6 @@ class SelectedSpeechResourcesTest {
                 assertEquals(131_072L, row.sizeBytes)
                 assertTrue(row.downloadedBytes in 1..65_536L)
                 assertEquals(SpeechModelInstallState.DOWNLOADING, row.state)
-                assertFalse(resources.downloadPackages.value.any { it.id == "unused-voice" })
                 release.complete(Unit)
                 installing.await()
                 val ready = withTimeout(5000) { resources.downloadPackages.first { rows ->
@@ -143,7 +106,7 @@ class SelectedSpeechResourcesTest {
             exchange.responseBody.use { it.write(bytes) }
         }.use { https ->
             val store = store(fixture.catalog, SpeechModelDownloader(https::openConnection))
-            val config = AppSettings(speechOutputBackend = SpeechOutputBackend.PIPER).conversationConfig()
+            val config = AppSettings().conversationConfig()
             val resources = SelectedSpeechResources.forConversation(store, config, setOf("multilingual"))
             try {
                 store.install(setOf(VAD))
@@ -156,77 +119,30 @@ class SelectedSpeechResourcesTest {
                 // READY publication resets transfer counters; consumers must use its full archived size.
                 assertEquals(0L, base.single { it.id == VAD }.downloadedBytes)
                 assertEquals(fixture.bytes.getValue(VAD).size.toLong(), base.single { it.id == VAD }.sizeBytes)
-                resources.install(speechOutputRequired = true)
-                val withOutput = withTimeout(5000) { resources.downloadPackages.first { rows ->
-                    rows.any { it.id == "tts-en-piper-lessac-medium" && it.state == SpeechModelInstallState.READY }
-                } }
-                val expected = setOf(VAD, "asr-en", "multilingual") + config.ttsModelIds.values
-                assertEquals(expected, withOutput.map { it.id }.toSet())
-                assertEquals(expected.size, withOutput.size)
-                assertFalse(withOutput.any { it.id == "unused-voice" || it.id == "asr-ru" })
-                resources.isConversationReady(speechOutputRequired = false)
-                val silent = withTimeout(5000) { resources.downloadPackages.first { rows ->
-                    rows.none { it.id in config.ttsModelIds.values }
-                } }
-                assertEquals(setOf(VAD, "asr-en", "multilingual"), silent.map { it.id }.toSet())
+                resources.install()
+                assertEquals(base.map { it.id }, resources.downloadPackages.value.map { it.id })
                 // Logical model metadata stays separate from package inventory.
-                assertEquals(setOf(VAD, "multilingual"), resources.models.first { it.size == 2 }.map { it.id }.toSet())
+                assertEquals(setOf("multilingual"), resources.models.first { it.size == 1 }.map { it.id }.toSet())
             } finally { resources.close(); store.close() }
         }
     }
 
-    @Test fun systemRecognitionAndSystemOutputDoNotInventDownloadPackages() = runBlocking<Unit> {
-        val fixture = fixture()
-        val store = store(fixture.catalog, SpeechModelDownloader { error("checking must not download") })
-        val config = AppSettings(speechRecognitionBackend = SpeechRecognitionBackend.SYSTEM_OFFLINE,
-            speechOutputBackend = SpeechOutputBackend.SYSTEM_OFFLINE).conversationConfig()
-        val resources = SelectedSpeechResources.forConversation(store, config, emptySet())
-        val pair = config.pairFor(config.languages.first())
-        val listening = SelectedSpeechResources.forListening(store, pair, VAD, null, rolling = false)
+    @Test fun bundledPairNeedsNoCaptureOrRecognitionDownloads() = runBlocking<Unit> {
+        val store = store(fixture().catalog, SpeechModelDownloader { error("Unexpected download") })
+        val settings = AppSettings()
+        val conversation = SelectedSpeechResources.forConversation(store, settings.conversationConfig(), emptySet())
+        val listening = SelectedSpeechResources.forListening(store, settings.languagePair, null)
         try {
-            assertThrows(IllegalArgumentException::class.java) {
-                SelectedSpeechResources.forListening(store, pair, VAD, null, rolling = true)
+            for (resources in listOf(conversation, listening)) {
+                resources.install()
+                assertTrue(resources.isConversationReady())
+                assertTrue(resources.models.value.isEmpty())
+                assertTrue(resources.downloadPackages.value.isEmpty())
             }
-            assertFalse(resources.isConversationReady(speechOutputRequired = true))
-            assertEquals(listOf(VAD), resources.downloadPackages.value.map { it.id })
-            assertEquals(SpeechModelInstallState.MISSING, resources.downloadPackages.value.single().state)
-            assertEquals(listOf(VAD), listening.downloadPackages.value.map { it.id })
-            assertFalse(listening.isConversationReady(speechOutputRequired = true))
-        } finally { listening.close(); resources.close(); store.close() }
+        } finally { conversation.close(); listening.close(); store.close() }
     }
 
-    @Test fun silentUnsupportedPiperPairPreparesOnlyBaseResourcesWithoutResolvingVoices() = runBlocking<Unit> {
-        val fixture = fixture()
-        val requested = CopyOnWriteArrayList<String>()
-        TestHttpsServer { exchange ->
-            val id = exchange.requestURI.path.removePrefix("/")
-            requested += id
-            val bytes = fixture.bytes.getValue(id)
-            exchange.sendResponseHeaders(200, bytes.size.toLong())
-            exchange.responseBody.use { it.write(bytes) }
-        }.use { https ->
-            val store = store(fixture.catalog, SpeechModelDownloader(https::openConnection))
-            val config = AppSettings(languagePair = LanguagePair(LanguageCatalog.DUTCH, LanguageCatalog.ENGLISH),
-                speechOutputBackend = SpeechOutputBackend.PIPER, speechOutputEnabled = false).conversationConfig()
-            val resources = SelectedSpeechResources.forConversation(store, config, setOf("multilingual"))
-            try {
-                assertFalse(resources.isConversationReady(speechOutputRequired = false))
-                resources.install(speechOutputRequired = false)
-                assertTrue(resources.isConversationReady(speechOutputRequired = false))
-                assertEquals(setOf(VAD), requested.toSet())
-                val ready = withTimeout(5000) { resources.models.first { rows ->
-                    rows.any { it.id == VAD && it.state == SpeechModelInstallState.READY }
-                } }
-                assertEquals(setOf(VAD, "multilingual"), ready.map { it.id }.toSet())
-                assertTrue(ready.none { it.role == SpeechModelRole.TTS })
-                assertTrue(runCatching { resources.isConversationReady(speechOutputRequired = true) }.exceptionOrNull()
-                    is io.github.ngoroth.offlinetranslator.core.InvalidConfigurationException)
-                assertEquals(setOf(VAD), requested.toSet())
-            } finally { resources.close(); store.close() }
-        }
-    }
-
-    @Test fun recognitionIdsAreDataAndConversationInstallsOnlyCaptureAndChosenOutput() = runBlocking<Unit> {
+    @Test fun conversationLeavesDownloadsToTheRecognizer() = runBlocking<Unit> {
         val fixture = fixture()
         val requested = CopyOnWriteArrayList<String>()
         TestHttpsServer { exchange ->
@@ -237,34 +153,30 @@ class SelectedSpeechResourcesTest {
             exchange.responseBody.use { it.write(bytes) }
         }.use { https ->
             val recognitionSelections = listOf(emptySet(), setOf("multilingual"), setOf("asr-en", "asr-ru"))
-            for (backend in SpeechRecognitionBackend.entries) for (output in SpeechOutputBackend.entries) {
-                for (recognitionIds in recognitionSelections) {
-                    requested.clear()
-                    val store = store(fixture.catalog, SpeechModelDownloader(https::openConnection))
-                    val config = AppSettings(speechRecognitionBackend = backend, speechOutputBackend = output).conversationConfig()
-                    val resources = SelectedSpeechResources.forConversation(store, config, recognitionIds)
-                    try {
-                        val owned = setOf(config.vadModelId) + config.ttsModelIds.values
-                        assertFalse(resources.isConversationReady(speechOutputRequired = true))
-                        resources.install(speechOutputRequired = true)
-                        assertTrue(resources.isConversationReady(speechOutputRequired = true))
-                        assertEquals(owned, requested.toSet())
-                        assertTrue(store.packages.value.filter { it.id in recognitionIds }.all { it.state == SpeechModelInstallState.MISSING })
-                        store.install(fixture.catalog.requiredPackages(recognitionIds))
-                        resources.install(speechOutputRequired = true)
-                        assertEquals(owned + recognitionIds, requested.toSet())
-                        assertEquals(requested.toSet().size, requested.size)
-                        val ready = withTimeout(5000) { resources.models.first { rows ->
-                            rows.map { it.id }.toSet() == owned + recognitionIds &&
-                                rows.all { it.state == SpeechModelInstallState.READY }
-                        } }
-                        assertEquals(owned + recognitionIds, ready.map { it.id }.toSet())
-                        assertFalse("unused-voice" in requested)
-                        resources.close()
-                        assertTrue(store.availability(owned + recognitionIds))
-                        assertTrue(runCatching { resources.install(speechOutputRequired = true) }.isFailure)
-                    } finally { resources.close(); store.close() }
-                }
+            for (recognitionIds in recognitionSelections) {
+                requested.clear()
+                val store = store(fixture.catalog, SpeechModelDownloader(https::openConnection))
+                val config = AppSettings().conversationConfig()
+                val resources = SelectedSpeechResources.forConversation(store, config, recognitionIds)
+                try {
+                    assertTrue(resources.isConversationReady())
+                    resources.install()
+                    assertTrue(resources.isConversationReady())
+                    assertTrue(requested.isEmpty())
+                    assertTrue(store.packages.value.filter { it.id in recognitionIds }.all { it.state == SpeechModelInstallState.MISSING })
+                    store.install(fixture.catalog.requiredPackages(recognitionIds))
+                    resources.install()
+                    assertEquals(recognitionIds, requested.toSet())
+                    assertEquals(requested.toSet().size, requested.size)
+                    val ready = withTimeout(5000) { resources.models.first { rows ->
+                        rows.map { it.id }.toSet() == recognitionIds &&
+                            rows.all { it.state == SpeechModelInstallState.READY }
+                    } }
+                    assertEquals(recognitionIds, ready.map { it.id }.toSet())
+                    resources.close()
+                    assertTrue(store.availability(recognitionIds))
+                    assertTrue(runCatching { resources.install() }.isFailure)
+                } finally { resources.close(); store.close() }
             }
         }
     }
@@ -274,14 +186,12 @@ class SelectedSpeechResourcesTest {
         val store = store(fixture.catalog, SpeechModelDownloader { error("invalid selections must not download") })
         var digests = 0
         store.onDigestRead = { _, _ -> digests++ }
-        val config = AppSettings(speechOutputBackend = SpeechOutputBackend.SYSTEM_OFFLINE).conversationConfig()
+        val config = AppSettings().conversationConfig()
         try {
-            for (ids in listOf(setOf("missing"), setOf(config.vadModelId), setOf("tts-en-piper-lessac-medium"),
+            for (ids in listOf(setOf("missing"), setOf(VAD),
                 setOf("asr-en"), setOf("foreign"), setOf("multilingual", "foreign"))) {
                 assertThrows(IllegalArgumentException::class.java) { SelectedSpeechResources.forConversation(store, config, ids) }
             }
-            val wrongVad = AppSettings(vadModelId = "asr-en", speechOutputBackend = SpeechOutputBackend.SYSTEM_OFFLINE).conversationConfig()
-            assertThrows(IllegalArgumentException::class.java) { SelectedSpeechResources.forConversation(store, wrongVad, emptySet()) }
             assertEquals(0, digests)
             assertTrue(store.packages.value.all { it.state == SpeechModelInstallState.MISSING })
         } finally { store.close() }
@@ -292,13 +202,13 @@ class SelectedSpeechResourcesTest {
         val store = store(fixture.catalog, SpeechModelDownloader { error("metadata must not download") })
         var digests = 0
         store.onDigestRead = { _, _ -> digests++ }
-        val config = AppSettings(speechOutputBackend = SpeechOutputBackend.SYSTEM_OFFLINE).conversationConfig()
+        val config = AppSettings().conversationConfig()
         val resources = SelectedSpeechResources.forConversation(store, config, setOf("multilingual"))
         try {
-            assertEquals(setOf(config.vadModelId, "multilingual"), resources.models.value.map { it.id }.toSet())
+            assertEquals(setOf("multilingual"), resources.models.value.map { it.id }.toSet())
             assertEquals(0, digests)
             assertTrue(resources.models.value.all { it.state == SpeechModelInstallState.MISSING })
-            assertEquals(setOf(SpeechModelRole.VAD, SpeechModelRole.ASR), resources.models.value.map { it.role }.toSet())
+            assertEquals(setOf(SpeechModelRole.ASR), resources.models.value.map { it.role }.toSet())
         } finally { resources.close(); store.close() }
     }
 
@@ -346,9 +256,6 @@ class SelectedSpeechResourcesTest {
             Triple("asr-ru", "ASR", listOf("ru")),
             Triple("multilingual", "ASR", listOf("en", "ru", "nl")),
             Triple("foreign", "ASR", listOf("de")),
-            Triple("tts-en-piper-lessac-medium", "TTS", listOf("en")),
-            Triple("tts-ru-piper-irina-medium", "TTS", listOf("ru")),
-            Triple("unused-voice", "TTS", listOf("ru")),
         )
         val packages = JSONArray()
         val models = JSONArray()

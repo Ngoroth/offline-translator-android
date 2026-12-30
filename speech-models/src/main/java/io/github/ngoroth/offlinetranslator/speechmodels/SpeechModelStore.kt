@@ -1,12 +1,14 @@
 package io.github.ngoroth.offlinetranslator.speechmodels
 
 import android.content.Context
+import io.github.ngoroth.offlinetranslator.core.PreparationFailure
 import android.os.StatFs
 import android.system.Os
 import io.github.ngoroth.offlinetranslator.core.SpeechModelInstallState
 import io.github.ngoroth.offlinetranslator.core.SpeechModelStatus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,6 +19,9 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
+import java.io.UncheckedIOException
+import java.security.MessageDigest
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import android.system.OsConstants
@@ -76,6 +81,8 @@ class SpeechModelStore private constructor(
     )
 
     private val mutex = Mutex()
+    // One reservation per package. Reads and unrelated packages remain available during restore.
+    private val restoring = mutableSetOf<String>()
     private val closed = AtomicBoolean(false)
     private var evaluationOnly = false
     /** Setup evidence for the isolated evaluator; never an inference measurement. */
@@ -105,6 +112,7 @@ class SpeechModelStore private constructor(
             val selected = selectedPackages(requiredPackageIds)
             if (selected.isEmpty()) return@withContext
             ensureDirectory(base)
+            check(selected.none { it.id in restoring }) { "Package restoration in progress" }
             cleanupAbandonedUnpacks(selected)
             for (pkg in selected) {
                 currentCoroutineContext().ensureActive()
@@ -124,6 +132,7 @@ class SpeechModelStore private constructor(
                     throw failure
                 }
             }
+            currentCoroutineContext().ensureActive()
         }
     }
 
@@ -149,6 +158,67 @@ class SpeechModelStore private constructor(
             require(pkg.files.any { it.path == path }) { "Unknown model file" }
             require(verifyActive(pkg)) { "Model package is not ready" }
             File(verified.getValue(packageId).directory, path)
+        }
+    }
+
+    // Only a dedicated single-file TinyASR package is eligible. Never follow a pointer
+    // to choose a path, and never replace or delete an unknown directory member.
+    private fun recognitionFile(pkg: SpeechModelPackage): File? {
+        val model = catalog.models.singleOrNull { model -> model.requiredRefs.any { it.packageId == pkg.id } }
+        val ref = (model?.adapter as? TinyAsrModel)?.model ?: return null
+        if (pkg.files.singleOrNull()?.path != ref.path || '/' in ref.path) return null
+        val directory = installedDirectory(pkg)
+        if (!safeDirectory(directory)) return null
+        val file = File(directory, ref.path)
+        val members = directory.listFiles() ?: return null
+        if (members.isNotEmpty() && (members.singleOrNull() != file || !safeFile(file))) return null
+        val pointer = File(base, "active-package-${pkg.id}.txt")
+        if (exists(pointer) && !safeFile(pointer)) return null
+        return file
+    }
+
+    /** Metadata for storage management only. This is never evidence of inference readiness. */
+    suspend fun recognitionModels(): List<SpeechModelStatus> = mutex.withLock {
+        check(!closed.get())
+        withContext(Dispatchers.IO) {
+            catalog.models.mapNotNull { model ->
+                val ref = (model.adapter as? TinyAsrModel)?.model ?: return@mapNotNull null
+                val pkg = catalog.packageInfo(ref.packageId)
+                val file = recognitionFile(pkg) ?: return@mapNotNull null
+                if (!exists(file)) return@mapNotNull null
+                val size = file.length()
+                val pointer = File(base, "active-package-${pkg.id}.txt")
+                val damaged = size != pkg.files.single().bytes || !validPointer(pointer, file.parentFile!!.name) ||
+                    pkg.id in damagedPackages
+                val status = if (damaged) SpeechModelInstallState.ERROR else state.value.single { it.id == pkg.id }.state
+                pkg.status(status).copy(id = model.id, languages = model.languages, sizeBytes = size)
+            }
+        }
+    }
+
+    private val damagedPackages = mutableSetOf<String>()
+
+    suspend fun removeRecognitionModel(modelId: String) = mutex.withLock {
+        check(!closed.get())
+        val ref = (catalog.model(modelId).adapter as TinyAsrModel).model
+        val pkg = catalog.packageInfo(ref.packageId)
+        check(pkg.id !in restoring) { "Package restoration in progress" }
+        withContext(Dispatchers.IO) {
+            val file = checkNotNull(recognitionFile(pkg))
+            val directory = checkNotNull(file.parentFile)
+            val pointer = File(base, "active-package-${pkg.id}.txt")
+            check(!exists(pointer) || validPointer(pointer, directory.name))
+            // Unlink is the commit point. An interrupted cleanup leaves only an empty
+            // catalog directory, which the next explicit install can safely repopulate.
+            if (exists(file)) check(file.delete())
+            verified.remove(pkg.id)
+            damagedPackages.remove(pkg.id)
+            publish(pkg, SpeechModelInstallState.MISSING)
+            syncDirectory(directory)
+            if (exists(pointer)) check(pointer.delete())
+            check(directory.delete())
+            syncDirectory(directory.parentFile!!)
+            syncDirectory(base)
         }
     }
 
@@ -259,47 +329,117 @@ class SpeechModelStore private constructor(
             val fd = Os.open(directory.absolutePath, OsConstants.O_RDONLY, 0)
             try { Os.fsync(fd) } finally { Os.close(fd) }
         }
-        private val LEGACY_POINTERS = mapOf(
-            "vad-silero-6.2.2" to "VAD",
-            "ru-gigaam-v1-ctc-offline-2024-10-24" to "RUSSIAN_ASR",
-            "en-whisper-tiny.en-offline" to "ENGLISH_ASR",
-            "language-whisper-tiny-encoder" to "LANGUAGE_ENCODER",
-            "language-whisper-tiny-decoder" to "LANGUAGE_DECODER",
-            "ru-piper-irina-medium" to "RUSSIAN_TTS",
-            "en-piper-lessac-medium" to "ENGLISH_TTS",
-        )
+    }
+
+    /** No runtime or store lock during transfer. The caller grants exclusive ownership only
+     * for publication. A declined commit leaves the verified archive available for retry. */
+    suspend fun restoreRecognitionModel(
+        modelId: String,
+        whenIdle: suspend (commit: suspend () -> Unit) -> Boolean,
+    ): Boolean {
+        val ref = (catalog.model(modelId).adapter as TinyAsrModel).model
+        val pkg = catalog.packageInfo(ref.packageId)
+        require(pkg.format == "raw")
+        mutex.withLock {
+            check(!closed.get() && !evaluationOnly)
+            if (!restoring.add(pkg.id)) return false
+        }
+        try {
+            val archive = withContext(Dispatchers.IO) {
+                val current = requireNotNull(recognitionFile(pkg))
+                if (verifyFiles(pkg, current.parentFile!!)) null else download(pkg, direct = true) {}
+            }
+            return whenIdle {
+                withContext(Dispatchers.IO) {
+                    // Never queue behind an unrelated install while holding the runtime gate.
+                    check(mutex.tryLock()) { "Model store is busy" }
+                    try {
+                        currentCoroutineContext().ensureActive()
+                        check(!closed.get() && pkg.id in restoring)
+                        publishRecognitionModel(pkg, archive)
+                        publish(pkg, SpeechModelInstallState.READY)
+                    } finally {
+                        mutex.unlock()
+                    }
+                }
+            }
+        } finally {
+            withContext(NonCancellable) { mutex.withLock { restoring.remove(pkg.id) } }
+        }
+    }
+
+    private suspend fun download(pkg: SpeechModelPackage, direct: Boolean, progress: (Long) -> Unit): File {
+        val stage = File(base, "staging/${pkg.id}")
+        ensureDirectory(stage)
+        val unpack = if (direct) 0L else pkg.maxUnpackedBytes
+        return downloader.download(pkg, stage, checkSpace = { remaining ->
+            if (availableBytes(base) < remaining + unpack + 32L * 1_024 * 1_024) {
+                throw PreparationFailure.SpeechStorage()
+            }
+        }) { downloaded ->
+            check(!closed.get()) { "Model store closed during install" }
+            progress(downloaded)
+        }
+    }
+
+    // For raw TinyASR packages the catalog enforces identical archive and installed pins.
+    // The downloader verifies the bytes before the rename. There is no second copy or unpack.
+    private fun publishRecognitionModel(pkg: SpeechModelPackage, archive: File?) {
+        val directory = installedDirectory(pkg)
+        ensureDirectory(directory)
+        val destination = checkNotNull(recognitionFile(pkg))
+        if (archive != null) {
+            require(safeFile(archive) && archive.length() == pkg.archiveBytes)
+            atomicRename(archive, destination)
+            syncDirectory(directory)
+            syncDirectory(directory.parentFile!!)
+        } else {
+            require(safeFile(destination) && destination.length() == pkg.archiveBytes)
+        }
+        updatePointer(pkg, directory.name)
+        verified[pkg.id] = VerifiedPackage(directory, pkg)
     }
 
     private suspend fun install(pkg: SpeechModelPackage) {
         val finalDir = installedDirectory(pkg)
-        if (exists(finalDir)) {
-            require(verifyFiles(pkg, finalDir)) { "Existing model directory is corrupt" }
+        val repair = exists(finalDir) && !verifyFiles(pkg, finalDir)
+        if (repair) {
+            require(recognitionFile(pkg) != null) { "Existing model directory is corrupt" }
+        } else if (exists(finalDir)) {
             currentCoroutineContext().ensureActive()
             check(!closed.get()) { "Model store closed during install" }
             updatePointer(pkg, finalDir.name)
             verified[pkg.id] = VerifiedPackage(finalDir, pkg)
             return
         }
-        val stage = File(base, "staging/${pkg.id}")
-        ensureDirectory(stage)
-        val available = availableBytes(base)
-        val needed = pkg.archiveBytes + pkg.maxUnpackedBytes + 32L * 1_024 * 1_024 -
-            File(stage, "archive.part").length().coerceIn(0L, pkg.archiveBytes)
-        require(available >= needed) { "Insufficient storage for speech model" }
+        val direct = pkg.format == "raw" && catalog.models.any {
+            (it.adapter as? TinyAsrModel)?.model?.packageId == pkg.id
+        }
         publish(pkg, SpeechModelInstallState.DOWNLOADING)
-        val archive = downloader.download(pkg, stage) { downloaded ->
-            check(!closed.get()) { "Model store closed during install" }
+        val archive = download(pkg, direct) { downloaded ->
             publish(pkg, SpeechModelInstallState.DOWNLOADING, downloaded = downloaded)
         }
+        if (direct) {
+            currentCoroutineContext().ensureActive()
+            check(!closed.get())
+            publishRecognitionModel(pkg, archive)
+            return
+        }
         publish(pkg, SpeechModelInstallState.VERIFYING, downloaded = pkg.archiveBytes)
-        val unpacked = File(stage, "unpacked-${UUID.randomUUID()}")
+        val unpacked = File(archive.parentFile, "unpacked-${UUID.randomUUID()}")
         require(unpacked.mkdir()) { "Cannot create unpack staging" }
         try {
             extractor.extract(pkg, archive, unpacked)
             require(verifyFiles(pkg, unpacked)) { "Installed model verification failed" }
             val installedRoot = requireNotNull(finalDir.parentFile)
             ensureDirectory(installedRoot)
-            if (exists(finalDir)) {
+            currentCoroutineContext().ensureActive()
+            check(!closed.get()) { "Model store closed during verification" }
+            if (repair) {
+                val destination = checkNotNull(recognitionFile(pkg))
+                atomicRename(File(unpacked, destination.name), destination)
+                syncDirectory(finalDir)
+            } else if (exists(finalDir)) {
                 require(verifyFiles(pkg, finalDir)) { "Existing model directory is corrupt" }
             } else {
                 atomicRename(unpacked, finalDir)
@@ -360,26 +500,17 @@ class SpeechModelStore private constructor(
         val pointer = File(base, "active-package-${pkg.id}.txt")
         val directory = installedDirectory(pkg)
         val cached = verified[pkg.id]
-        // A present but corrupt schema2 pointer is authoritative: never consult legacy.
-        if (exists(pointer)) {
-            if (!validPointer(pointer, directory.name)) {
-                verified.remove(pkg.id)
-                return false
-            }
-            if (!verifyDigest && cached?.isCurrent() == true) return true
-        } else {
+        if (!validPointer(pointer, directory.name)) {
             verified.remove(pkg.id)
-            val legacyName = LEGACY_POINTERS[pkg.id] ?: return false
-            val legacy = File(base, "active-$legacyName.txt")
-            if (!validPointer(legacy, directory.name) || !verifyFiles(pkg, directory)) return false
-            currentCoroutineContext().ensureActive()
-            check(!closed.get()) { "Model store closed during migration" }
-            updatePointer(pkg, directory.name)
-            verified[pkg.id] = VerifiedPackage(directory, pkg)
-            return true
+            return false
         }
+        if (!verifyDigest && cached?.isCurrent() == true) return true
         verified.remove(pkg.id)
-        if (!verifyFiles(pkg, directory)) return false
+        if (!verifyFiles(pkg, directory)) {
+            damagedPackages.add(pkg.id)
+            return false
+        }
+        damagedPackages.remove(pkg.id)
         verified[pkg.id] = VerifiedPackage(directory, pkg)
         return true
     }
@@ -418,6 +549,7 @@ class SpeechModelStore private constructor(
         error: String? = null,
         downloaded: Long = 0,
     ) {
+        if (next == SpeechModelInstallState.READY) damagedPackages.remove(pkg.id)
         state.value = state.value.map { current ->
             if (current.id == pkg.id) {
                 pkg.status(next, downloaded, error)

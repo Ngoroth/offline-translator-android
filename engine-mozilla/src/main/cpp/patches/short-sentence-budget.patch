@@ -1,0 +1,13 @@
+diff --git a/inference/marian-fork/src/translator/beam_search.cpp b/inference/marian-fork/src/translator/beam_search.cpp
+--- a/inference/marian-fork/src/translator/beam_search.cpp
++++ b/inference/marian-fork/src/translator/beam_search.cpp
+@@ -498,5 +498,8 @@
+       // if this batch entry has surviving hyps then add them to the traceback grid
+       if(!beams[batchIdx].empty()) { // if the beam is not empty expand the history object associated with the beam
+-        if (histories[batchIdx]->size() >= options_->get<float>("max-length-factor") * batch->front()->batchWidth())
++        // Very short inputs can expand to several subwords in the target script.
++        // Retain the original upper bound for larger batches and require actual EOS.
++        if (histories[batchIdx]->size() >= 16 &&
++            histories[batchIdx]->size() >= options_->get<float>("max-length-factor") * batch->front()->batchWidth())
+           maxLengthReached = true;
+         histories[batchIdx]->add(beams[batchIdx], trgEosId, purgedNewBeams[batchIdx].empty() || maxLengthReached);

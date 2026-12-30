@@ -83,7 +83,7 @@ internal class MozillaTranslationCatalog private constructor(
 
     companion object {
         const val SOURCE_REVISION = "8eada038fd45bbf6fa58a412b22f80c79887fabc"
-        val PREFIX_LANGUAGES = setOf("en", "es", "it", "zh", "de", "pl", "pt", "ru", "fr", "nl")
+        val PREFIX_LANGUAGES = setOf("en", "es", "it", "zh", "de", "pl", "pt", "ru", "fr", "nl", "cs", "el", "fi", "hu", "is", "lt", "lv", "ro", "sk", "sl", "sv", "ta")
         val PINNED: MozillaTranslationCatalog by lazy {
             val stream = requireNotNull(MozillaTranslationCatalog::class.java.getResourceAsStream("/mozilla-translation-catalog.json"))
             parse(stream.bufferedReader(Charsets.UTF_8).use { it.readText() })
@@ -148,7 +148,9 @@ internal class MozillaTranslationCatalog private constructor(
         }
 
         private const val MAX_FILE_BYTES = 128 * 1024 * 1024L
-        private val SUPPORTED_LANGUAGES = setOf("en", "vi", "es", "id", "it", "zh", "ko", "de", "pl", "pt", "ru", "th", "tr", "fr", "hi", "ja", "nl").map { LanguageId(it) }.toSet()
-        private val TINY_PAIRS = setOf("vi->en", "en->id", "id->en", "en->tr", "tr->en", "en->hi", "hi->en")
+        private val SUPPORTED_LANGUAGES = setOf("en", "vi", "es", "id", "it", "zh", "ko", "de", "pl", "pt", "ru", "th", "tr", "fr", "hi", "ja", "nl",
+            "af", "ar", "az", "be", "bg", "bn", "cs", "da", "el", "et", "fa", "fi", "gu", "he", "hr", "hu", "is", "kn", "lt", "lv", "ml", "mr", "ms", "no", "ro", "sk", "sl", "sq", "sr", "sv", "ta", "te", "uk", "ur").map { LanguageId(it) }.toSet()
+        private val TINY_PAIRS = setOf("vi->en", "en->id", "id->en", "en->tr", "tr->en", "en->hi", "hi->en",
+            "en->bn", "bn->en", "en->da", "da->en", "en->el", "el->en", "en->fa", "fa->en", "en->gu", "gu->en", "en->he", "he->en", "en->hr", "hr->en", "en->kn", "kn->en", "lt->en", "lv->en", "en->ml", "ml->en", "en->ms", "ms->en", "en->no", "no->en", "en->ro", "ro->en", "sk->en", "en->sq", "sq->en", "sr->en", "en->sv", "sv->en", "en->te", "te->en", "uk->en")
     }
 }

@@ -40,3 +40,4 @@ include(":app", ":core", ":speech-models", ":engine-sherpa", ":engine-sherpa-mod
 include(":translator-test-kit")
 include(":engine-tencent")
 include(":engine-mozilla")
+include(":engine-tinyasr")

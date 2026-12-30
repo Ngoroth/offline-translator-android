@@ -27,7 +27,8 @@ internal class TranslationEngineLifetime(
     private val noArtifactUpdate = TranslationArtifactUpdateState()
 
     fun listeningLease(engineId: String, direction: LanguagePair, overlapListeningStages: Boolean = false): ListeningTranslationLease =
-        lease(engineId, setOf(direction), exact = true, overlapListeningStages = overlapListeningStages)
+        lease(engineId, setOf(direction), exact = !registry.sharesModelAcrossDirections(engineId),
+            overlapListeningStages = overlapListeningStages)
 
     fun lease(engineId: String, pairs: Set<LanguagePair>): TranslationEngine = lease(engineId, pairs, exact = false)
 

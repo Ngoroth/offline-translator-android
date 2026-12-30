@@ -2,10 +2,211 @@
   "baseUrl": "https://storage.googleapis.com/moz-fx-translations-data--303e-prod-translations-data",
   "gcsGenerated": "2026-11-15T00:48:39Z",
   "appLanguageMapping": {
-    "zh": "zh-Hans"
+    "zh": "zh-Hans",
+    "no": "nb"
   },
   "rawAttachments": {
-    "4a5e5827788060f1d718a8132b69440929387514a045796e9b77f935db68c055": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/da8fccc0-31df-4665-9703-96d36606e019.bin"
+    "4a5e5827788060f1d718a8132b69440929387514a045796e9b77f935db68c055": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/da8fccc0-31df-4665-9703-96d36606e019.bin",
+    "591e3465c6e5e8920e911cae36e1d92c61abe92b2d5ef9bf2f1d8b5825bba20f": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20260831143334--a5b4cc20-b5f5-4af7-aaf2-604612bdf57e--9c2f64d1-8eb1-4dd3-96d1-aff79842bc26.bin",
+    "afc1dcb25774e61f513fe722e037744a18c23063ba799bb01f5cdec5cc79b502": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20260831143343--ff4582bd-2cc8-4b84-856c-c34434d8c376--bf1692b0-711d-4a8f-a4bb-6dbbf570312c.bin",
+    "8d19c43df2142696227eb3462c6693bbc8c62cbd47b9a7372f86df2698864438": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20260831143345--ec36146d-a3db-4fea-a08f-b9af89bd9789--2a0374f0-4539-4477-ad1e-642dc951f217.spm",
+    "c1df823cdd116180ecb8c22b3a76e8f6cb7d0eb9df55363fa2f826e5c194134e": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20260831143425--ecb42e11-64df-4f45-9416-d328a21cc8f9--359df2ae-3ec2-4d87-9e1d-6aaa1741cd16.bin",
+    "d43baa7ab565a6cdc2bc230a4ab6fcaf7b4a871e53e42cc7128e55871ef36086": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20260831143421--c2855f70-93d8-425e-a3de-75076ae8f8fe--bb7dcf31-5fc2-42ca-9d23-02185b3983ea.bin",
+    "b103314260d3979df36ad51a51095d81f5b306619a2543451617959822edacda": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20260831143423--f2e6306f-edb5-4437-9b5e-b39058031644--62d1c1fc-9f29-4728-af8b-952b6357ef20.spm",
+    "2b7194817c5dd9225ca90c0d908cc92e1d6d1f45625781a5feb037ac568d6a61": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/d821aec4-485b-4747-b643-6e63cda5117d.bin",
+    "ae659d7045fc2e5d6ba50583586a5d94ee4358d92c019847e37b57a0e627faa8": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/e282aa49-a77e-466e-b1b7-f98f34a9ea58.bin",
+    "8d93c54aa5e2044c416ec680b5ff9af0227bd698521666e8b1a1ea1b041fbae8": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/793d9667-7929-4375-855d-96bbed2f113d.spm",
+    "4b45f14dbea40d368093a13563fc1ca48457ee70c1291c82b206f3baff210081": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/856e509e-56c6-4b05-ab20-acd66650eaf0.bin",
+    "7b7af0282dc5f4d8805b9a298c2fa828967e3f09ca10f1942ebeea0b2cfc12fa": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/d66f948a-452f-45d4-adc1-e9cb9acb8766.bin",
+    "51b4ee3f828d10015464523d0b4f5a6c086b0b2a9bde716a581001cf6c260366": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/2dc6ab68-1f3e-4149-9c7c-d3dc1e6f70c3.spm",
+    "6b2f36c13a98c677af7a5f4e0087636fe2af44e004dd142add1ac2207cfa8ad1": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20261006203232--e2aa7fcc-0dc3-4951-9114-4ce606d2bae3--b25ae7b3-b26d-40f6-8650-a984e9154d10.bin",
+    "fcf1f5f36dd586db7078e938252f17ecb90ae6f2d1b28952fc3878738f81336a": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20261006203228--b54a8f81-7b8b-4a46-81e9-2bc40528020b--492ed9b0-dbe4-4a20-a6c9-96c5a6392606.bin",
+    "ebe0ebd2e652a03e2f23c2209b8c297930df2c5da9391c4afe7762ec04af899a": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20261006203230--297335ec-ee05-42bf-bdfd-8fff8b151da7--d0b3d6a9-ef61-4bdc-a0fe-8bfa18068476.spm",
+    "d534a8a29537e2539cac09d23360f27291765a030d424e108b9b0cabaa593672": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20261006203140--feb77620-d921-4acb-87fc-9a4466a55de2--0188a663-ea2f-4d4c-b751-a875f8171a9f.bin",
+    "21d16602a6b21738d2f750e918bc369b01d83e3d11d4ad1f9ce0a9c99599f50c": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20261006203147--2191211e-ff91-42b9-bd17-e4e7642745c0--30fd6918-01fc-4dd3-bccd-84eab074a17c.bin",
+    "9ae0beed517ad39a95b4e1ae95be4ddfdeba8b004139886d40a3a50874e16aa6": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20261006203138--a3437277-6cc1-4477-baa4-7041d2727825--2f838041-4562-4f03-b83f-c2f024743e23.spm",
+    "992bd4fe0c88dc5693515c5e872459c32bc43329db775d3d3349d480449354ec": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20261006203648--848334d8-90a9-4ced-8c16-03aac68eb98b--202cf9cb-6ee2-4d35-a1f2-967fe5040b04.bin",
+    "88fb3a6e2cc4b936313596eef445a548e63e1ca3ef0dfa54b88229c3ce877116": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20261006203645--d9266c59-4798-4467-8e1a-5bbaf1dfd19f--38c8924c-7e2a-4380-9b9f-45e273bbeca9.bin",
+    "19981e67e5359fef1cd6c08a868a42c17b010f1c62bfbf48037d7be55c0e2756": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20261006203634--4259fe38-2bdc-4536-a0f3-af21b4085269--1c83e2a1-85ce-4b77-84c7-65038de47c63.spm",
+    "2a18d88a7365ae7f6cd5786877f483ce17fb89e15c66d2bb0f38e55ff669393c": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20261006203554--18b00a9a-4709-4c12-b240-3058b138d1a5--a410cea7-fdde-45ab-a5fe-6971c28d62be.bin",
+    "bd7148a6eef3df7d631f4ad1ebc01cd5770404a224c3c35eb54a901ac5340563": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20261006203551--8ff4e146-19f2-4578-8fb3-1202f17bfb81--7f2157ae-cab0-45e1-9574-f29cc7d48878.bin",
+    "57157545394922bafc52ec143923d56b3fe59cb8101191bb2293e0d701aec731": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20261006203555--f7d59bcf-d6ad-4c0d-8235-3f28f87dd4aa--6e066f5e-e8a4-432f-bdac-85d14af9a33e.spm",
+    "93d4ca4412db269cc4164cbfa04c08edd0f65690c8264d6215a0522d4a13ec1a": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/934075f0-9235-4921-964c-3de9d19d904b.bin",
+    "e2b30db98ac6706efc893067a74e51f36f015a8f820fe8a4f0f5052fa6a22f30": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/d6370002-bed8-4add-bf86-50f1ab67e6d6.bin",
+    "4bafad5fcc0e771ed82233d1e99d69dcb96487b430702f7e688615c8a61f3df4": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/747b9ae8-c42c-41a5-913c-704fde180308.spm",
+    "e661dfdd88aa9ff9606f237a60c910d97c2e710960199589579f628c5d8aa899": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/bb8b98f9-8067-442f-ae1c-d21a7182bc4d.bin",
+    "78f7e6e1435cc2d4a29cf597f493187fe29ddb9ce9d3766c287e2e6d37052d01": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/97fce537-11f0-4af5-a558-c314c9d25d09.bin",
+    "74ad4234a0a9cf57b21d99b34fefc14f7c731d7e76da7940eb0155c13a234b5e": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/e9b2433f-8399-4384-a6e6-6fd503486072.bin",
+    "b63c8d5f8fdc1fcb8bbb2d20c751faab94af67ee1822427665119c93a11f6596": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/9a2075cf-632f-4ecb-80ab-3d35a0e400d3.bin",
+    "8895bebb290adc2a5ef46710d81be13d341883a8c6c233e0c060f968df0deef4": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/63327f5f-9489-4757-a90a-a0f2b43f78e1.spm",
+    "aea901a6bd8722962551c0349b8570af684444028b62bbff465be9931e6e9800": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/884d5a04-b0ff-4dc0-ba3d-efc1c57d1765.bin",
+    "14c1d9e92918e8d04cb0ed351ae386c3b5d5c62a6dc601d9515f4c7e6c2a3a56": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/6c82adc9-494b-4224-89c5-ef33c10ea569.bin",
+    "8a6a4de992ccd47bae4227ec6420866374137d6cc88ed6e8b2f16b36322a9d37": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/06c324a2-85e3-40ac-a03c-77cdb486a19c.spm",
+    "699b9b59fe3acbcddf831380024b2e139f2cbe225dce96d59ade2b159318f58b": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/0b6ddbc2-b4cc-45a9-b2db-fe9369ad2064.bin",
+    "1d7855f91c3e2b8ef79fbea62707d46ceb8a1ad01834ef6dd500f32a7006cc2c": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/6dc79644-4994-4816-8d12-418b11df69ff.bin",
+    "ee4b8ce15c8e1237c5f7a2d04741341beb0a5d5c09820f7ec08f13ee2b212755": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/862ea69e-6c5e-4a6f-91a4-16d797f8c8aa.spm",
+    "eba6bd9575251525f1941640ea0b6527a06e72a46421579eafea04d635ee20a8": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/5041825d-9867-42aa-a7ed-633b23912956.bin",
+    "c815273b31074492eaab0ccd78d33d7ac16f94088707ab2492abaedcb9ee0b75": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/23af171d-0de1-4d96-a495-c9aa5a0b503d.bin",
+    "d183786cae59a5df06d5b00c58e3ec2a5791d302240a65540fc6a1da2b66eada": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/3ef0b3ec-7989-47b3-affb-7098159745a0.bin",
+    "0157ed1162dd5a7a0fc6a3cc86014ec21cb47a8febf77164df24d8921270bb29": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/b832f3bb-5961-4c78-93de-509b9c750abe.bin",
+    "b06349522bf053e4a6f01efc4d1450e4fe35717a938a82831988c087229c9619": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/8dbcff2f-5e41-4163-adc5-5e5caea9b675.spm",
+    "e5f50fba646e0d3cedf2957575aa84c3bdca6798ce32ccd63c956fc043d774a3": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/f5eb2acc-9170-4ad6-9251-019dc107692a.bin",
+    "2c1ace24220c905404bbb1de14bfeda8a391ef8d6c56f3b193a9d3e340d99b12": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/80b27539-da6a-4e69-90b5-138975866a2d.bin",
+    "b9392fcd9c53b802628d33a160f6eb52ca3d25a07ec9e015ab93b6bd5c7e8033": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/492756d4-6932-4465-9ebf-dd402fb2e487.spm",
+    "c2acd9241eb8a1e5b13a43efa5723628839d6e3b3dc7b93e2f20990a6ab81e24": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/73568803-85e3-423a-8fb8-7f755a6ffed2.bin",
+    "724b358d399c6b23444de36d76e9e2630c7024c29d9e617323b820a11631535a": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/26dead91-e46c-442c-85d0-a6fe13fad55a.bin",
+    "0ffc5569d7f400f03539c5fc3e28ff35f1d0381eba0ec866c44aef0c26f3ce5e": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/79a76f88-a4c4-4b1d-b726-15c6a60bebcc.spm",
+    "2c969b069b3d230feddd17db2d74eb658a9b33b960d2d40adbca5496c9784e85": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/2a3b9057-540f-480b-934f-60e0833f0b87.bin",
+    "0a43c3716156061494d995d0c88113e789f8d919e0c88a15bc1ad360e0482a8c": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/027aaa60-3ef8-437d-a9d2-fb6b801e72a4.bin",
+    "e1a1298cc2cf3968f3d7cc3b36bc463a4e1bf154272e8fb2f15142b54edc4349": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/423d004f-9f48-46a0-b320-1d8456cbdc63.spm",
+    "259c60582f49449c226a6e5a369481c68322013f367e459e54c595686c05d4d8": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/074d0851-cd04-4494-8037-ac14bab5663c.bin",
+    "36bdc87f8d500861a5d286ebd3ea58df530da87e31b8a233f5e9c46c300c281d": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/4c2378de-a52b-4773-9f1a-73ca396520e1.bin",
+    "89a3deea4ae7d674fb46a4dae39135dd4dfaac9786f2868d0b5bc5c0aca2ef83": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/3d6825f2-7be2-4f57-9c75-1d0eeafc7f8c.spm",
+    "ad9750f3b41cb5686e561608271a0dc935fc827bf43226e579a6f48a3f6b5f11": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/d1eac33a-7bc9-4434-83ba-2f4d4b71169e.bin",
+    "df844b3a6df906b2e0682fb7765694f35b351854db00f964896d9c8c365fbff3": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/db579f73-6a71-45fa-b8a2-4a10592d1708.bin",
+    "8542e7fb2bfa3a11b89f8392b8adb0dbbf863cd34569488b7c4535a91c3ae6b4": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/8ec72d9b-f5b6-40bd-a23d-cedb2c757e92.bin",
+    "456ad3952bcc59d208c76baba4dcef340ee4239416bd760d6fec27f9a16228f8": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/8e412aee-68b4-46cd-aa00-1e7357db24c1.bin",
+    "6435d3d9d766159fe192ab90892540b438ad7adb7ab4ea4049f68d0b4cdea3bd": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/203a10f4-6885-49c2-89e3-e7a4f3e3e738.spm",
+    "4828cb060bd4375f8aabb85fed39c18aca52b738838394546f2ddbf707a6f28e": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/7b4ebd8f-771e-4324-86b4-17c6fb7d34fc.bin",
+    "aa326306c177e11129de5bfeba518abc499c0b6005492766748a9c9ea6f4c712": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/f4aff749-de66-43df-864e-0593eb932a5a.bin",
+    "bf36943053883d6c0fc98c2985f676a0a37042e796bad0e3df0a813d9d5393f4": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/b6d1420e-9622-4f1f-8997-6731d8a9fd73.spm",
+    "26e95a87f87e4b0fa9a35524cf9fea691204504453877ba4ac81ccc66af1488c": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/a32029c0-5216-49a3-ba89-8f48c29e7188.bin",
+    "88b0caa4cc6980d632801cb2b1950748f1dc43ad2ac83678917ad86c720b5cdd": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/b23aac5b-1f93-407d-be1a-aff19bcd86b4.bin",
+    "6a866911427f2916609ae89c7f2f04a78de3fdd8aa183039ecba986635d4f246": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/473d4127-c4ad-4e55-8263-15be0bb60985.spm",
+    "8bad431e07b062ba47f363b76e4656cc743fd608316d8a4830a4315e44ac9abb": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/285fa313-3daa-4117-b6fe-4246295fddab.bin",
+    "e3887341f18bcc7787d9b59eb1229b56eefce18d49b7ebf1e62c55d65a377321": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/53159619-d082-4a0a-95c3-48b5765bee9b.bin",
+    "5699d5f0f6265766c57e8e860596091d16a7ea68e9e181a3310b8b52d79f8b5e": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/5b0e3636-9bdd-4997-9a67-7eb67308e22d.bin",
+    "0f2c8bc7f13ecb9b89459e8fd9af6d8736e0f6b1c8f8a80f747fcdc030d0a588": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/a2576987-0797-4a60-a266-5f155d067135.bin",
+    "74ce11b041bfc527eedded78594498419c781c81a3fcb3384a3485af70cc2325": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/1aca3a35-aa44-4893-a1da-355b5a4108bf.spm",
+    "af01dbec5a1555ddad7c4b19878ecda00e6f9d179ca76a40ab2413de6b081cb0": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/cf25205a-8cdb-4a34-9fab-22f4242a9429.bin",
+    "7b16e4e64f2776c73d87db01922c091738566b6a6092a42488cbaee1385cb4ab": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/f91e70e6-4a8e-463d-94da-bcccb60e473b.bin",
+    "6ad2aa442cc04398bd06b4f03a1027939bbfbaac5f87b3d21f667406f4f62704": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/94d4e6e4-acf0-49c7-ac5c-d7fc122f0e62.spm",
+    "8795f4c5e19b4a196c9ed394c275a28a09e5ddbbf47ae16faa4446bf2b8bc7d9": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/31eb1832-fdd0-41f2-91f6-355866dd4232.bin",
+    "e37ac6e6f131704c85deb94a657aa20afbb44db2879f44aec9c33a34f4467587": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/507ad0e2-1a10-419f-867c-04bb09c4566b.bin",
+    "672b334afa84011200fdaee02c2fc7810910c35ae9ea7619be073c851703ce9e": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/bf209be5-23fb-476e-91dc-ad902de664a1.spm",
+    "427c88732cb93b28d2a947cace79f62aabceb7d6f4438516e85994b14a73b68e": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/f565a912-e45d-476c-a94d-c69ec0224b25.bin",
+    "7291cab3ec483b8cf524da96201fe947dca8c550132be21a06badeb946b5c079": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/eb972efb-b367-4196-b695-ff7dc92272a6.bin",
+    "45f5d413b9208c5f24340ab0e20a63604a572784d289baa2d788deea946f79a2": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/b8975592-4c98-4b56-8111-83125b8200d1.spm",
+    "b811d67aca11e12e6bd956c1b4a1e74c6162d71e9ac259bfff415fbb90c3f666": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/9d7acc73-dba2-4d5e-9e6b-3b58a6ef6a27.bin",
+    "29ba32235778da3e38cfeb0d7f36eaf8dc37c961ff8651d86f7cae7e29e97d88": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/08947d77-90d5-40ef-a896-560e7cf3c0c7.bin",
+    "7b75fe5ee12743c787a393489d8810adc3ca6cefe0142e8993227dd125d224b3": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/15b77cc4-84ff-47c2-b54c-6075910ef1ce.spm",
+    "c9ef83603e41f78d41fa601ba9c7196be58518bd964bfe364f325665bc8bc7d0": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/ac72b3bf-3886-4951-bc25-50814d071313.bin",
+    "fa6c8220d3f1c41eb75b720859971dbe3acb6bf63691656c58faa4cdc28d918d": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/5fac58c4-3e2f-4bd5-83ed-a79854690eb3.bin",
+    "4e9cc10e8ff4a4ed64fc90b45835385690e55f49b40e8efe471597d2e3a9cd24": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/28050743-d5bd-4407-99f5-8bee12db36fc.spm",
+    "b1c9763567bfa24082fee43a9c4cc05b8ceada949fa52f6686b11f70ce481238": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20260831143554--213b291c-d628-4fed-a285-0331287508ef--ed861d94-a183-4994-9db7-32eb890e797d.bin",
+    "0c42f56edca74b3f732a74c64553c47d0005b50cf095f43024601985fab5d461": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20260831143551--daed5bc9-2f4d-42c9-9762-4fbedec7ca80--a6957748-3ebd-4d43-82c0-ab7e7ad3e67d.bin",
+    "8c3038afc15c5a3f7bb3c6fc4c4962907632b6f6d0ce7444974504bef19ef57b": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20260831143546--2ab0221b-e8b4-4784-a6bd-ee4ae4344c35--d6f29656-f614-49c1-ad8d-75076a588832.spm",
+    "9d701f7b9c7472ff0a02154983d67136ef50052b5955fbf32ced0eb8377d235c": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20260831143508--2f3354f5-989b-496a-8d6b-96d9271675d6--33a0d936-739f-4b6b-a9a0-21d998639efd.bin",
+    "477d9ff69eaaf692e9c87b5bad681748f56da2f81b0dd393665c90f5d6f7d55e": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20260831143505--c63620be-c458-447d-8b75-1058b05837e9--1d4991e8-28d8-461e-bd3c-113346031961.bin",
+    "77f61965a24b93eef9805d32049791b05fdc351ec4b3dfb938995f947390149c": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20260831143459--515afde6-549a-4d16-832b-8175323fa6aa--125e236b-decd-4454-b58c-6003fdcf2c09.spm",
+    "4927d2bed702141b4ddd8a5e7034b27fb17312fdb7e3cc5f455ccf2e2f6670e0": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/f166d353-90b1-4ae7-adc7-c4fdc44744a5.bin",
+    "459626236a49158aa555facd23e5f594e2f8416f4ebad32e0548af94c5b1ae0c": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/6fc94b8f-3dfd-4c2c-8d11-df3d07e0cfba.bin",
+    "61b2ea10edbe4cc61e36c833cacc2f55778ed9ca860cd382729060634d4b0adb": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/8e36da15-fa26-4ae3-a661-e6f5f92e8ff4.spm",
+    "0655d05ccaf3cd2a01f910ef542455b7b14e66d96f6c95889079b9ca1ee168cf": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/0248937c-889b-4f94-bd01-b01453ef07a4.bin",
+    "d2c285755d37f710458f1a49db5391a123e4e41ca7bd9829dd87cc61e4907ee6": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/7f963727-dae3-4004-91b0-6405a29ca2f0.bin",
+    "5c69f0c81f6198f5615ac5aad9d89eb81a46ae8ea396a9e8e274a76409d35e13": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/4fa854b5-b9c3-4487-a430-e3237cd51059.spm",
+    "94b660f37c9c29a904b48498a7202846faaeef16f30668f356336c29cefc0f63": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/a77bf1a9-68fc-4331-8b9d-9cb918ff0e8b.bin",
+    "17a5ddc86e24f62c04aa15272930275812b5c1674bec50a877528680d5834d2d": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/5f0a491a-4a14-4591-b1a6-0a442f4e5ad5.bin",
+    "1d41f1f6b67a8c29fa3aabbc7758b766bdd9acdbeec7d1277ab60c8e492c8b7a": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/5999f7f2-21e7-439e-bf95-f8a1926ea499.spm",
+    "aa50a74f15e9ef8cf27a5b905c17037bd9d67883afde71b34c4138f9507fedfc": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/8aef2927-82d5-4534-8edf-ba4f9906d692.bin",
+    "49e8d3bd794b098047f7b177d9d0e6d3e49ac798c2b75bc132149cb46c5bfbfd": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/28129f02-9fcd-48a0-9b19-ec1a6184e6b0.bin",
+    "d729397a42dba5801f330927a9956527161d6e0711b59fcea7cd2e862e6f36cc": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/0340bd4a-7eae-462a-8593-9f4d7c1321e1.spm",
+    "5972c834218c7beea241dc8fe77c2e577a8d8b4eb3d3dc286d10ad890c64d374": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20a0b36e-ed89-40fd-be51-b1badb85100c.bin",
+    "d27c676d9d761c2abfffec83956e32b2923f3f745b56acdbd84c49d888cdc94e": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/15cfcaf2-881d-4b3e-94de-7b508c001c7e.bin",
+    "5d38fe70ff4a50368af756b715b69519c9ee064c27cbceeabc90d4e1a10f25a8": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/72ab709b-d7ed-432e-9104-4424bbd2da2e.spm",
+    "f687821f4074063031b7857bd61232b4ef520f3cbac5a80d59993b27bf10a032": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/0904ba86-3d64-4fc3-bc0b-89bc13fdcb03.bin",
+    "0aa4571ede6f68db2f14d2662875b4d2e6323aeccd75e3b4377ab9072a22db70": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/6f262eca-064a-4e8e-bf19-e781ebed1edf.bin",
+    "df3c6b7e9aa74ab4cce9f4ec73a44aac80be05fcd41ae55198a92c07c5ee3109": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/e2896132-a89e-4668-a9a8-1242a04c7a32.spm",
+    "d54b9bc278558444c5c25df5ae7339b73eee55cf79705f19fec672b6d55d959c": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/a53e1550-53ca-42ed-9c43-a9938ff1d16c.bin",
+    "715f9f444dffa0b39e71955c28bffd30afa4cc8300a192ec8fabb766cc5ba11d": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/658c63b1-d9b4-45dc-b250-47f9c33c8455.bin",
+    "63146b49ce46ba1283b6956e38efdd4899d1a409cad9d2b6a06cbd4e32ca0808": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/da291a80-d6f6-4511-a5ed-1c78f27e2650.spm",
+    "dff852d317f80169899e2e1132277cf922fa7a117b060e09a14dd19c0e1a02b8": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/b6c1f16d-1118-4e74-93c5-74dba239fdbe.bin",
+    "7a96dd363ae9b4485aa254ddbff042223a565a20bfe5ba0ba29b94d8ded0406a": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/31ed537d-a1af-41c6-86c1-559a6ca39c3d.bin",
+    "585a265757c071f5694d1bb7e65b73f38b1d065a62cda61510fa6c54fb87d2c9": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/25768d10-79e1-438c-86c9-255a69f42d73.spm",
+    "4a37286742244a130548b79823c9707bc0e56f373361e2cb56402f82e862c2b0": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/2de144bc-7239-482c-9df0-f5c3135a7e6d.bin",
+    "c461749c8315f6417104cf4df32e5063e86cb101203f9629512294c1c8ab5337": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/061d2693-671d-448f-87a7-7fe7c2332180.bin",
+    "8282614894087e4ffab325cbdb3aeeba35677f770ef8f253c189b392fe1f4d52": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/8bd87d61-2179-402f-b6c4-314a3e750812.spm",
+    "afb882ad10c9540c12fa105e1e5418a54ec8117f11c4f17d998adf1d445e308c": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/53ebac17-738e-4ba6-afd5-064970cd66df.bin",
+    "5480719a5a8ac43acdf28db1c89a4d60837a475e1120ea0c4e021c4d5b7e6fd6": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/be6246b9-49cf-46a1-92d2-83c7d773c90d.bin",
+    "c6b2150c85a18cae437d4e7245ef29d4b3629b2c611fce812d115a59c3b80efe": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/2e851d3f-883f-4d3c-9e7b-227eddea2d83.spm",
+    "5f343589941c5445e9c27ee2d5329b6da65867590a4df79c09532aeef379bca9": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20260824134731--2fae9b1a-4df4-479a-98b9-714e86c3847e--a7a45cf5-8b2a-4bea-9dfc-d6e85af5fad8.bin",
+    "1520f77c2f1c703b6148e4452b376ac28aec1e63c467eedec8a986864827ce8c": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20260824134729--07838b7f-0536-4c3f-8315-d68b59e31267--2df02735-8195-4429-8849-e0b52b633b74.bin",
+    "f71f279069e19a9a9317fd4fcbdffa6b2c621ee6fcaa369a92046fb7fb572735": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20260824134722--c5f546d6-9229-457d-aed8-2d36f9abc6d0--2605c853-2e7d-4ea1-88fb-ed24c86c1117.spm",
+    "27e8cb59d07bc1043a4b61ad7e15c2ce7b4c6aedc54cfe02514b4ad606f7c649": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20260824134652--14e7c8bd-9cf2-4768-93bf-834c3fdc3126--5b789f01-3b95-48df-b621-a531cffd4b4c.bin",
+    "7e4ce4102d159b1d0154193859ee36e26232ad6b1bc656fd9de23ebf530d67b0": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20260824134649--ac45fdc7-c614-4e85-a69a-decb526089e8--7fb67214-6c8b-4429-a8ab-17f7323e09b7.bin",
+    "1dbe32811a6f1324bfdd9a0e0fd919730044ee79b59f24b3f36f3e07c69a06ed": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20260824134642--55581873-6baf-4f00-87f8-e87c904e94f9--2477e0db-df20-4ab6-91aa-4df06bc084c1.spm",
+    "be8fec4866c9ed2cf669adaea2e259c4c22f34838032eb0ee117c10fcb968c4c": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/2db20d9c-6a6c-4d0a-b909-1763b402e064.bin",
+    "3d6961462ffa711413d513624d7e6399b3560c2b0994daa73b0a45699e657af8": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/c389f1da-0c97-47d5-adc3-6ceaa0c4af07.bin",
+    "c1f182330fb8c80778da36dd6e5bde59464db2390f623ea62817081cc759695a": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/136a7b29-aea9-483d-b96d-2683a55ecdb3.spm",
+    "1ef575be54a310eeace84c52e609f2a8c292f3c4b170376ee6ee3524c0c30316": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/f314012f-a5f4-4b7c-88db-1c037318dfd8.bin",
+    "db5c9415591f8a35c5c72046227b9c9398acade5df8afb5e6ac9f11f7d6650d5": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/d15b2c97-ea4c-4ee0-b8de-19550aa55401.bin",
+    "6db8c20803d5f9c9fff2b6c3950f5bda4a9fa14aaef1d92818f8a3d53fd850f9": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/e8f368ab-7594-4357-a0b9-b22e92431d69.spm",
+    "0780a1659ef460864ba92da6d58ca6f9056fb8ec8be507c189aeb25ce23e429f": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20260522192641--2b4cba8d-58c6-4a21-8352-9b041654d010--02a468ad-759c-40b0-ba2e-ef68bd2bfd3d.bin",
+    "78429eb7f544361061c9d9ec2f0872adf30b76e4c9ef3dbaab1210a0f2aa19b5": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20260522192648--58c9706b-c41c-4717-813b-a1140166c93c--2253e5e8-c1f4-4bed-8046-4054e5315ba3.bin",
+    "cad75f2c3eccb9545b571ca32f235e6ffaae6d8a77bfa808cf8068948c421f10": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20260522192642--b1c57385-f3cf-4e06-a95c-3fa639f9bdcb--0f8e2778-c18e-47ac-9d85-21d991acc7c4.spm",
+    "cc07976874c905e859918be71d3fe993c9ec8696d986db2418bb1a16ff4ea500": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20260522193036--b74a4188-2902-4975-a9ca-1727443e2fc1--9fe22488-5d86-4cea-a14f-9d461a2b2ce7.bin",
+    "00ab7b969156f6c948be59dad4755e47a24eeb31aa39f02f1de7bce43081cc2a": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20260522193045--9feb1537-4a06-4fe2-b680-186a24793b29--0963f0ba-1574-4da9-aac8-ae8ae8a3ff3b.bin",
+    "23eb1743070efac5a447f4f72aafda69b1985af272cece85a2f0bb08e6fcdeef": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20260522193032--70cbb53a-bdad-427b-835f-86aa7bae1ff9--783b30c6-7de5-4b7c-b434-896416277f4e.spm",
+    "508bce64a8bc906a99043ad2f4855b4662e06f8827c1c6a75ab83181b4f17f81": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/0b9db082-327d-4ab0-bad6-17e7631ec163.bin",
+    "aa98c415e5beb1c5ee2f7d2508a3bbba949be223d7d9e5e1788ad0ae8598dda5": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/f12620b2-d705-4d7a-82e0-e16f0aa29d74.bin",
+    "d89eedf6cbbcb30d7ed4b0b092189196ac2b010ec0c3ede33a6676b17ea1c95e": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/41f055b0-76a8-4dae-a18c-44d8c1293bf0.spm",
+    "d242745eadff6f345784fccf1d58046061501b28c8190ba5912a9da5f056cd2f": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/6661bfc3-fd0e-47ae-ab65-4c19adaa5ab0.bin",
+    "e7542557fc6dbafacddae7b48e67fcdb07bd67b3fb55a76139edf366eca5dbdb": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/5e717d94-7c4e-4fd6-af34-63e3c29682af.bin",
+    "2a690fbcd1b79bc9b99c43d582252720e0900245c82ecc813c8eb05cf063fd0c": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/6cfea415-f0ff-47d7-ac93-5450bc92f0aa.spm",
+    "f3d1aec4ee5246d6a6ee5dc7ed4c6b18f6071c7baca69bf1344aef675b95515d": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/f6894c37-5ceb-4f57-82f3-9fa8ece22eaa.bin",
+    "e33af359fd58c8958104b1b74b3ea302800ccba2f125c1629e09d7f9dd9a3804": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/12877c48-8898-4f14-bae8-ef4cf35a54c8.bin",
+    "cfa6a9e601d74686b117f041eb1ad9de94c34219110b67367d570a9e27026a46": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/eabd7f47-1ca3-45a4-b04d-45b9a3e05ec0.spm",
+    "18577a7ded6b9957c948f2a384683f7ce09def42336c8141eee7ba86b79e2c8e": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/0bd69a2c-39d7-488a-b9e0-38a37a6f9d75.bin",
+    "1686f94838ace314719e945606a09a66dafd40847dd3fd352ad3f7a969aac62f": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/280f0757-15d3-48a4-a67f-4af2d3f6c963.bin",
+    "7d25655bd15f34d77db5d2cb96a51c7943c5528f37f83b677a09bb0ea4e4f59b": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/9082a61c-aaf0-4c44-a8df-1388c5d2de5d.spm",
+    "2190798297bc12505f917189defcf451ab5bd2e815bc05df244dc291dc2ae63b": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/2f02539c-c552-41ba-8ccc-a2c10372226f.bin",
+    "a34fc5cc2f52733f64e37f8512cf1ddc4723c08a7a1a59d01fc2b6e641fc2280": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/610871e1-4cd4-4100-a755-a95b2d0a9d77.bin",
+    "7cd295383c46824c05a05db76b543d3595f2516537dd22b77190a45c8919224d": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/9e2de2b5-cfd8-4a7a-bb2b-59300824e168.spm",
+    "f456a49e437ccb4a547e4b51480e29c8b83f11e26a3713af35b078cd4dd255cc": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/fdcff854-c547-423d-bc5a-147e1da06ad0.bin",
+    "9d15df58b60048366de4f7b6e727157ffdaea3a0fd1c1759ce232b057e2f991c": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/19d1f495-2dda-4dc1-829a-b463f38624ba.bin",
+    "54ed331d3435e2bdc5b02462180197b77631f466fc0e61897b5469449857dd2b": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/696fd002-1716-48cc-adb8-b9dc5f08c2a7.spm",
+    "c901d1f5910315e0791720fa6f1275d79565e59d85013cf66b2f98cd9ba58ce1": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20261006203107--4873da54-ad1c-4667-a916-1781a0824ea9--63617a36-e436-4665-a63e-6ea7f96cabd3.bin",
+    "8a90d17ab2798509e639e544caa1d577f7cf87c31b9ab7e53890c8d1d59b6eee": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20261006203105--2f245b76-ac9c-4b19-ad91-b6dc5d352cea--5e6e9da3-4cd9-4307-9d40-4c6406700843.bin",
+    "f27814dffca6102255ed7a338f2a83c16905a07e09444016187c768aaf9ac7b6": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20261006203109--3c39f44e-f638-441a-a759-fe1fa0044a91--979febee-cd48-4bdf-ab36-2c44a43c2490.spm",
+    "b2f51df0bc14b9f89a29d39652a80167ef413eb1579957ecea825cb0a7575c60": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/5b825230-e17e-4749-baf6-b9bbdc0e95c8.bin",
+    "4b0ce319e7c8f7e1836ce18cb6522c83268e8cff54f2a7f5dcef270250a44475": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/73b13241-a205-42fa-8c9d-5b362bf6bc43.bin",
+    "6b7ce057b54ed983eb47087254ea8673e20a857739fc5b57874c80c3301bb91d": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/2504afd7-d9b1-4a11-85be-2162c0bee6ea.spm",
+    "b2ae22b4d7bc4295d25b8a55559ebbdbd8f728bc8de5c3d6f110bd44ce7d8962": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20260522192721--e24992f7-ee9c-4966-9a9e-01f432e76323--7568705b-d3b5-490c-b77f-bca96d59cf48.bin",
+    "d26e1c5a01f917c38ccda17d1bf116024ac4d988105e1bbf70bc5e8f9191c57a": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20260522192734--a80412e9-fa33-4c4d-9bd8-b3a1f5896acc--78cdbec0-371c-4284-89de-8742beda6c85.bin",
+    "7f54ba1554b7b1a89299a0ec5950535432f062b50a5f8c9bcd664a2444fa882a": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20260522192736--6dc4626d-ca16-4fb5-a935-28e13eee3f98--a66e2d92-458c-4afd-9e46-3a64050e0f24.spm",
+    "476d9731a1fd44811466abf2292523f11eaad57f0fb7a5cd30391e7720c7071a": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/89668816-671a-41d6-ac59-81b54e34b63f.bin",
+    "99c44e9690a7ed2c1f13468765c3b1db2b8a8ae739980e4056d45dca613a1966": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/d3adb13f-87a8-4abc-81ab-af4f77f0f478.bin",
+    "5cdbad076c8f5b11e3342f5011e9f56f22558523ca82aec9bab621ddc7614bdc": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/2e72e9fa-89d3-4961-a491-372c8da0e02a.spm",
+    "5761c39887a0e0cd3dd38d22cadc31cecd2a43b0514c4bba96b426736e7fd72d": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/8ef77dbe-f4c7-40ac-ba1c-7bc13492b853.bin",
+    "65ea0db8e658435846f297384face62dbf1804cfc92de8388b0e368e6ecc25a7": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/15a011f5-97aa-4153-acdb-b3235bb27e77.bin",
+    "ff7e366ff4228107e58d76ca348e7dea2eb325452363d68e0047e97fb483e40e": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/080a36dd-80d7-442e-a682-ffc7c581b979.spm",
+    "1c4640765e806d905cdc4f51158f6f869c78709b9e8a43070877965fa13c160e": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/346b91bf-2540-43fa-a7d2-684e02f19252.bin",
+    "92d79e2725718b84aed486473bdfcbe6bba3e7094922d4bead8a121cfa346372": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/c9320d7a-0b85-444f-8b8e-4b83ddf86cbb.bin",
+    "93427195fac4125722ed778707478ef78cb77b3fdf1ed5b93bee9fd36e30a8ec": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/60d6442e-ef60-4074-b1b3-330b916d619b.spm",
+    "3a40b2175a114f3ca0ee5501c12e9636ef46f282304b041001f282baf4a5bc6f": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20260715140524--f9961af7-9710-4cba-a799-a3f08d8ebbaf--68c57263-7c4c-45d7-8668-a429b259b926.bin",
+    "83266ea604611756d1c3c358d7bed1fdf79a646c1f701b42c1db501c237c0f3b": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20260715140532--7019230f-6fcc-43eb-b800-ef36471354ae--0cee705e-78e5-4065-a867-f97fc24c0fea.bin",
+    "c4fd3cbcec4e7c8a80b7c0656092fb482b9f266b1e8c6cb171f81af394f0f899": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20260715140526--b4aaebba-4117-45f2-8acd-45a665cb0308--df414eec-8420-499b-94af-efc2a97a648c.spm",
+    "2eb77117d9997984fe700c386126865a6ca951fcfb78b3c29b2921a6a770d63a": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20260715140619--c8ee9a68-ac2d-4a2f-89c3-8f93c8537f37--4fc5a810-c260-48b6-b93a-2199877eb76f.bin",
+    "5413fca6c35cd9c50157df1ebd425d6ca02713bfedc1ba7e5fb3050a437b13b6": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20260715140617--f0e86729-368b-429c-b36e-c694bff13b11--7d585df8-e009-4b2b-a203-4fb5d6df8967.bin",
+    "5ce5f840335d9cbbbd76ef160ee2566ebe239d820d66a827996f40dd01467a92": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20260715140611--dd913371-ad2b-4faf-bd87-6603acbe5b93--863f06ba-b617-4a8e-bf03-23c4c336e750.spm",
+    "ea44d146f6b4614586654d91d7b677ee617e2367be2eccd72e81aa0fa359b92c": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/765d3164-3fe7-4a90-add7-358e799097e4.bin",
+    "a3fee2fcd39df975da28666c536adff60147dce59062fca6097bb42fb2a52500": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/ed071e54-c2ea-4f38-bbcc-1d6908c50b78.bin",
+    "41d0828d103a07e0608c604102ba4418fcb06e82b3742c1abc6d3ec343673e93": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/2856b6b5-b3ef-4032-b2b3-f8923450de91.spm",
+    "5df84ca17e4cc76a73ef7d93f94f53a89f37a11a456f2b6373ff19c4ce4ef964": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/c704f4f5-2b2d-4874-8022-8046f8962f99.bin",
+    "e2ec7b13ba6148eba309244ee17dc935f1b71e95bbf57154216f6247877abb7e": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20200b20-2ee3-4fc4-ae89-52e045ebdad0.bin",
+    "dd57e1d68316ae32f9ba3f77223f317ce39cd1ef72e69e6b06b7c1d1ba954052": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/f06f79ff-a591-47ef-aa99-4ce0dbacc222.spm",
+    "dbfd4f8dc95da9c575164f7fc95ef00a2fb5f7d9f51b656559f99eeebdb57c87": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/e7b2fd05-abf2-4e30-a612-59bce8a6702c.bin",
+    "ed8bb4a811e1c45a259e91052080d25e5c8b4e2df0e59cb1521c04a57855ef97": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/6c69578a-1f77-44ce-993d-4d37c81e081e.bin",
+    "4dd6a91feff71e745395dcc0d52f885848ca0d843d5f70628ca51b3be1b70b45": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/ffea5811-fcfe-486e-8812-6284bd33ee3a.spm",
+    "32b5e0df493671a223cb5cb32430181cbb7fe6b5562c91dbc3d35410d37e5ff6": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/3e01a41b-9384-4bfc-98b9-031df4f9ee5e.bin",
+    "2e7b8bc9d2569d8b4ae244e964cdc343a0aa3735cc83ecb664be84a37cb45f48": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/31e03e41-af47-4de2-9420-f6fd206e0114.bin",
+    "8b51480dfc4ca2d7a08d2bfdaa9e57353ca97e6cf3d5f9aba4c0179d3665bfc0": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/3155c3f0-b486-40f3-bfdd-1b3b734cc171.spm",
+    "64fb95c1f2c782cc76227b5d3a09e08cb30fea7b14a27aad69b929ad25f24401": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20260824134610--2e99b5c4-0265-4e75-bc86-10611e9638e4--16ad2691-87c9-4f25-af54-10f6b9177a3c.bin",
+    "0c29a5776a42ccb68f7969f41e64c0cd7a16ff00a5bfed0ed2809039febc202e": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20260824134606--396ed26c-84a7-470d-92d3-88c3bcd03788--887c2b23-bac9-49e1-8904-ddfd223aee5f.bin",
+    "24be4dacbcb080e4dba5cd025fbb90113de346dcb49930520f49fed484ac2d1f": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20260824134608--9800133e-bfe1-42b7-95ad-b1f0cc530aab--d059795e-dfed-4528-af77-637e840e9a67.spm",
+    "afe891a57dc54974e322fc30feda41f32b5d7d2697a03bfc649dac5e079ae81e": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20260831143630--7c19cc5a-014a-49e5-930a-7aeeef0267ec--ce6bd093-a844-4185-9ed9-ebc886ea5317.bin",
+    "4915518d1699fb72c390603605d3ead9fb87a8c2f70092089a27df22a7c540d0": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20260831143636--c80e0e9e-11b8-490e-ac35-885ebd75bf48--44e5d656-3384-4e3e-9705-25c3a93e1e8d.bin",
+    "48304e0f0e30cd69a0d50f0fc61ba6ac2d75f86bab70d7ee59f7af14099e2e28": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20260831143637--71d7ac59-e756-455f-aaa7-e09b5843a52f--612d91b1-c6fa-4dd1-a4e4-a38aa338e874.spm"
   },
   "fileColumns": [
     "role",
@@ -1193,6 +1394,2454 @@
           "c09588ca5662b230ed65bd39a07f58d9f7dd21c3a19e4aeb1bff39bf3b297c56",
           "1763760501403843",
           "5e52fc92-a6ce-4140-96c9-64a46293b3d9"
+        ]
+      ]
+    },
+    {
+      "source": "en",
+      "target": "af",
+      "version": "2.0",
+      "architecture": "base-memory",
+      "directory": "models/enaf/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.enaf.s2t.bin",
+          3193340,
+          3193340,
+          "591e3465c6e5e8920e911cae36e1d92c61abe92b2d5ef9bf2f1d8b5825bba20f",
+          "1788284825844",
+          "a5b4cc20-b5f5-4af7-aaf2-604612bdf57e"
+        ],
+        [
+          "model",
+          "model.enaf.intgemm.alphas.bin",
+          31561787,
+          31561787,
+          "afc1dcb25774e61f513fe722e037744a18c23063ba799bb01f5cdec5cc79b502",
+          "1788284825824",
+          "ff4582bd-2cc8-4b84-856c-c34434d8c376"
+        ],
+        [
+          "vocab",
+          "vocab.enaf.spm",
+          809195,
+          809195,
+          "8d19c43df2142696227eb3462c6693bbc8c62cbd47b9a7372f86df2698864438",
+          "1788284825838",
+          "ec36146d-a3db-4fea-a08f-b9af89bd9789"
+        ]
+      ]
+    },
+    {
+      "source": "af",
+      "target": "en",
+      "version": "2.0",
+      "architecture": "base-memory",
+      "directory": "models/afen/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.afen.s2t.bin",
+          4082680,
+          4082680,
+          "c1df823cdd116180ecb8c22b3a76e8f6cb7d0eb9df55363fa2f826e5c194134e",
+          "1788284825852",
+          "ecb42e11-64df-4f45-9416-d328a21cc8f9"
+        ],
+        [
+          "model",
+          "model.afen.intgemm.alphas.bin",
+          31561787,
+          31561787,
+          "d43baa7ab565a6cdc2bc230a4ab6fcaf7b4a871e53e42cc7128e55871ef36086",
+          "1788284825836",
+          "c2855f70-93d8-425e-a3de-75076ae8f8fe"
+        ],
+        [
+          "vocab",
+          "vocab.afen.spm",
+          809319,
+          809319,
+          "b103314260d3979df36ad51a51095d81f5b306619a2543451617959822edacda",
+          "1788284825830",
+          "f2e6306f-edb5-4437-9b5e-b39058031644"
+        ]
+      ]
+    },
+    {
+      "source": "en",
+      "target": "ar",
+      "version": "2.2",
+      "architecture": "base-memory",
+      "directory": "models/enar/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.enar.s2t.bin",
+          3139692,
+          3139692,
+          "2b7194817c5dd9225ca90c0d908cc92e1d6d1f45625781a5feb037ac568d6a61",
+          "1758219707306",
+          "cf1c8c47-6b3f-42d7-910a-a4f3a855e7ca"
+        ],
+        [
+          "model",
+          "model.enar.intgemm.alphas.bin",
+          31561787,
+          31561787,
+          "ae659d7045fc2e5d6ba50583586a5d94ee4358d92c019847e37b57a0e627faa8",
+          "1758219707302",
+          "671ea5d4-7ceb-4742-a640-b60e50eddd52"
+        ],
+        [
+          "vocab",
+          "vocab.enar.spm",
+          863591,
+          863591,
+          "8d93c54aa5e2044c416ec680b5ff9af0227bd698521666e8b1a1ea1b041fbae8",
+          "1758219707322",
+          "8d51a3f4-b11f-4930-9414-8665aa933c30"
+        ]
+      ]
+    },
+    {
+      "source": "ar",
+      "target": "en",
+      "version": "2.2",
+      "architecture": "base-memory",
+      "directory": "models/aren/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.aren.s2t.bin",
+          4627200,
+          4627200,
+          "4b45f14dbea40d368093a13563fc1ca48457ee70c1291c82b206f3baff210081",
+          "1758219707289",
+          "bc20343b-bdf6-4eca-a722-5661b0e0849a"
+        ],
+        [
+          "model",
+          "model.aren.intgemm.alphas.bin",
+          31561787,
+          31561787,
+          "7b7af0282dc5f4d8805b9a298c2fa828967e3f09ca10f1942ebeea0b2cfc12fa",
+          "1758219707343",
+          "386d946a-bb57-49c5-8837-15d1926e1e3a"
+        ],
+        [
+          "vocab",
+          "vocab.aren.spm",
+          860035,
+          860035,
+          "51b4ee3f828d10015464523d0b4f5a6c086b0b2a9bde716a581001cf6c260366",
+          "1758219707347",
+          "12090ad6-9a19-49f9-84fe-ef9ecdac29f1"
+        ]
+      ]
+    },
+    {
+      "source": "en",
+      "target": "az",
+      "version": "2.1",
+      "architecture": "base-memory",
+      "directory": "models/enaz/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.enaz.s2t.bin",
+          3166552,
+          3166552,
+          "6b2f36c13a98c677af7a5f4e0087636fe2af44e004dd142add1ac2207cfa8ad1",
+          "1791321446652",
+          "e2aa7fcc-0dc3-4951-9114-4ce606d2bae3"
+        ],
+        [
+          "model",
+          "model.enaz.intgemm.alphas.bin",
+          31561787,
+          31561787,
+          "fcf1f5f36dd586db7078e938252f17ecb90ae6f2d1b28952fc3878738f81336a",
+          "1791321446661",
+          "b54a8f81-7b8b-4a46-81e9-2bc40528020b"
+        ],
+        [
+          "vocab",
+          "vocab.enaz.spm",
+          840767,
+          840767,
+          "ebe0ebd2e652a03e2f23c2209b8c297930df2c5da9391c4afe7762ec04af899a",
+          "1791321446655",
+          "297335ec-ee05-42bf-bdfd-8fff8b151da7"
+        ]
+      ]
+    },
+    {
+      "source": "az",
+      "target": "en",
+      "version": "2.1",
+      "architecture": "base-memory",
+      "directory": "models/azen/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.azen.s2t.bin",
+          4820648,
+          4820648,
+          "d534a8a29537e2539cac09d23360f27291765a030d424e108b9b0cabaa593672",
+          "1791321446703",
+          "feb77620-d921-4acb-87fc-9a4466a55de2"
+        ],
+        [
+          "model",
+          "model.azen.intgemm.alphas.bin",
+          31561787,
+          31561787,
+          "21d16602a6b21738d2f750e918bc369b01d83e3d11d4ad1f9ce0a9c99599f50c",
+          "1791321446675",
+          "2191211e-ff91-42b9-bd17-e4e7642745c0"
+        ],
+        [
+          "vocab",
+          "vocab.azen.spm",
+          835773,
+          835773,
+          "9ae0beed517ad39a95b4e1ae95be4ddfdeba8b004139886d40a3a50874e16aa6",
+          "1791321446665",
+          "a3437277-6cc1-4477-baa4-7041d2727825"
+        ]
+      ]
+    },
+    {
+      "source": "en",
+      "target": "be",
+      "version": "2.0",
+      "architecture": "base-memory",
+      "directory": "models/enbe/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.enbe.s2t.bin",
+          2623776,
+          2623776,
+          "992bd4fe0c88dc5693515c5e872459c32bc43329db775d3d3349d480449354ec",
+          "1791321446728",
+          "848334d8-90a9-4ced-8c16-03aac68eb98b"
+        ],
+        [
+          "model",
+          "model.enbe.intgemm.alphas.bin",
+          31561787,
+          31561787,
+          "88fb3a6e2cc4b936313596eef445a548e63e1ca3ef0dfa54b88229c3ce877116",
+          "1791321446736",
+          "d9266c59-4798-4467-8e1a-5bbaf1dfd19f"
+        ],
+        [
+          "vocab",
+          "vocab.enbe.spm",
+          941727,
+          941727,
+          "19981e67e5359fef1cd6c08a868a42c17b010f1c62bfbf48037d7be55c0e2756",
+          "1791321446711",
+          "4259fe38-2bdc-4536-a0f3-af21b4085269"
+        ]
+      ]
+    },
+    {
+      "source": "be",
+      "target": "en",
+      "version": "2.1",
+      "architecture": "base-memory",
+      "directory": "models/been/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.been.s2t.bin",
+          4484400,
+          4484400,
+          "2a18d88a7365ae7f6cd5786877f483ce17fb89e15c66d2bb0f38e55ff669393c",
+          "1791321446722",
+          "18b00a9a-4709-4c12-b240-3058b138d1a5"
+        ],
+        [
+          "model",
+          "model.been.intgemm.alphas.bin",
+          31561787,
+          31561787,
+          "bd7148a6eef3df7d631f4ad1ebc01cd5770404a224c3c35eb54a901ac5340563",
+          "1791321446706",
+          "8ff4e146-19f2-4578-8fb3-1202f17bfb81"
+        ],
+        [
+          "vocab",
+          "vocab.been.spm",
+          937488,
+          937488,
+          "57157545394922bafc52ec143923d56b3fe59cb8101191bb2293e0d701aec731",
+          "1791321446714",
+          "f7d59bcf-d6ad-4c0d-8235-3f28f87dd4aa"
+        ]
+      ]
+    },
+    {
+      "source": "en",
+      "target": "bg",
+      "version": "2.0",
+      "architecture": "base-memory",
+      "directory": "models/enbg/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.enbg.s2t.bin",
+          3075948,
+          3075948,
+          "93d4ca4412db269cc4164cbfa04c08edd0f65690c8264d6215a0522d4a13ec1a",
+          "1759521854666",
+          "e270b1a0-bd0d-4e58-9e69-fb46a8457e9a"
+        ],
+        [
+          "model",
+          "model.enbg.intgemm.alphas.bin",
+          31561787,
+          31561787,
+          "e2b30db98ac6706efc893067a74e51f36f015a8f820fe8a4f0f5052fa6a22f30",
+          "1759521854654",
+          "45c0ce1c-5381-49a6-8f34-4cb6d86ebaf3"
+        ],
+        [
+          "vocab",
+          "vocab.enbg.spm",
+          922482,
+          922482,
+          "4bafad5fcc0e771ed82233d1e99d69dcb96487b430702f7e688615c8a61f3df4",
+          "1759521854670",
+          "b335ba28-1403-4438-8e9c-3859a0a1a7de"
+        ]
+      ]
+    },
+    {
+      "source": "bg",
+      "target": "en",
+      "version": "2.0",
+      "architecture": "base-memory",
+      "directory": "models/bgen/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.bgen.s2t.bin",
+          4355920,
+          4355920,
+          "e661dfdd88aa9ff9606f237a60c910d97c2e710960199589579f628c5d8aa899",
+          "1758219707354",
+          "ce7630a8-63ff-4fee-8c17-11f950709809"
+        ],
+        [
+          "model",
+          "model.bgen.intgemm.alphas.bin",
+          31561787,
+          31561787,
+          "78f7e6e1435cc2d4a29cf597f493187fe29ddb9ce9d3766c287e2e6d37052d01",
+          "1758219707314",
+          "3edbe2ed-e6b3-483e-8766-1c931443381f"
+        ],
+        [
+          "vocab",
+          "vocab.bgen.spm",
+          922482,
+          922482,
+          "4bafad5fcc0e771ed82233d1e99d69dcb96487b430702f7e688615c8a61f3df4",
+          "1758219707370",
+          "d818b153-523e-4d07-9895-b54fcb737449"
+        ]
+      ]
+    },
+    {
+      "source": "en",
+      "target": "bn",
+      "version": "1.0",
+      "architecture": "tiny",
+      "directory": "models/enbn/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.enbn.s2t.bin",
+          3207488,
+          3207488,
+          "74ad4234a0a9cf57b21d99b34fefc14f7c731d7e76da7940eb0155c13a234b5e",
+          "1752166375440",
+          "76d64cdc-b2b3-485a-9985-dd13e46c83d1"
+        ],
+        [
+          "model",
+          "model.enbn.intgemm.alphas.bin",
+          17141051,
+          17141051,
+          "b63c8d5f8fdc1fcb8bbb2d20c751faab94af67ee1822427665119c93a11f6596",
+          "1752166375526",
+          "703c603b-9d03-4829-ac14-38a0a58b7a90"
+        ],
+        [
+          "vocab",
+          "vocab.enbn.spm",
+          981226,
+          981226,
+          "8895bebb290adc2a5ef46710d81be13d341883a8c6c233e0c060f968df0deef4",
+          "1752166375512",
+          "75e40d9e-8021-4ab8-b7fb-ea84c83fa489"
+        ]
+      ]
+    },
+    {
+      "source": "bn",
+      "target": "en",
+      "version": "1.0",
+      "architecture": "tiny",
+      "directory": "models/bnen/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.bnen.s2t.bin",
+          4793596,
+          4793596,
+          "aea901a6bd8722962551c0349b8570af684444028b62bbff465be9931e6e9800",
+          "1758219707260",
+          "eef25d32-66f4-4e9e-8e10-79c5004592d5"
+        ],
+        [
+          "model",
+          "model.bnen.intgemm.alphas.bin",
+          17141051,
+          17141051,
+          "14c1d9e92918e8d04cb0ed351ae386c3b5d5c62a6dc601d9515f4c7e6c2a3a56",
+          "1758219707264",
+          "39ac5cc6-ab0f-49c9-a10a-4751a20aa160"
+        ],
+        [
+          "vocab",
+          "vocab.bnen.spm",
+          981300,
+          981300,
+          "8a6a4de992ccd47bae4227ec6420866374137d6cc88ed6e8b2f16b36322a9d37",
+          "1758219707209",
+          "11e6dba5-684a-4517-9755-5037d30c05e2"
+        ]
+      ]
+    },
+    {
+      "source": "en",
+      "target": "cs",
+      "version": "2.0",
+      "architecture": "base-memory",
+      "directory": "models/encs/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.encs.s2t.bin",
+          3572436,
+          3572436,
+          "699b9b59fe3acbcddf831380024b2e139f2cbe225dce96d59ade2b159318f58b",
+          "1759521854688",
+          "65548616-f6ed-472c-8e2b-6268664ff77e"
+        ],
+        [
+          "model",
+          "model.encs.intgemm.alphas.bin",
+          31561787,
+          31561787,
+          "1d7855f91c3e2b8ef79fbea62707d46ceb8a1ad01834ef6dd500f32a7006cc2c",
+          "1759521854658",
+          "231e82bc-8e3a-4c85-bea9-2bdb677d508c"
+        ],
+        [
+          "vocab",
+          "vocab.encs.spm",
+          815154,
+          815154,
+          "ee4b8ce15c8e1237c5f7a2d04741341beb0a5d5c09820f7ec08f13ee2b212755",
+          "1759521854673",
+          "eaa1fc30-9601-4446-9780-0654bd53d236"
+        ]
+      ]
+    },
+    {
+      "source": "cs",
+      "target": "en",
+      "version": "2.0",
+      "architecture": "base-memory",
+      "directory": "models/csen/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.csen.s2t.bin",
+          4990588,
+          4990588,
+          "eba6bd9575251525f1941640ea0b6527a06e72a46421579eafea04d635ee20a8",
+          "1758219707334",
+          "b22dad20-5d6b-4adf-85ee-5e74178e6593"
+        ],
+        [
+          "model",
+          "model.csen.intgemm.alphas.bin",
+          31561787,
+          31561787,
+          "c815273b31074492eaab0ccd78d33d7ac16f94088707ab2492abaedcb9ee0b75",
+          "1758219707358",
+          "7e5619e9-4d89-41c6-9da0-a6b7efa06bf0"
+        ],
+        [
+          "vocab",
+          "vocab.csen.spm",
+          815154,
+          815154,
+          "ee4b8ce15c8e1237c5f7a2d04741341beb0a5d5c09820f7ec08f13ee2b212755",
+          "1758219707351",
+          "22e383ce-6bbd-4d17-bb88-5c4a61719c2c"
+        ]
+      ]
+    },
+    {
+      "source": "en",
+      "target": "da",
+      "version": "1.0",
+      "architecture": "tiny",
+      "directory": "models/enda/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.enda.s2t.bin",
+          3864788,
+          3864788,
+          "d183786cae59a5df06d5b00c58e3ec2a5791d302240a65540fc6a1da2b66eada",
+          "1723072993999",
+          "46fc57f4-82a9-4d18-81a2-a236a841b3b1"
+        ],
+        [
+          "model",
+          "model.enda.intgemm.alphas.bin",
+          17141051,
+          17141051,
+          "0157ed1162dd5a7a0fc6a3cc86014ec21cb47a8febf77164df24d8921270bb29",
+          "1723072993996",
+          "45fdd617-8b3f-452a-bc90-e520bd8ec1eb"
+        ],
+        [
+          "vocab",
+          "vocab.enda.spm",
+          795349,
+          795349,
+          "b06349522bf053e4a6f01efc4d1450e4fe35717a938a82831988c087229c9619",
+          "1723072993979",
+          "cb1859a5-650e-4b95-bbe1-f6eb30cda190"
+        ]
+      ]
+    },
+    {
+      "source": "da",
+      "target": "en",
+      "version": "1.0",
+      "architecture": "tiny",
+      "directory": "models/daen/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.daen.s2t.bin",
+          4489412,
+          4489412,
+          "e5f50fba646e0d3cedf2957575aa84c3bdca6798ce32ccd63c956fc043d774a3",
+          "1721853459231",
+          "4792adf6-f031-4ee3-b959-44ba77fac239"
+        ],
+        [
+          "model",
+          "model.daen.intgemm.alphas.bin",
+          17141051,
+          17141051,
+          "2c1ace24220c905404bbb1de14bfeda8a391ef8d6c56f3b193a9d3e340d99b12",
+          "1721853459234",
+          "7162c6e7-aa86-4fc8-aad0-19183d4c9c9e"
+        ],
+        [
+          "vocab",
+          "vocab.daen.spm",
+          796018,
+          796018,
+          "b9392fcd9c53b802628d33a160f6eb52ca3d25a07ec9e015ab93b6bd5c7e8033",
+          "1721853459238",
+          "b86fd7e8-f692-481f-9139-6f8c7f8a58aa"
+        ]
+      ]
+    },
+    {
+      "source": "en",
+      "target": "el",
+      "version": "1.0",
+      "architecture": "tiny",
+      "directory": "models/enel/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.enel.s2t.bin",
+          2856724,
+          2856724,
+          "c2acd9241eb8a1e5b13a43efa5723628839d6e3b3dc7b93e2f20990a6ab81e24",
+          "1728419357989",
+          "8944a263-7d26-4eb5-b997-0cccc22bf409"
+        ],
+        [
+          "model",
+          "model.enel.intgemm.alphas.bin",
+          17141051,
+          17141051,
+          "724b358d399c6b23444de36d76e9e2630c7024c29d9e617323b820a11631535a",
+          "1728419357986",
+          "136b1eae-9cef-4d03-a38f-74b0cb543b74"
+        ],
+        [
+          "vocab",
+          "vocab.enel.spm",
+          896168,
+          896168,
+          "0ffc5569d7f400f03539c5fc3e28ff35f1d0381eba0ec866c44aef0c26f3ce5e",
+          "1728419357983",
+          "21ba494d-0782-4792-9aa9-decb9f5dbedd"
+        ]
+      ]
+    },
+    {
+      "source": "el",
+      "target": "en",
+      "version": "1.1",
+      "architecture": "tiny",
+      "directory": "models/elen/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.elen.s2t.bin",
+          4295860,
+          4295860,
+          "2c969b069b3d230feddd17db2d74eb658a9b33b960d2d40adbca5496c9784e85",
+          "1726163060164",
+          "3c89b9f6-91d9-4b51-acd0-1585a62aa69e"
+        ],
+        [
+          "model",
+          "model.elen.intgemm.alphas.bin",
+          17141051,
+          17141051,
+          "0a43c3716156061494d995d0c88113e789f8d919e0c88a15bc1ad360e0482a8c",
+          "1726163060160",
+          "64d5208e-e7e3-420d-b3ac-362bf519e38f"
+        ],
+        [
+          "vocab",
+          "vocab.elen.spm",
+          894960,
+          894960,
+          "e1a1298cc2cf3968f3d7cc3b36bc463a4e1bf154272e8fb2f15142b54edc4349",
+          "1726163060144",
+          "e80cb85c-240b-46c4-af0c-e4004041dd4f"
+        ]
+      ]
+    },
+    {
+      "source": "en",
+      "target": "et",
+      "version": "2.0",
+      "architecture": "base-memory",
+      "directory": "models/enet/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.enet.s2t.bin",
+          3488368,
+          3488368,
+          "259c60582f49449c226a6e5a369481c68322013f367e459e54c595686c05d4d8",
+          "1759521854681",
+          "823eecf2-3ba0-4020-9f53-bd080aeacb2e"
+        ],
+        [
+          "model",
+          "model.enet.intgemm.alphas.bin",
+          31561787,
+          31561787,
+          "36bdc87f8d500861a5d286ebd3ea58df530da87e31b8a233f5e9c46c300c281d",
+          "1759521854696",
+          "ac59477c-ca95-43d3-a310-b58c44e92274"
+        ],
+        [
+          "vocab",
+          "vocab.enet.spm",
+          817574,
+          817574,
+          "89a3deea4ae7d674fb46a4dae39135dd4dfaac9786f2868d0b5bc5c0aca2ef83",
+          "1759521854711",
+          "41561d16-be79-4d37-a0e9-4c6bf6bb5efb"
+        ]
+      ]
+    },
+    {
+      "source": "et",
+      "target": "en",
+      "version": "2.0",
+      "architecture": "base-memory",
+      "directory": "models/eten/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.eten.s2t.bin",
+          4625968,
+          4625968,
+          "ad9750f3b41cb5686e561608271a0dc935fc827bf43226e579a6f48a3f6b5f11",
+          "1758219707397",
+          "a3c86caf-1535-42ce-ac19-81d90dd63765"
+        ],
+        [
+          "model",
+          "model.eten.intgemm.alphas.bin",
+          31561787,
+          31561787,
+          "df844b3a6df906b2e0682fb7765694f35b351854db00f964896d9c8c365fbff3",
+          "1758219707393",
+          "ec546079-e0b3-4ea4-ba14-3b94d94f445d"
+        ],
+        [
+          "vocab",
+          "vocab.eten.spm",
+          817574,
+          817574,
+          "89a3deea4ae7d674fb46a4dae39135dd4dfaac9786f2868d0b5bc5c0aca2ef83",
+          "1758219707366",
+          "c940008c-7b51-4669-9bf0-76a50a3a2060"
+        ]
+      ]
+    },
+    {
+      "source": "en",
+      "target": "fa",
+      "version": "1.1",
+      "architecture": "tiny",
+      "directory": "models/enfa/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.enfa.s2t.bin",
+          3631332,
+          3631332,
+          "8542e7fb2bfa3a11b89f8392b8adb0dbbf863cd34569488b7c4535a91c3ae6b4",
+          "1758219707226",
+          "e7cf2d71-ddb8-474b-83eb-e3d4789aa8ce"
+        ],
+        [
+          "model",
+          "model.enfa.intgemm.alphas.bin",
+          17141051,
+          17141051,
+          "456ad3952bcc59d208c76baba4dcef340ee4239416bd760d6fec27f9a16228f8",
+          "1758219707242",
+          "fba02e33-b450-421d-b877-c0c798bb3819"
+        ],
+        [
+          "vocab",
+          "vocab.enfa.spm",
+          843133,
+          843133,
+          "6435d3d9d766159fe192ab90892540b438ad7adb7ab4ea4049f68d0b4cdea3bd",
+          "1758219707204",
+          "06db515e-bc96-4886-a35e-ea819642fff5"
+        ]
+      ]
+    },
+    {
+      "source": "fa",
+      "target": "en",
+      "version": "1.0",
+      "architecture": "tiny",
+      "directory": "models/faen/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.faen.s2t.bin",
+          3896420,
+          3896420,
+          "4828cb060bd4375f8aabb85fed39c18aca52b738838394546f2ddbf707a6f28e",
+          "1752166375641",
+          "6c5547f2-1d7a-45a9-919a-69dd3b954601"
+        ],
+        [
+          "model",
+          "model.faen.intgemm.alphas.bin",
+          17141051,
+          17141051,
+          "aa326306c177e11129de5bfeba518abc499c0b6005492766748a9c9ea6f4c712",
+          "1752166375646",
+          "b14693a9-04d9-48c0-8369-a98dde3da912"
+        ],
+        [
+          "vocab",
+          "vocab.faen.spm",
+          843153,
+          843153,
+          "bf36943053883d6c0fc98c2985f676a0a37042e796bad0e3df0a813d9d5393f4",
+          "1752166375617",
+          "e2c575d9-d016-4083-8256-feab583ecc93"
+        ]
+      ]
+    },
+    {
+      "source": "en",
+      "target": "fi",
+      "version": "2.0",
+      "architecture": "base-memory",
+      "directory": "models/enfi/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.enfi.s2t.bin",
+          3490092,
+          3490092,
+          "26e95a87f87e4b0fa9a35524cf9fea691204504453877ba4ac81ccc66af1488c",
+          "1759521854715",
+          "9f360c91-90ec-4381-98d6-ebab48fc3fd6"
+        ],
+        [
+          "model",
+          "model.enfi.intgemm.alphas.bin",
+          31561787,
+          31561787,
+          "88b0caa4cc6980d632801cb2b1950748f1dc43ad2ac83678917ad86c720b5cdd",
+          "1759521854723",
+          "e42d9cec-99d8-44d3-9d3e-33b3bae56097"
+        ],
+        [
+          "vocab",
+          "vocab.enfi.spm",
+          818770,
+          818770,
+          "6a866911427f2916609ae89c7f2f04a78de3fdd8aa183039ecba986635d4f246",
+          "1759521854708",
+          "d346a6d6-b709-4f8f-8606-65d1bde7f158"
+        ]
+      ]
+    },
+    {
+      "source": "fi",
+      "target": "en",
+      "version": "2.0",
+      "architecture": "base-memory",
+      "directory": "models/fien/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.fien.s2t.bin",
+          5195132,
+          5195132,
+          "8bad431e07b062ba47f363b76e4656cc743fd608316d8a4830a4315e44ac9abb",
+          "1758219707381",
+          "bd5ac285-b38a-4633-bf5a-78da71a3a832"
+        ],
+        [
+          "model",
+          "model.fien.intgemm.alphas.bin",
+          31561787,
+          31561787,
+          "e3887341f18bcc7787d9b59eb1229b56eefce18d49b7ebf1e62c55d65a377321",
+          "1758219707409",
+          "3f143049-a980-4761-9a78-e205d709424b"
+        ],
+        [
+          "vocab",
+          "vocab.fien.spm",
+          818770,
+          818770,
+          "6a866911427f2916609ae89c7f2f04a78de3fdd8aa183039ecba986635d4f246",
+          "1758219707385",
+          "87a31c25-3d73-486b-be22-ab0a4a79c472"
+        ]
+      ]
+    },
+    {
+      "source": "en",
+      "target": "gu",
+      "version": "1.0",
+      "architecture": "tiny",
+      "directory": "models/engu/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.engu.s2t.bin",
+          3179500,
+          3179500,
+          "5699d5f0f6265766c57e8e860596091d16a7ea68e9e181a3310b8b52d79f8b5e",
+          "1752166375409",
+          "016717fb-423f-4b2a-84c3-9fc2bd39d927"
+        ],
+        [
+          "model",
+          "model.engu.intgemm.alphas.bin",
+          17141051,
+          17141051,
+          "0f2c8bc7f13ecb9b89459e8fd9af6d8736e0f6b1c8f8a80f747fcdc030d0a588",
+          "1752166375400",
+          "8ff91363-fbe9-4dd8-a8a0-933255ca3e0c"
+        ],
+        [
+          "vocab",
+          "vocab.engu.spm",
+          965095,
+          965095,
+          "74ce11b041bfc527eedded78594498419c781c81a3fcb3384a3485af70cc2325",
+          "1752166375516",
+          "2b00169f-512d-4e35-a4c0-80420f154cb7"
+        ]
+      ]
+    },
+    {
+      "source": "gu",
+      "target": "en",
+      "version": "1.0",
+      "architecture": "tiny",
+      "directory": "models/guen/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.guen.s2t.bin",
+          4197836,
+          4197836,
+          "af01dbec5a1555ddad7c4b19878ecda00e6f9d179ca76a40ab2413de6b081cb0",
+          "1752166375568",
+          "3acab3a9-6520-46ff-9f20-1d1b108ad3a4"
+        ],
+        [
+          "model",
+          "model.guen.intgemm.alphas.bin",
+          17141051,
+          17141051,
+          "7b16e4e64f2776c73d87db01922c091738566b6a6092a42488cbaee1385cb4ab",
+          "1752166375637",
+          "2b10b06d-31b0-4807-9b54-fe484bb2b2b5"
+        ],
+        [
+          "vocab",
+          "vocab.guen.spm",
+          965143,
+          965143,
+          "6ad2aa442cc04398bd06b4f03a1027939bbfbaac5f87b3d21f667406f4f62704",
+          "1752166375632",
+          "7b120c0a-6790-4b18-b302-866cca7832c6"
+        ]
+      ]
+    },
+    {
+      "source": "en",
+      "target": "he",
+      "version": "1.0",
+      "architecture": "tiny",
+      "directory": "models/enhe/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.enhe.s2t.bin",
+          3066048,
+          3066048,
+          "8795f4c5e19b4a196c9ed394c275a28a09e5ddbbf47ae16faa4446bf2b8bc7d9",
+          "1752166375435",
+          "3c8eccdb-bbf9-4f3c-aa2f-d2d8eb66b69b"
+        ],
+        [
+          "model",
+          "model.enhe.intgemm.alphas.bin",
+          17141051,
+          17141051,
+          "e37ac6e6f131704c85deb94a657aa20afbb44db2879f44aec9c33a34f4467587",
+          "1752166375484",
+          "0525189d-ea12-4c5b-a1e4-da63f1118e80"
+        ],
+        [
+          "vocab",
+          "vocab.enhe.spm",
+          845017,
+          845017,
+          "672b334afa84011200fdaee02c2fc7810910c35ae9ea7619be073c851703ce9e",
+          "1752166375494",
+          "accfdd19-7535-4bce-b777-772d9260209f"
+        ]
+      ]
+    },
+    {
+      "source": "he",
+      "target": "en",
+      "version": "1.0",
+      "architecture": "tiny",
+      "directory": "models/heen/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.heen.s2t.bin",
+          4636028,
+          4636028,
+          "427c88732cb93b28d2a947cace79f62aabceb7d6f4438516e85994b14a73b68e",
+          "1752166375627",
+          "fa80c7c0-321f-462e-b913-83151c7292f4"
+        ],
+        [
+          "model",
+          "model.heen.intgemm.alphas.bin",
+          17141051,
+          17141051,
+          "7291cab3ec483b8cf524da96201fe947dca8c550132be21a06badeb946b5c079",
+          "1752166375602",
+          "481ee7aa-7a2a-45c9-8e78-88b6067731fd"
+        ],
+        [
+          "vocab",
+          "vocab.heen.spm",
+          845177,
+          845177,
+          "45f5d413b9208c5f24340ab0e20a63604a572784d289baa2d788deea946f79a2",
+          "1752166375622",
+          "703d9d9a-a995-49ef-afea-05df7b4f3e47"
+        ]
+      ]
+    },
+    {
+      "source": "en",
+      "target": "hr",
+      "version": "1.0",
+      "architecture": "tiny",
+      "directory": "models/enhr/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.enhr.s2t.bin",
+          3319896,
+          3319896,
+          "b811d67aca11e12e6bd956c1b4a1e74c6162d71e9ac259bfff415fbb90c3f666",
+          "1723072993972",
+          "b6340c24-88aa-4823-b61b-2c2043abea6f"
+        ],
+        [
+          "model",
+          "model.enhr.intgemm.alphas.bin",
+          17141051,
+          17141051,
+          "29ba32235778da3e38cfeb0d7f36eaf8dc37c961ff8651d86f7cae7e29e97d88",
+          "1723072994006",
+          "561630bf-8c05-4d18-89f0-f0d991efa32a"
+        ],
+        [
+          "vocab",
+          "vocab.enhr.spm",
+          796935,
+          796935,
+          "7b75fe5ee12743c787a393489d8810adc3ca6cefe0142e8993227dd125d224b3",
+          "1723072994003",
+          "3b64bfc9-711f-4607-a2b3-124a90b23c44"
+        ]
+      ]
+    },
+    {
+      "source": "hr",
+      "target": "en",
+      "version": "1.0",
+      "architecture": "tiny",
+      "directory": "models/hren/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.hren.s2t.bin",
+          3860080,
+          3860080,
+          "c9ef83603e41f78d41fa601ba9c7196be58518bd964bfe364f325665bc8bc7d0",
+          "1721853459225",
+          "cd4482ad-50d5-4472-a2dc-24bfb251d6c0"
+        ],
+        [
+          "model",
+          "model.hren.intgemm.alphas.bin",
+          17141051,
+          17141051,
+          "fa6c8220d3f1c41eb75b720859971dbe3acb6bf63691656c58faa4cdc28d918d",
+          "1721853459228",
+          "0d303e2f-2d9d-4db8-9081-31e496d370d8"
+        ],
+        [
+          "vocab",
+          "vocab.hren.spm",
+          796159,
+          796159,
+          "4e9cc10e8ff4a4ed64fc90b45835385690e55f49b40e8efe471597d2e3a9cd24",
+          "1721853459222",
+          "7393fcbf-e729-4d6c-8688-7c2faa4c24f7"
+        ]
+      ]
+    },
+    {
+      "source": "en",
+      "target": "hu",
+      "version": "2.1",
+      "architecture": "base-memory",
+      "directory": "models/enhu/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.enhu.s2t.bin",
+          3419024,
+          3419024,
+          "b1c9763567bfa24082fee43a9c4cc05b8ceada949fa52f6686b11f70ce481238",
+          "1788284825854",
+          "213b291c-d628-4fed-a285-0331287508ef"
+        ],
+        [
+          "model",
+          "model.enhu.intgemm.alphas.bin",
+          31561787,
+          31561787,
+          "0c42f56edca74b3f732a74c64553c47d0005b50cf095f43024601985fab5d461",
+          "1788284825827",
+          "daed5bc9-2f4d-42c9-9762-4fbedec7ca80"
+        ],
+        [
+          "vocab",
+          "vocab.enhu.spm",
+          832855,
+          832855,
+          "8c3038afc15c5a3f7bb3c6fc4c4962907632b6f6d0ce7444974504bef19ef57b",
+          "1788284825849",
+          "2ab0221b-e8b4-4784-a6bd-ee4ae4344c35"
+        ]
+      ]
+    },
+    {
+      "source": "hu",
+      "target": "en",
+      "version": "2.1",
+      "architecture": "base-memory",
+      "directory": "models/huen/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.huen.s2t.bin",
+          4847184,
+          4847184,
+          "9d701f7b9c7472ff0a02154983d67136ef50052b5955fbf32ced0eb8377d235c",
+          "1788284825833",
+          "2f3354f5-989b-496a-8d6b-96d9271675d6"
+        ],
+        [
+          "model",
+          "model.huen.intgemm.alphas.bin",
+          31561787,
+          31561787,
+          "477d9ff69eaaf692e9c87b5bad681748f56da2f81b0dd393665c90f5d6f7d55e",
+          "1788284825857",
+          "c63620be-c458-447d-8b75-1058b05837e9"
+        ],
+        [
+          "vocab",
+          "vocab.huen.spm",
+          832895,
+          832895,
+          "77f61965a24b93eef9805d32049791b05fdc351ec4b3dfb938995f947390149c",
+          "1788284825847",
+          "515afde6-549a-4d16-832b-8175323fa6aa"
+        ]
+      ]
+    },
+    {
+      "source": "en",
+      "target": "is",
+      "version": "2.0",
+      "architecture": "base-memory",
+      "directory": "models/enis/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.enis.s2t.bin",
+          3837564,
+          3837564,
+          "4927d2bed702141b4ddd8a5e7034b27fb17312fdb7e3cc5f455ccf2e2f6670e0",
+          "1758219707230",
+          "6f35502b-1f28-49dc-9cf1-dcf3994e6d64"
+        ],
+        [
+          "model",
+          "model.enis.intgemm.alphas.bin",
+          31561787,
+          31561787,
+          "459626236a49158aa555facd23e5f594e2f8416f4ebad32e0548af94c5b1ae0c",
+          "1758219707234",
+          "a08a08c5-cb35-4471-a495-29bf32042c61"
+        ],
+        [
+          "vocab",
+          "vocab.enis.spm",
+          809991,
+          809991,
+          "61b2ea10edbe4cc61e36c833cacc2f55778ed9ca860cd382729060634d4b0adb",
+          "1758219707213",
+          "47620e17-9fed-4517-99fa-09bc4f7a6885"
+        ]
+      ]
+    },
+    {
+      "source": "is",
+      "target": "en",
+      "version": "2.0",
+      "architecture": "base-memory",
+      "directory": "models/isen/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.isen.s2t.bin",
+          3951884,
+          3951884,
+          "0655d05ccaf3cd2a01f910ef542455b7b14e66d96f6c95889079b9ca1ee168cf",
+          "1758219707191",
+          "d0ff98d8-887a-4829-a2d6-9d7d25224057"
+        ],
+        [
+          "model",
+          "model.isen.intgemm.alphas.bin",
+          31561787,
+          31561787,
+          "d2c285755d37f710458f1a49db5391a123e4e41ca7bd9829dd87cc61e4907ee6",
+          "1758219707195",
+          "dd096d59-e925-4a67-92fe-ca6979a70268"
+        ],
+        [
+          "vocab",
+          "vocab.isen.spm",
+          808315,
+          808315,
+          "5c69f0c81f6198f5615ac5aad9d89eb81a46ae8ea396a9e8e274a76409d35e13",
+          "1758219707187",
+          "06ef4e6b-4686-4d63-a261-ed0b6b558d19"
+        ]
+      ]
+    },
+    {
+      "source": "en",
+      "target": "kn",
+      "version": "1.0",
+      "architecture": "tiny",
+      "directory": "models/enkn/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.enkn.s2t.bin",
+          2808304,
+          2808304,
+          "94b660f37c9c29a904b48498a7202846faaeef16f30668f356336c29cefc0f63",
+          "1752166375461",
+          "0a7d2f0c-fb32-479e-b752-43da2e3e48d8"
+        ],
+        [
+          "model",
+          "model.enkn.intgemm.alphas.bin",
+          17141051,
+          17141051,
+          "17a5ddc86e24f62c04aa15272930275812b5c1674bec50a877528680d5834d2d",
+          "1752166375465",
+          "e4718626-840b-429a-a3b3-734ada33ab78"
+        ],
+        [
+          "vocab",
+          "vocab.enkn.spm",
+          1065180,
+          1065180,
+          "1d41f1f6b67a8c29fa3aabbc7758b766bdd9acdbeec7d1277ab60c8e492c8b7a",
+          "1752166375470",
+          "dc254eda-1ce5-4ab4-966e-2b81768efc38"
+        ]
+      ]
+    },
+    {
+      "source": "kn",
+      "target": "en",
+      "version": "1.0",
+      "architecture": "tiny",
+      "directory": "models/knen/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.knen.s2t.bin",
+          4655776,
+          4655776,
+          "aa50a74f15e9ef8cf27a5b905c17037bd9d67883afde71b34c4138f9507fedfc",
+          "1752166375583",
+          "b718cf1b-0e08-4aed-83c8-395f039a770c"
+        ],
+        [
+          "model",
+          "model.knen.intgemm.alphas.bin",
+          17141051,
+          17141051,
+          "49e8d3bd794b098047f7b177d9d0e6d3e49ac798c2b75bc132149cb46c5bfbfd",
+          "1752166375592",
+          "3af9badf-cef6-471c-8c54-7ed4f148e534"
+        ],
+        [
+          "vocab",
+          "vocab.knen.spm",
+          1065636,
+          1065636,
+          "d729397a42dba5801f330927a9956527161d6e0711b59fcea7cd2e862e6f36cc",
+          "1752166375563",
+          "1a8651af-e37c-4a7f-9e4f-34304f01d96d"
+        ]
+      ]
+    },
+    {
+      "source": "en",
+      "target": "lt",
+      "version": "2.1",
+      "architecture": "base-memory",
+      "directory": "models/enlt/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.enlt.s2t.bin",
+          3421640,
+          3421640,
+          "5972c834218c7beea241dc8fe77c2e577a8d8b4eb3d3dc286d10ad890c64d374",
+          "1753213325596",
+          "64a0ba75-e37c-4315-aa1e-0b0686780c25"
+        ],
+        [
+          "model",
+          "model.enlt.intgemm.alphas.bin",
+          31561787,
+          31561787,
+          "d27c676d9d761c2abfffec83956e32b2923f3f745b56acdbd84c49d888cdc94e",
+          "1753213325566",
+          "178f5f05-704a-4b3b-8e94-9e80c52dde58"
+        ],
+        [
+          "vocab",
+          "vocab.enlt.spm",
+          806827,
+          806827,
+          "5d38fe70ff4a50368af756b715b69519c9ee064c27cbceeabc90d4e1a10f25a8",
+          "1753213325571",
+          "4c35178b-068d-4863-aecb-4effefb4647b"
+        ]
+      ]
+    },
+    {
+      "source": "lt",
+      "target": "en",
+      "version": "1.0",
+      "architecture": "tiny",
+      "directory": "models/lten/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.lten.s2t.bin",
+          4724124,
+          4724124,
+          "f687821f4074063031b7857bd61232b4ef520f3cbac5a80d59993b27bf10a032",
+          "1721853459216",
+          "fe1b4f23-1365-49d0-86f0-0e45ab243512"
+        ],
+        [
+          "model",
+          "model.lten.intgemm.alphas.bin",
+          17141051,
+          17141051,
+          "0aa4571ede6f68db2f14d2662875b4d2e6323aeccd75e3b4377ab9072a22db70",
+          "1721853459219",
+          "b770006f-13f9-451b-81e4-60e5848f973f"
+        ],
+        [
+          "vocab",
+          "vocab.lten.spm",
+          807623,
+          807623,
+          "df3c6b7e9aa74ab4cce9f4ec73a44aac80be05fcd41ae55198a92c07c5ee3109",
+          "1721853459213",
+          "6e235045-0b3c-431c-90fe-8a088538bf90"
+        ]
+      ]
+    },
+    {
+      "source": "en",
+      "target": "lv",
+      "version": "2.1",
+      "architecture": "base-memory",
+      "directory": "models/enlv/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.enlv.s2t.bin",
+          3359096,
+          3359096,
+          "d54b9bc278558444c5c25df5ae7339b73eee55cf79705f19fec672b6d55d959c",
+          "1753213325511",
+          "5aec2ff1-58c7-4a73-8e73-5a2ebdb9196b"
+        ],
+        [
+          "model",
+          "model.enlv.intgemm.alphas.bin",
+          31561787,
+          31561787,
+          "715f9f444dffa0b39e71955c28bffd30afa4cc8300a192ec8fabb766cc5ba11d",
+          "1753213325621",
+          "a3b27e51-540a-4dec-af3b-b42f50368d0f"
+        ],
+        [
+          "vocab",
+          "vocab.enlv.spm",
+          816287,
+          816287,
+          "63146b49ce46ba1283b6956e38efdd4899d1a409cad9d2b6a06cbd4e32ca0808",
+          "1753213325602",
+          "27023e7a-1315-4aba-b7b3-867609496a31"
+        ]
+      ]
+    },
+    {
+      "source": "lv",
+      "target": "en",
+      "version": "1.0",
+      "architecture": "tiny",
+      "directory": "models/lven/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.lven.s2t.bin",
+          4214476,
+          4214476,
+          "dff852d317f80169899e2e1132277cf922fa7a117b060e09a14dd19c0e1a02b8",
+          "1721853459204",
+          "50eb8a37-f299-4815-95f3-b7434935ac9c"
+        ],
+        [
+          "model",
+          "model.lven.intgemm.alphas.bin",
+          17141051,
+          17141051,
+          "7a96dd363ae9b4485aa254ddbff042223a565a20bfe5ba0ba29b94d8ded0406a",
+          "1721853459210",
+          "10e720e1-06e6-4894-af78-79ca6aa9b3a9"
+        ],
+        [
+          "vocab",
+          "vocab.lven.spm",
+          815278,
+          815278,
+          "585a265757c071f5694d1bb7e65b73f38b1d065a62cda61510fa6c54fb87d2c9",
+          "1721853459207",
+          "0b224244-aff2-4b15-b202-c71426003964"
+        ]
+      ]
+    },
+    {
+      "source": "en",
+      "target": "ml",
+      "version": "1.0",
+      "architecture": "tiny",
+      "directory": "models/enml/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.enml.s2t.bin",
+          2532960,
+          2532960,
+          "4a37286742244a130548b79823c9707bc0e56f373361e2cb56402f82e862c2b0",
+          "1752166375422",
+          "75c8287c-bbde-4d48-9c94-bfef278d0fc3"
+        ],
+        [
+          "model",
+          "model.enml.intgemm.alphas.bin",
+          17141051,
+          17141051,
+          "c461749c8315f6417104cf4df32e5063e86cb101203f9629512294c1c8ab5337",
+          "1752166375456",
+          "66b6aa42-51cb-49a9-abb5-d70b65f33861"
+        ],
+        [
+          "vocab",
+          "vocab.enml.spm",
+          1109000,
+          1109000,
+          "8282614894087e4ffab325cbdb3aeeba35677f770ef8f253c189b392fe1f4d52",
+          "1752166375426",
+          "8d838a4a-b705-4daa-907c-4f20559d31f6"
+        ]
+      ]
+    },
+    {
+      "source": "ml",
+      "target": "en",
+      "version": "1.0",
+      "architecture": "tiny",
+      "directory": "models/mlen/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.mlen.s2t.bin",
+          5017972,
+          5017972,
+          "afb882ad10c9540c12fa105e1e5418a54ec8117f11c4f17d998adf1d445e308c",
+          "1752166375597",
+          "23644467-d4c7-42e8-a4cf-189bd0d2a326"
+        ],
+        [
+          "model",
+          "model.mlen.intgemm.alphas.bin",
+          17141051,
+          17141051,
+          "5480719a5a8ac43acdf28db1c89a4d60837a475e1120ea0c4e021c4d5b7e6fd6",
+          "1752166375587",
+          "6d5c040c-f2c1-4809-951a-330cee874d1f"
+        ],
+        [
+          "vocab",
+          "vocab.mlen.spm",
+          1109047,
+          1109047,
+          "c6b2150c85a18cae437d4e7245ef29d4b3629b2c611fce812d115a59c3b80efe",
+          "1752166375578",
+          "c1aa43d3-6adc-4600-9156-86e36a75dd23"
+        ]
+      ]
+    },
+    {
+      "source": "en",
+      "target": "mr",
+      "version": "2.0",
+      "architecture": "base-memory",
+      "directory": "models/enmr/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.enmr.s2t.bin",
+          2731352,
+          2731352,
+          "5f343589941c5445e9c27ee2d5329b6da65867590a4df79c09532aeef379bca9",
+          "1787585157132",
+          "2fae9b1a-4df4-479a-98b9-714e86c3847e"
+        ],
+        [
+          "model",
+          "model.enmr.intgemm.alphas.bin",
+          31561787,
+          31561787,
+          "1520f77c2f1c703b6148e4452b376ac28aec1e63c467eedec8a986864827ce8c",
+          "1787585157122",
+          "07838b7f-0536-4c3f-8315-d68b59e31267"
+        ],
+        [
+          "vocab",
+          "vocab.enmr.spm",
+          1009700,
+          1009700,
+          "f71f279069e19a9a9317fd4fcbdffa6b2c621ee6fcaa369a92046fb7fb572735",
+          "1787585157143",
+          "c5f546d6-9229-457d-aed8-2d36f9abc6d0"
+        ]
+      ]
+    },
+    {
+      "source": "mr",
+      "target": "en",
+      "version": "2.0",
+      "architecture": "base-memory",
+      "directory": "models/mren/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.mren.s2t.bin",
+          4534544,
+          4534544,
+          "27e8cb59d07bc1043a4b61ad7e15c2ce7b4c6aedc54cfe02514b4ad606f7c649",
+          "1787585157152",
+          "14e7c8bd-9cf2-4768-93bf-834c3fdc3126"
+        ],
+        [
+          "model",
+          "model.mren.intgemm.alphas.bin",
+          31561787,
+          31561787,
+          "7e4ce4102d159b1d0154193859ee36e26232ad6b1bc656fd9de23ebf530d67b0",
+          "1787585157134",
+          "ac45fdc7-c614-4e85-a69a-decb526089e8"
+        ],
+        [
+          "vocab",
+          "vocab.mren.spm",
+          1009482,
+          1009482,
+          "1dbe32811a6f1324bfdd9a0e0fd919730044ee79b59f24b3f36f3e07c69a06ed",
+          "1787585157149",
+          "55581873-6baf-4f00-87f8-e87c904e94f9"
+        ]
+      ]
+    },
+    {
+      "source": "en",
+      "target": "ms",
+      "version": "1.0",
+      "architecture": "tiny",
+      "directory": "models/enms/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.enms.s2t.bin",
+          3936428,
+          3936428,
+          "be8fec4866c9ed2cf669adaea2e259c4c22f34838032eb0ee117c10fcb968c4c",
+          "1752166375445",
+          "9b3f1e1f-4822-40a2-a6cf-ebca23e5b286"
+        ],
+        [
+          "model",
+          "model.enms.intgemm.alphas.bin",
+          17141051,
+          17141051,
+          "3d6961462ffa711413d513624d7e6399b3560c2b0994daa73b0a45699e657af8",
+          "1752166375452",
+          "9a7f435e-7ee9-46ef-aaaa-91a1972a54df"
+        ],
+        [
+          "vocab",
+          "vocab.enms.spm",
+          802440,
+          802440,
+          "c1f182330fb8c80778da36dd6e5bde59464db2390f623ea62817081cc759695a",
+          "1752166375391",
+          "446ede20-c269-4866-9abd-7643f55883bc"
+        ]
+      ]
+    },
+    {
+      "source": "ms",
+      "target": "en",
+      "version": "1.0",
+      "architecture": "tiny",
+      "directory": "models/msen/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.msen.s2t.bin",
+          4371896,
+          4371896,
+          "1ef575be54a310eeace84c52e609f2a8c292f3c4b170376ee6ee3524c0c30316",
+          "1752166375553",
+          "7efe92e9-4d58-46d4-a137-f7fd92c5a408"
+        ],
+        [
+          "model",
+          "model.msen.intgemm.alphas.bin",
+          17141051,
+          17141051,
+          "db5c9415591f8a35c5c72046227b9c9398acade5df8afb5e6ac9f11f7d6650d5",
+          "1752166375539",
+          "2a83ca26-4472-4e52-b722-f78f90d8a3b6"
+        ],
+        [
+          "vocab",
+          "vocab.msen.spm",
+          802191,
+          802191,
+          "6db8c20803d5f9c9fff2b6c3950f5bda4a9fa14aaef1d92818f8a3d53fd850f9",
+          "1752166375558",
+          "2046c771-4cea-4846-8aca-34f4dafb1adf"
+        ]
+      ]
+    },
+    {
+      "source": "en",
+      "target": "no",
+      "version": "2.0",
+      "architecture": "tiny",
+      "directory": "models/ennb/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.ennb.s2t.bin",
+          4234572,
+          4234572,
+          "0780a1659ef460864ba92da6d58ca6f9056fb8ec8be507c189aeb25ce23e429f",
+          "1779803089510",
+          "2b4cba8d-58c6-4a21-8352-9b041654d010"
+        ],
+        [
+          "model",
+          "model.ennb.intgemm.alphas.bin",
+          17141051,
+          17141051,
+          "78429eb7f544361061c9d9ec2f0872adf30b76e4c9ef3dbaab1210a0f2aa19b5",
+          "1779803089552",
+          "58c9706b-c41c-4717-813b-a1140166c93c"
+        ],
+        [
+          "vocab",
+          "vocab.ennb.spm",
+          802190,
+          802190,
+          "cad75f2c3eccb9545b571ca32f235e6ffaae6d8a77bfa808cf8068948c421f10",
+          "1779803089547",
+          "b1c57385-f3cf-4e06-a95c-3fa639f9bdcb"
+        ]
+      ]
+    },
+    {
+      "source": "no",
+      "target": "en",
+      "version": "2.0",
+      "architecture": "tiny",
+      "directory": "models/nben/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.nben.s2t.bin",
+          4517876,
+          4517876,
+          "cc07976874c905e859918be71d3fe993c9ec8696d986db2418bb1a16ff4ea500",
+          "1779803089514",
+          "b74a4188-2902-4975-a9ca-1727443e2fc1"
+        ],
+        [
+          "model",
+          "model.nben.intgemm.alphas.bin",
+          17141051,
+          17141051,
+          "00ab7b969156f6c948be59dad4755e47a24eeb31aa39f02f1de7bce43081cc2a",
+          "1779803089637",
+          "9feb1537-4a06-4fe2-b680-186a24793b29"
+        ],
+        [
+          "vocab",
+          "vocab.nben.spm",
+          802367,
+          802367,
+          "23eb1743070efac5a447f4f72aafda69b1985af272cece85a2f0bb08e6fcdeef",
+          "1779803089631",
+          "70cbb53a-bdad-427b-835f-86aa7bae1ff9"
+        ]
+      ]
+    },
+    {
+      "source": "en",
+      "target": "ro",
+      "version": "1.0",
+      "architecture": "tiny",
+      "directory": "models/enro/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.enro.s2t.bin",
+          3739880,
+          3739880,
+          "508bce64a8bc906a99043ad2f4855b4662e06f8827c1c6a75ab83181b4f17f81",
+          "1727884789196",
+          "be02b756-7cea-4af9-b1e1-890e1a98d7c6"
+        ],
+        [
+          "model",
+          "model.enro.intgemm.alphas.bin",
+          17141051,
+          17141051,
+          "aa98c415e5beb1c5ee2f7d2508a3bbba949be223d7d9e5e1788ad0ae8598dda5",
+          "1727884789202",
+          "0af213fb-c1c3-4537-875c-0e67d04cbed5"
+        ],
+        [
+          "vocab",
+          "vocab.enro.spm",
+          801522,
+          801522,
+          "d89eedf6cbbcb30d7ed4b0b092189196ac2b010ec0c3ede33a6676b17ea1c95e",
+          "1727884789204",
+          "fb727eb1-684a-42f9-8c70-fa2155384567"
+        ]
+      ]
+    },
+    {
+      "source": "ro",
+      "target": "en",
+      "version": "1.0",
+      "architecture": "tiny",
+      "directory": "models/roen/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.roen.s2t.bin",
+          4691708,
+          4691708,
+          "d242745eadff6f345784fccf1d58046061501b28c8190ba5912a9da5f056cd2f",
+          "1723072994013",
+          "870617e8-8311-4e5e-8022-cc15c54a1b3b"
+        ],
+        [
+          "model",
+          "model.roen.intgemm.alphas.bin",
+          17141051,
+          17141051,
+          "e7542557fc6dbafacddae7b48e67fcdb07bd67b3fb55a76139edf366eca5dbdb",
+          "1723072994020",
+          "f712a981-af21-4ba9-99b7-6ba157db202f"
+        ],
+        [
+          "vocab",
+          "vocab.roen.spm",
+          800832,
+          800832,
+          "2a690fbcd1b79bc9b99c43d582252720e0900245c82ecc813c8eb05cf063fd0c",
+          "1723072994024",
+          "c69d1713-76dc-41b4-b62c-bad2a505898a"
+        ]
+      ]
+    },
+    {
+      "source": "en",
+      "target": "sk",
+      "version": "2.1",
+      "architecture": "base-memory",
+      "directory": "models/ensk/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.ensk.s2t.bin",
+          3356348,
+          3356348,
+          "f3d1aec4ee5246d6a6ee5dc7ed4c6b18f6071c7baca69bf1344aef675b95515d",
+          "1753213325612",
+          "27b35f92-25e4-4895-a939-f7bd4b2d2aa4"
+        ],
+        [
+          "model",
+          "model.ensk.intgemm.alphas.bin",
+          31561787,
+          31561787,
+          "e33af359fd58c8958104b1b74b3ea302800ccba2f125c1629e09d7f9dd9a3804",
+          "1753213325626",
+          "55546204-532a-4e2d-891b-ad6de8d279fd"
+        ],
+        [
+          "vocab",
+          "vocab.ensk.spm",
+          808888,
+          808888,
+          "cfa6a9e601d74686b117f041eb1ad9de94c34219110b67367d570a9e27026a46",
+          "1753213325607",
+          "54a6c2c5-4c01-430c-9a4b-2f469dbbd8ae"
+        ]
+      ]
+    },
+    {
+      "source": "sk",
+      "target": "en",
+      "version": "1.0",
+      "architecture": "tiny",
+      "directory": "models/sken/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.sken.s2t.bin",
+          4913324,
+          4913324,
+          "18577a7ded6b9957c948f2a384683f7ce09def42336c8141eee7ba86b79e2c8e",
+          "1721853459201",
+          "02f1bc63-de49-4148-9fbf-cd7f9b02928a"
+        ],
+        [
+          "model",
+          "model.sken.intgemm.alphas.bin",
+          17141051,
+          17141051,
+          "1686f94838ace314719e945606a09a66dafd40847dd3fd352ad3f7a969aac62f",
+          "1721853459195",
+          "5945bafa-afbb-4b67-9a79-0fdbab63d1e0"
+        ],
+        [
+          "vocab",
+          "vocab.sken.spm",
+          808082,
+          808082,
+          "7d25655bd15f34d77db5d2cb96a51c7943c5528f37f83b677a09bb0ea4e4f59b",
+          "1721853459198",
+          "5ef227b2-1790-46e7-a8e6-fab7d31ed314"
+        ]
+      ]
+    },
+    {
+      "source": "en",
+      "target": "sl",
+      "version": "2.1",
+      "architecture": "base-memory",
+      "directory": "models/ensl/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.ensl.s2t.bin",
+          3428300,
+          3428300,
+          "2190798297bc12505f917189defcf451ab5bd2e815bc05df244dc291dc2ae63b",
+          "1753213325577",
+          "c1d14c9a-bf4c-4e7d-b6d1-e4b622d3cdb5"
+        ],
+        [
+          "model",
+          "model.ensl.intgemm.alphas.bin",
+          31561787,
+          31561787,
+          "a34fc5cc2f52733f64e37f8512cf1ddc4723c08a7a1a59d01fc2b6e641fc2280",
+          "1753213325645",
+          "9646e90e-3c0d-48b8-a37d-5ff8aae76a45"
+        ],
+        [
+          "vocab",
+          "vocab.ensl.spm",
+          803212,
+          803212,
+          "7cd295383c46824c05a05db76b543d3595f2516537dd22b77190a45c8919224d",
+          "1753213325560",
+          "9b73c465-1a58-4db3-9e8e-ee7686e53031"
+        ]
+      ]
+    },
+    {
+      "source": "sl",
+      "target": "en",
+      "version": "2.1",
+      "architecture": "base-memory",
+      "directory": "models/slen/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.slen.s2t.bin",
+          4320484,
+          4320484,
+          "f456a49e437ccb4a547e4b51480e29c8b83f11e26a3713af35b078cd4dd255cc",
+          "1753213325631",
+          "f3bfd6dc-c3b4-47c2-b8c4-f5f906ab4eef"
+        ],
+        [
+          "model",
+          "model.slen.intgemm.alphas.bin",
+          31561787,
+          31561787,
+          "9d15df58b60048366de4f7b6e727157ffdaea3a0fd1c1759ce232b057e2f991c",
+          "1753213325650",
+          "2fa8bb2b-c325-47ba-b306-65fc1e5ac291"
+        ],
+        [
+          "vocab",
+          "vocab.slen.spm",
+          803078,
+          803078,
+          "54ed331d3435e2bdc5b02462180197b77631f466fc0e61897b5469449857dd2b",
+          "1753213325640",
+          "574fb6b7-6092-4c3d-85fe-1703ea1d3868"
+        ]
+      ]
+    },
+    {
+      "source": "en",
+      "target": "sq",
+      "version": "2.0",
+      "architecture": "tiny",
+      "directory": "models/ensq/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.ensq.s2t.bin",
+          3303648,
+          3303648,
+          "c901d1f5910315e0791720fa6f1275d79565e59d85013cf66b2f98cd9ba58ce1",
+          "1791321446673",
+          "4873da54-ad1c-4667-a916-1781a0824ea9"
+        ],
+        [
+          "model",
+          "model.ensq.intgemm.alphas.bin",
+          17141051,
+          17141051,
+          "8a90d17ab2798509e639e544caa1d577f7cf87c31b9ab7e53890c8d1d59b6eee",
+          "1791321446680",
+          "2f245b76-ac9c-4b19-ad91-b6dc5d352cea"
+        ],
+        [
+          "vocab",
+          "vocab.ensq.spm",
+          820048,
+          820048,
+          "f27814dffca6102255ed7a338f2a83c16905a07e09444016187c768aaf9ac7b6",
+          "1791321446678",
+          "3c39f44e-f638-441a-a759-fe1fa0044a91"
+        ]
+      ]
+    },
+    {
+      "source": "sq",
+      "target": "en",
+      "version": "1.0",
+      "architecture": "tiny",
+      "directory": "models/sqen/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.sqen.s2t.bin",
+          4256516,
+          4256516,
+          "b2f51df0bc14b9f89a29d39652a80167ef413eb1579957ecea825cb0a7575c60",
+          "1752166375498",
+          "8428a841-2a5a-4cd0-bb53-408cbe0552ab"
+        ],
+        [
+          "model",
+          "model.sqen.intgemm.alphas.bin",
+          17141051,
+          17141051,
+          "4b0ce319e7c8f7e1836ce18cb6522c83268e8cff54f2a7f5dcef270250a44475",
+          "1752166375544",
+          "b83bc01d-68e9-49cf-a579-268a0b8d1786"
+        ],
+        [
+          "vocab",
+          "vocab.sqen.spm",
+          820200,
+          820200,
+          "6b7ce057b54ed983eb47087254ea8673e20a857739fc5b57874c80c3301bb91d",
+          "1752166375534",
+          "6b4e41ac-511a-4b27-a164-3d95ca67536c"
+        ]
+      ]
+    },
+    {
+      "source": "en",
+      "target": "sr",
+      "version": "2.0",
+      "architecture": "base-memory",
+      "directory": "models/ensr/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.ensr.s2t.bin",
+          2542096,
+          2542096,
+          "b2ae22b4d7bc4295d25b8a55559ebbdbd8f728bc8de5c3d6f110bd44ce7d8962",
+          "1779803089499",
+          "e24992f7-ee9c-4966-9a9e-01f432e76323"
+        ],
+        [
+          "model",
+          "model.ensr.intgemm.alphas.bin",
+          31561787,
+          31561787,
+          "d26e1c5a01f917c38ccda17d1bf116024ac4d988105e1bbf70bc5e8f9191c57a",
+          "1779803089447",
+          "a80412e9-fa33-4c4d-9bd8-b3a1f5896acc"
+        ],
+        [
+          "vocab",
+          "vocab.ensr.spm",
+          922599,
+          922599,
+          "7f54ba1554b7b1a89299a0ec5950535432f062b50a5f8c9bcd664a2444fa882a",
+          "1779803089558",
+          "6dc4626d-ca16-4fb5-a935-28e13eee3f98"
+        ]
+      ]
+    },
+    {
+      "source": "sr",
+      "target": "en",
+      "version": "1.0",
+      "architecture": "tiny",
+      "directory": "models/sren/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.sren.s2t.bin",
+          4628048,
+          4628048,
+          "476d9731a1fd44811466abf2292523f11eaad57f0fb7a5cd30391e7720c7071a",
+          "1721853459192",
+          "2bbde81e-6bf8-43aa-9194-e99442b91270"
+        ],
+        [
+          "model",
+          "model.sren.intgemm.alphas.bin",
+          17141051,
+          17141051,
+          "99c44e9690a7ed2c1f13468765c3b1db2b8a8ae739980e4056d45dca613a1966",
+          "1721853459189",
+          "79cf92f8-ea3e-479a-8dd7-062f83a78b84"
+        ],
+        [
+          "vocab",
+          "vocab.sren.spm",
+          822509,
+          822509,
+          "5cdbad076c8f5b11e3342f5011e9f56f22558523ca82aec9bab621ddc7614bdc",
+          "1721853459186",
+          "a267627b-251e-4e32-a28c-2afda3c70434"
+        ]
+      ]
+    },
+    {
+      "source": "en",
+      "target": "sv",
+      "version": "1.0",
+      "architecture": "tiny",
+      "directory": "models/ensv/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.ensv.s2t.bin",
+          3948180,
+          3948180,
+          "5761c39887a0e0cd3dd38d22cadc31cecd2a43b0514c4bba96b426736e7fd72d",
+          "1726165133277",
+          "492b71a8-497d-4ca4-a5b0-dd3fb7eec8b2"
+        ],
+        [
+          "model",
+          "model.ensv.intgemm.alphas.bin",
+          17141051,
+          17141051,
+          "65ea0db8e658435846f297384face62dbf1804cfc92de8388b0e368e6ecc25a7",
+          "1726165133284",
+          "5a6fdc1f-bae9-463f-baaa-5df4a1dee1d7"
+        ],
+        [
+          "vocab",
+          "vocab.ensv.spm",
+          793868,
+          793868,
+          "ff7e366ff4228107e58d76ca348e7dea2eb325452363d68e0047e97fb483e40e",
+          "1726165133274",
+          "ec7ea51c-b4ae-4c5c-95ac-bed7797e91d1"
+        ]
+      ]
+    },
+    {
+      "source": "sv",
+      "target": "en",
+      "version": "1.0",
+      "architecture": "tiny",
+      "directory": "models/sven/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.sven.s2t.bin",
+          4645680,
+          4645680,
+          "1c4640765e806d905cdc4f51158f6f869c78709b9e8a43070877965fa13c160e",
+          "1726165133271",
+          "7f87cbcf-4690-4f37-be85-e5dcdf7eddb3"
+        ],
+        [
+          "model",
+          "model.sven.intgemm.alphas.bin",
+          17141051,
+          17141051,
+          "92d79e2725718b84aed486473bdfcbe6bba3e7094922d4bead8a121cfa346372",
+          "1726165133287",
+          "bebc8fe3-eb60-4067-8942-1560e7c87e00"
+        ],
+        [
+          "vocab",
+          "vocab.sven.spm",
+          793049,
+          793049,
+          "93427195fac4125722ed778707478ef78cb77b3fdf1ed5b93bee9fd36e30a8ec",
+          "1726165133281",
+          "26d89c87-986a-4eb1-b26d-3b818b6d1ec7"
+        ]
+      ]
+    },
+    {
+      "source": "en",
+      "target": "ta",
+      "version": "2.0",
+      "architecture": "base-memory",
+      "directory": "models/enta/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.enta.s2t.bin",
+          2746824,
+          2746824,
+          "3a40b2175a114f3ca0ee5501c12e9636ef46f282304b041001f282baf4a5bc6f",
+          "1784133232610",
+          "f9961af7-9710-4cba-a799-a3f08d8ebbaf"
+        ],
+        [
+          "model",
+          "model.enta.intgemm.alphas.bin",
+          31561787,
+          31561787,
+          "83266ea604611756d1c3c358d7bed1fdf79a646c1f701b42c1db501c237c0f3b",
+          "1784133232615",
+          "7019230f-6fcc-43eb-b800-ef36471354ae"
+        ],
+        [
+          "vocab",
+          "vocab.enta.spm",
+          1097357,
+          1097357,
+          "c4fd3cbcec4e7c8a80b7c0656092fb482b9f266b1e8c6cb171f81af394f0f899",
+          "1784133232612",
+          "b4aaebba-4117-45f2-8acd-45a665cb0308"
+        ]
+      ]
+    },
+    {
+      "source": "ta",
+      "target": "en",
+      "version": "2.0",
+      "architecture": "base-memory",
+      "directory": "models/taen/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.taen.s2t.bin",
+          4940884,
+          4940884,
+          "2eb77117d9997984fe700c386126865a6ca951fcfb78b3c29b2921a6a770d63a",
+          "1784133232620",
+          "c8ee9a68-ac2d-4a2f-89c3-8f93c8537f37"
+        ],
+        [
+          "model",
+          "model.taen.intgemm.alphas.bin",
+          31561787,
+          31561787,
+          "5413fca6c35cd9c50157df1ebd425d6ca02713bfedc1ba7e5fb3050a437b13b6",
+          "1784133232618",
+          "f0e86729-368b-429c-b36e-c694bff13b11"
+        ],
+        [
+          "vocab",
+          "vocab.taen.spm",
+          1104678,
+          1104678,
+          "5ce5f840335d9cbbbd76ef160ee2566ebe239d820d66a827996f40dd01467a92",
+          "1784133232607",
+          "dd913371-ad2b-4faf-bd87-6603acbe5b93"
+        ]
+      ]
+    },
+    {
+      "source": "en",
+      "target": "te",
+      "version": "1.0",
+      "architecture": "tiny",
+      "directory": "models/ente/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.ente.s2t.bin",
+          2832156,
+          2832156,
+          "ea44d146f6b4614586654d91d7b677ee617e2367be2eccd72e81aa0fa359b92c",
+          "1752166375404",
+          "d08faeee-f46a-4d23-847b-6e3ea2075e90"
+        ],
+        [
+          "model",
+          "model.ente.intgemm.alphas.bin",
+          17141051,
+          17141051,
+          "a3fee2fcd39df975da28666c536adff60147dce59062fca6097bb42fb2a52500",
+          "1752166375417",
+          "33746abc-3507-491f-9dde-9b8592ba71ae"
+        ],
+        [
+          "vocab",
+          "vocab.ente.spm",
+          1056424,
+          1056424,
+          "41d0828d103a07e0608c604102ba4418fcb06e82b3742c1abc6d3ec343673e93",
+          "1752166375382",
+          "1ecbe8b9-0406-43c7-8010-5bb443ed3009"
+        ]
+      ]
+    },
+    {
+      "source": "te",
+      "target": "en",
+      "version": "1.0",
+      "architecture": "tiny",
+      "directory": "models/teen/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.teen.s2t.bin",
+          4815756,
+          4815756,
+          "5df84ca17e4cc76a73ef7d93f94f53a89f37a11a456f2b6373ff19c4ce4ef964",
+          "1752166375549",
+          "08e51b70-b01d-485a-9847-d0dddfa8e881"
+        ],
+        [
+          "model",
+          "model.teen.intgemm.alphas.bin",
+          17141051,
+          17141051,
+          "e2ec7b13ba6148eba309244ee17dc935f1b71e95bbf57154216f6247877abb7e",
+          "1752166375530",
+          "a7b7176e-6180-4407-8c27-545d26249deb"
+        ],
+        [
+          "vocab",
+          "vocab.teen.spm",
+          1056197,
+          1056197,
+          "dd57e1d68316ae32f9ba3f77223f317ce39cd1ef72e69e6b06b7c1d1ba954052",
+          "1752166375489",
+          "995d4642-45c0-4ac9-b5e0-9f1fcd922c14"
+        ]
+      ]
+    },
+    {
+      "source": "en",
+      "target": "uk",
+      "version": "2.2",
+      "architecture": "base-memory",
+      "directory": "models/enuk/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.enuk.s2t.bin",
+          3054364,
+          3054364,
+          "dbfd4f8dc95da9c575164f7fc95ef00a2fb5f7d9f51b656559f99eeebdb57c87",
+          "1758219707238",
+          "6f503132-0995-4164-9dc6-da8ec150710c"
+        ],
+        [
+          "model",
+          "model.enuk.intgemm.alphas.bin",
+          31561787,
+          31561787,
+          "ed8bb4a811e1c45a259e91052080d25e5c8b4e2df0e59cb1521c04a57855ef97",
+          "1758219707200",
+          "4f541358-d119-49cc-b6a6-8dbb80670349"
+        ],
+        [
+          "vocab",
+          "vocab.enuk.spm",
+          922077,
+          922077,
+          "4dd6a91feff71e745395dcc0d52f885848ca0d843d5f70628ca51b3be1b70b45",
+          "1758219707273",
+          "7c2407e4-f84f-480a-852c-c3cb8bfb8ffa"
+        ]
+      ]
+    },
+    {
+      "source": "uk",
+      "target": "en",
+      "version": "1.1",
+      "architecture": "tiny",
+      "directory": "models/uken/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.uken.s2t.bin",
+          3914120,
+          3914120,
+          "32b5e0df493671a223cb5cb32430181cbb7fe6b5562c91dbc3d35410d37e5ff6",
+          "1726163060151",
+          "0cc89793-3440-4dfa-9c66-4e49f998282b"
+        ],
+        [
+          "model",
+          "model.uken.intgemm.alphas.bin",
+          17141051,
+          17141051,
+          "2e7b8bc9d2569d8b4ae244e964cdc343a0aa3735cc83ecb664be84a37cb45f48",
+          "1726163060174",
+          "18ff9ae6-fb2d-45ae-ae81-0cb5aa47f896"
+        ],
+        [
+          "vocab",
+          "vocab.uken.spm",
+          886410,
+          886410,
+          "8b51480dfc4ca2d7a08d2bfdaa9e57353ca97e6cf3d5f9aba4c0179d3665bfc0",
+          "1726163060141",
+          "d70faa98-5086-4e90-b984-98b0df66e294"
+        ]
+      ]
+    },
+    {
+      "source": "en",
+      "target": "ur",
+      "version": "2.0",
+      "architecture": "base-memory",
+      "directory": "models/enur/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.enur.s2t.bin",
+          3067772,
+          3067772,
+          "64fb95c1f2c782cc76227b5d3a09e08cb30fea7b14a27aad69b929ad25f24401",
+          "1787585157146",
+          "2e99b5c4-0265-4e75-bc86-10611e9638e4"
+        ],
+        [
+          "model",
+          "model.enur.intgemm.alphas.bin",
+          31561787,
+          31561787,
+          "0c29a5776a42ccb68f7969f41e64c0cd7a16ff00a5bfed0ed2809039febc202e",
+          "1787585157137",
+          "396ed26c-84a7-470d-92d3-88c3bcd03788"
+        ],
+        [
+          "vocab",
+          "vocab.enur.spm",
+          842549,
+          842549,
+          "24be4dacbcb080e4dba5cd025fbb90113de346dcb49930520f49fed484ac2d1f",
+          "1787585157140",
+          "9800133e-bfe1-42b7-95ad-b1f0cc530aab"
+        ]
+      ]
+    },
+    {
+      "source": "ur",
+      "target": "en",
+      "version": "2.1",
+      "architecture": "base-memory",
+      "directory": "models/uren/exported/",
+      "files": [
+        [
+          "lex",
+          "lex.50.50.uren.s2t.bin",
+          3518528,
+          3518528,
+          "afe891a57dc54974e322fc30feda41f32b5d7d2697a03bfc649dac5e079ae81e",
+          "1788284825860",
+          "7c19cc5a-014a-49e5-930a-7aeeef0267ec"
+        ],
+        [
+          "model",
+          "model.uren.intgemm.alphas.bin",
+          31561787,
+          31561787,
+          "4915518d1699fb72c390603605d3ead9fb87a8c2f70092089a27df22a7c540d0",
+          "1788284825862",
+          "c80e0e9e-11b8-490e-ac35-885ebd75bf48"
+        ],
+        [
+          "vocab",
+          "vocab.uren.spm",
+          843115,
+          843115,
+          "48304e0f0e30cd69a0d50f0fc61ba6ac2d75f86bab70d7ee59f7af14099e2e28",
+          "1788284825841",
+          "71d7ac59-e756-455f-aaa7-e09b5843a52f"
         ]
       ]
     }

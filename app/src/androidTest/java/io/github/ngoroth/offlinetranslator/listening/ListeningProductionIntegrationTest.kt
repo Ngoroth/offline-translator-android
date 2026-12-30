@@ -28,16 +28,15 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.ngoroth.offlinetranslator.R
 import io.github.ngoroth.offlinetranslator.conversation.ConversationProofFixtures
+import io.github.ngoroth.offlinetranslator.conversation.ConversationReplay
 import io.github.ngoroth.offlinetranslator.core.*
 import io.github.ngoroth.offlinetranslator.runtime.AppRuntime
 import io.github.ngoroth.offlinetranslator.runtime.ListeningCaptureRequest
 import io.github.ngoroth.offlinetranslator.runtime.ListeningSelection
 import io.github.ngoroth.offlinetranslator.runtime.ListeningRuntimeOwner
 import io.github.ngoroth.offlinetranslator.runtime.ListeningTranslationLease
-import io.github.ngoroth.offlinetranslator.runtime.RecognitionSelection
 import io.github.ngoroth.offlinetranslator.runtime.requireNoNetworks
-import io.github.ngoroth.offlinetranslator.sherpa.*
-import io.github.ngoroth.offlinetranslator.speech.AndroidRecognitionServices
+import io.github.ngoroth.offlinetranslator.tinyasr.*
 import io.github.ngoroth.offlinetranslator.speechmodels.SpeechModelStore
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
@@ -86,7 +85,6 @@ class ListeningProductionIntegrationTest {
         val settings = runBlocking { runtime.settings.current() }
         assertEquals(if (lecture) pair else pair.reverse(), settings.listeningLanguagePair)
         assertEquals("tencent", settings.translationEngineId)
-        assertEquals(SpeechRecognitionBackend.WHISPER, settings.speechRecognitionBackend)
         val network = context.getSystemService(ConnectivityManager::class.java)
         assertNull(network.activeNetwork)
         var capture: PacedCapture? = null
@@ -95,7 +93,7 @@ class ListeningProductionIntegrationTest {
         compose.setContent {
             if (mounted) CompositionLocalProvider(LocalListeningRenderObserver provides render) {
                 MaterialTheme {
-                    ListeningRoute(runtime, ListeningCaptureRequest.Segmented { store, config ->
+                    ListeningRoute(runtime, ListeningCaptureRequest { store, config ->
                         PacedCapture(store, config, trace, earlyBoundaries = true, adaptive = early).also { capture = it }
                     }, null, true, { mounted }, {}, {}) { selected, factory, fresh ->
                         runtime.createListeningOwner(selected, factory, fresh, trace::observe, trace::observe)
@@ -108,7 +106,7 @@ class ListeningProductionIntegrationTest {
         try {
             awaitDrained()
             val active = requireNotNull(owner)
-            val version = requireNotNull(active.translation.artifactUpdate?.state?.value?.activeProvider).sdkVersion
+            val version = runtime.registry.descriptors.single { it.id == settings.translationEngineId }.sdkVersion
             assertTrue(version.contains("Hy-MT3-1.8B Q4_K_M 4c4370b3"))
             trace.record("prepared", "version" to version, "early" to early, "sha256" to hash)
             action.performClick()
@@ -151,7 +149,7 @@ class ListeningProductionIntegrationTest {
         var mounted by mutableStateOf(true)
         compose.setContent {
             if (mounted) MaterialTheme {
-                ListeningRoute(runtime, ListeningCaptureRequest.Segmented { store, config -> PacedCapture(store, config).also { capture = it } },
+                ListeningRoute(runtime, ListeningCaptureRequest { store, config -> PacedCapture(store, config).also { capture = it } },
                     null, true, { mounted }, {}, {})
             }
         }
@@ -174,173 +172,34 @@ class ListeningProductionIntegrationTest {
         }
     }
 
-    @Test fun whisperForcedSilenceSeamAndOrderedAisleTail() = shortWhisper(flushOnly = false)
-    @Test fun whisperImmediateStopRetainsPostCheckpointVoice() = shortWhisper(flushOnly = true)
-    @Test fun qualifiedSystemTranslatesWhileAcceptingAndDrainsAisle() = exercise(SpeechRecognitionBackend.SYSTEM_OFFLINE, immediate = false)
-    @Test fun whisperStreamPerformance() = streamPerformance()
-    @Test fun whisperStreamLecture() = streamPerformance(lecture = true)
+    @Test fun tinyAsrForcedSilenceSeamAndOrderedAisleTail() = shortTinyAsr(flushOnly = false)
+    @Test fun tinyAsrImmediateStopRetainsPostCheckpointVoice() = shortTinyAsr(flushOnly = true)
     @Test fun earlyBoundaryLecture() = streamPerformance(lecture = true, earlyBoundaries = true)
     @Test fun earlyBoundaryHoldout() = streamPerformance(lecture = true, earlyBoundaries = true, holdout = true)
 
-    @Test fun whisperStreamFirstWindowRecoversAndStopDrains() {
-        val pcm = draftPcm()
-        val network = context.getSystemService(ConnectivityManager::class.java)
-        assertNull(network.activeNetwork)
-        assertTrue(network.allNetworks.isEmpty())
-        assertEquals(PackageManager.PERMISSION_GRANTED, context.checkSelfPermission(Manifest.permission.RECORD_AUDIO))
-        assertSilent()
+    private fun shortTinyAsr(flushOnly: Boolean, evict: Boolean = false) {
+        val trace = DraftPerformanceEvidence(File(context.filesDir, "listening-proof/tinyasr-short-$flushOnly.jsonl"))
         val selected = runBlocking { runtime.settings.current() }
-        assertEquals(pair, selected.listeningLanguagePair)
-        assertEquals(SpeechRecognitionBackend.WHISPER, selected.speechRecognitionBackend)
-        assertEquals("vad-silero-6.2.2", selected.vadModelId)
-        assertEquals(700, selected.vadMinSilenceMs)
-        val modelId = requireNotNull(RecognitionSelection.forBackend(selected.speechRecognitionBackend).modelId)
-        assertEquals("asr-whisper-small-multilingual-int8", modelId)
-        assertEquals("tencent", selected.translationEngineId)
-        assertTrue(selected.translationSetupComplete)
-
-        val activeTrace = java.util.concurrent.atomic.AtomicReference<DraftPerformanceEvidence>()
-        val capture = java.util.concurrent.atomic.AtomicReference<PacedStream>()
-        val windows = java.util.concurrent.CopyOnWriteArrayList<Map<String, Any>>()
-        val agreements = java.util.concurrent.CopyOnWriteArrayList<Map<String, Any>>()
-        val closures = java.util.concurrent.CopyOnWriteArrayList<Map<String, Any>>()
-        val failures = java.util.concurrent.CopyOnWriteArrayList<String>()
-        var mounted by mutableStateOf(true)
-        var owner: ListeningRuntimeOwner? = null
-        compose.setContent {
-            if (mounted) MaterialTheme {
-                val observer = ListeningStreamObserver { event, fields ->
-                    activeTrace.get().record(event, *fields.toList().toTypedArray())
-                    when (event) {
-                        "window" -> windows.add(fields)
-                        "agreement" -> agreements.add(fields)
-                        "closure" -> closures.add(fields)
-                        "windowRejected", "streamRejected", "audioGap" -> failures.add(event)
-                        else -> Unit
-                    }
-                }
-                ListeningRoute(runtime, ListeningCaptureRequest.Rolling(pair, modelId, observer) { store, config ->
-                    SherpaSpeechCaptureEngine(context, store, config.vadModelId, config.vadMinSilenceMs,
-                        listening = true, whisperDirection = config.pair, whisperModelId = requireNotNull(config.modelId),
-                        streamObserver = config.observer, openPcm = {
-                            PacedStream(activeTrace.get()).also { it.begin(); capture.set(it) }
-                        })
-                }, null, true, { mounted }, {}, {}) { settings, factory, fresh ->
-                    runtime.createListeningOwner(settings, factory, fresh).also { owner = it }
-                }
-            }
-        }
-        val englishCue = Regex(
-            """\bwait\b[^.!?]*\bplatform\s*(?:6|six)\b[^.!?]*\b(?:do\s+not|don['’]t|never)\s+board\b[^.!?]*\bplatform\s*(?:4|four)\b""",
-            RegexOption.IGNORE_CASE)
-        val russianCue = Regex(
-            """\b(?:ждите|ожидайте|подождите|ожидать)\b[^.!?]*(?:(?:платформ\p{L}*|перрон\p{L}*|пут\p{L}*)\s*(?:№\s*)?6|(?:6[-–]?\p{L}*|шест\p{L}*)\s+(?:платформ\p{L}*|перрон\p{L}*|пут\p{L}*))[^.!?]*\bне\s+(?:садитесь|садиться|производите\s+посадку|заходите|входите|входить|сесть|нужно\s+садиться)\b[^.!?]*(?:(?:платформ\p{L}*|перрон\p{L}*|пут\p{L}*)\s*(?:№\s*)?4|(?:4[-–]?\p{L}*|четв[её]рт\p{L}*)\s+(?:платформ\p{L}*|перрон\p{L}*|пут\p{L}*))""",
-            RegexOption.IGNORE_CASE)
-        try {
-            compose.waitUntil(300_000) {
-                compose.onAllNodes(hasTestTag("listening_action") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
-            }
-            val activeOwner = requireNotNull(owner)
-            val provider = requireNotNull(activeOwner.translation.artifactUpdate?.state?.value?.activeProvider)
-            assertTrue(provider.sdkVersion.contains("Hy-MT3-1.8B Q4_K_M 4c4370b3"))
-            for (growth in listOf(true, false)) {
-                val variant = if (growth) "growth" else "immediate-stop"
-                val trace = DraftPerformanceEvidence(File(context.filesDir, "listening-proof/whisper-first-window-$variant.jsonl"))
-                activeTrace.set(trace)
-                windows.clear(); agreements.clear(); closures.clear(); failures.clear()
-                trace.record("setup", "variant" to variant, "fixtureSha256" to DRAFT_WAV_SHA256,
-                    "marksSha256" to DRAFT_MARKS_SHA256, "translator" to provider.sdkVersion,
-                    "source" to pair.source.value, "target" to pair.target.value, "silenceMs" to selected.vadMinSilenceMs)
-                try {
-                    action.performClick()
-                    val pipeline = activeOwner.pipeline
-                    compose.waitUntil(180_000) { pipeline.state.value.captureActive }
-                    val input = requireNotNull(capture.get())
-                    var offset = 0
-                    fun feedTo(end: Int) {
-                        input.resumePacing()
-                        while (offset < end) {
-                            val edge = DRAFT_CUE_ENDS.firstOrNull { it in (offset + 1)..end } ?: end
-                            // Keep full packets nearest the checkpoint so only its last packet can cross the decode tick.
-                            val count = (edge - offset) % 512
-                            val n = if (count == 0) 512 else count
-                            input.feed(pcm, offset, n)
-                            offset += n
-                        }
-                    }
-                    val checkpoints = if (growth) listOf(48_640, 72_857, 96_921) else listOf(48_640)
-                    for ((index, end) in checkpoints.withIndex()) {
-                        feedTo(end)
-                        compose.waitUntil(15_000) { agreements.size > index || failures.isNotEmpty() }
-                        assertTrue(failures.toString(), failures.isEmpty())
-                        assertEquals(end.toLong(), agreements[index].getValue("covered"))
-                    }
-                    assertEquals(checkpoints.map(Int::toLong), windows.map { it.getValue("endSample") })
-                    assertTrue(windows.all { it["endpoint"] == false && it["tokenTimestamps"] == false })
-                    if (growth) {
-                        val last = agreements.last().getValue("settled") as Long
-                        assertTrue(last > (windows.first().getValue("startSample") as Long))
-                        if (windows.any { it["degradation"] != "NONE" }) {
-                            assertTrue((windows.last().getValue("alignedCount") as Int) > 0)
-                        }
-                    } else feedTo(67_737)
-                    trace.record("stopRequested", "acceptedSamples" to input.accepted)
-                    action.performClick()
-                    awaitDrained()
-                    val state = pipeline.state.value
-                    trace.record("finished", "state" to trace.state(state))
-                    assertTrue(failures.toString(), failures.isEmpty())
-                    assertEquals(offset.toLong(), input.accepted)
-                    assertFalse(input.open)
-                    assertNull(state.error)
-                    assertEquals(0, state.droppedSegments)
-                    assertFalse(state.queueOverflow)
-                    assertEquals(offset.toLong(), closures.last().getValue("endSample"))
-                    val liveEnds = windows.filter { it["endpoint"] == false }.map { it.getValue("endSample") }
-                    assertEquals(checkpoints.map(Int::toLong), liveEnds)
-                    if (!growth) assertEquals(listOf(67_737L),
-                        windows.filter { it["endpoint"] == true }.map { it.getValue("endSample") })
-                    val closedText = closures.map { it.getValue("text").toString() }.filter(String::isNotBlank)
-                    assertEquals(closedText, state.transcripts.map { it.original })
-                    assertTrue(state.transcripts.all { it.status == SpeechTranscriptStatus.COMPLETE })
-                    assertEquals(1, closedText.sumOf { englishCue.findAll(it).count() })
-                    assertEquals(1, state.transcripts.sumOf { russianCue.findAll(it.translation.orEmpty()).count() })
-                    assertTrue(englishCue.containsMatchIn(closedText.first()))
-                    assertTrue(russianCue.containsMatchIn(state.transcripts.first().translation.orEmpty()))
-                    assertSilent()
-                    assertNull(network.activeNetwork)
-                    assertTrue(network.allNetworks.isEmpty())
-                } finally { trace.write() }
-            }
-        } finally {
-            compose.runOnIdle { mounted = false }
-            runBlocking { runtime.closeAndJoin() }
-        }
-    }
-
-    private fun shortWhisper(flushOnly: Boolean, evict: Boolean = false) {
-        val trace = DraftPerformanceEvidence(File(context.filesDir, "listening-proof/whisper-short-$flushOnly.jsonl"))
+        check(selected.listeningLanguagePair == pair && selected.translationSetupComplete) { "Prepare English to Russian first" }
         val closures = java.util.concurrent.CopyOnWriteArrayList<String>()
         var mounted by mutableStateOf(true)
         var source: PacedStream? = null
         var owner: ListeningRuntimeOwner? = null
         compose.setContent {
             if (mounted) MaterialTheme {
-                val observer = ListeningStreamObserver { event, fields ->
-                    trace.record(event, *fields.toList().toTypedArray())
-                    if (event == "closure" && fields.getValue("text").toString().isNotBlank()) {
-                        closures += fields.getValue("text").toString()
-                    }
-                }
-                ListeningRoute(runtime, ListeningCaptureRequest.Rolling(pair, WhisperConversationRecognitionEngine.MODEL_ID, observer) { store, config ->
+                ListeningRoute(runtime, ListeningCaptureRequest { _, config ->
                     val paced = PacedStream(trace)
                     source = paced
-                    SherpaSpeechCaptureEngine(context, store, config.vadModelId, config.vadMinSilenceMs,
-                        listening = true, whisperDirection = config.pair, openPcm = { paced.also { it.begin() } },
-                        whisperModelId = requireNotNull(config.modelId), streamObserver = config.observer)
+                    TinyAsrSpeechCaptureEngine(context, config.vadMinSilenceMs,
+                        listening = true, openPcm = { paced.also { it.begin() } })
                 }, null, true, { mounted }, {}, {}) { settings, factory, fresh ->
-                    check(settings.speechRecognitionBackend == SpeechRecognitionBackend.WHISPER)
-                    runtime.createListeningOwner(settings, factory, fresh).also { owner = it }
+                    runtime.createListeningOwner(settings, factory, fresh, observeRecognition = { real ->
+                        object : ConversationRecognitionEngine by real {
+                            override suspend fun recognize(segment: SpeechSegment) = real.recognize(segment).also {
+                                closures += it.text
+                            }
+                        }
+                    }).also { owner = it }
                 }
             }
         }
@@ -386,7 +245,7 @@ class ListeningProductionIntegrationTest {
             assertEquals(closures.toList(), rows.map { it.original })
             assertTrue(rows.all { it.status == SpeechTranscriptStatus.COMPLETE })
             val visible = visibleTranslations()
-            assertEquals("The final aisle instruction must be visible exactly once", 1, visible.count(::aisleSeven))
+            assertEquals("Expected one aisle seven instruction: $closures -> $visible", 1, visible.count(::aisleSeven))
             assertTrue(aisleSeven(visible.first()))
             if (!flushOnly) assertTrue(visible.any { meaningful(it, true) })
             assertFalse(input.open)
@@ -401,8 +260,8 @@ class ListeningProductionIntegrationTest {
         val variant = when {
             holdout -> "early-holdout"
             earlyBoundaries -> "early-lecture"
-            lecture -> "whisper-lecture"
-            else -> "whisper-stream"
+            lecture -> "tinyasr-lecture"
+            else -> "tinyasr-stream"
         }
         val cueEnds = when {
             holdout -> intArrayOf(519976, 1036113, 1497038, 1961352, 2416316, 2907141, 3390150, 3832814, 4316448, 4796188)
@@ -419,7 +278,6 @@ class ListeningProductionIntegrationTest {
         val render = DraftRenderEvidence(trace)
         var mounted by mutableStateOf(true)
         var owner: ListeningRuntimeOwner? = null
-        var capture: PacedStream? = null
         var segmentedCapture: PacedCapture? = null
         var contentInstalled = false
         var producer: FutureTask<Unit>? = null
@@ -454,7 +312,7 @@ class ListeningProductionIntegrationTest {
                 trace.record("observationHole", "afterNs" to after, "beforeNs" to end, "phase" to phase)
             }
             trace.record("inspection", "phase" to phase, "startNs" to start, "endNs" to end,
-                "acceptedSamples" to (segmentedCapture?.accepted ?: capture?.accepted ?: 0L), "pipeline" to trace.state(state), "view" to view,
+                "acceptedSamples" to (segmentedCapture?.accepted ?: 0L), "pipeline" to trace.state(state), "view" to view,
                 "continuityRun" to observation.run)
         }
         trace.record("setup", "variant" to variant, "fixtureSha256" to wavSha,
@@ -475,30 +333,19 @@ class ListeningProductionIntegrationTest {
             assertTrue(audio.activePlaybackConfigurations.isEmpty())
             val selected = runBlocking { runtime.settings.current() }
             assertEquals(pair, selected.listeningLanguagePair)
-            assertEquals(SpeechRecognitionBackend.WHISPER, selected.speechRecognitionBackend)
-            assertEquals("vad-silero-6.2.2", selected.vadModelId)
             assertEquals(700, selected.vadMinSilenceMs)
-            val modelId = requireNotNull(RecognitionSelection.forBackend(selected.speechRecognitionBackend).modelId)
-            assertEquals("asr-whisper-small-multilingual-int8", modelId)
             if (!earlyBoundaries) assertEquals("tencent", selected.translationEngineId)
             assertTrue(selected.translationSetupComplete)
             trace.record("settings", "source" to pair.source.value, "target" to pair.target.value, "silenceMs" to selected.vadMinSilenceMs,
-                "vad" to selected.vadModelId, "asr" to modelId, "network" to "offline")
+                "vad" to "silero-6.2.2", "asr" to "tinyasr", "network" to "offline")
             compose.setContent {
                 if (mounted) CompositionLocalProvider(LocalListeningRenderObserver provides render) {
                     MaterialTheme {
-                        val request = if (earlyBoundaries) ListeningCaptureRequest.Segmented { store, config ->
+                        val request = ListeningCaptureRequest { store, config ->
                             PacedCapture(store, config, trace, earlyBoundaries = true).also { segmentedCapture = it }
-                        } else ListeningCaptureRequest.Rolling(pair, modelId, ListeningStreamObserver { event, fields ->
-                            trace.record(event, *fields.toList().toTypedArray())
-                        }) { store, config ->
-                            val source = PacedStream(trace)
-                            capture = source
-                            SherpaSpeechCaptureEngine(context, store, config.vadModelId, config.vadMinSilenceMs,
-                                listening = true, whisperDirection = config.pair, whisperModelId = requireNotNull(config.modelId),
-                                streamObserver = config.observer, openPcm = { source.also { it.open = true } })
                         }
                         ListeningRoute(runtime, request, null, true, { mounted }, {}, {}) { settings, factory, fresh ->
+                            // Keep ownership of both final segments and skipped incremental draft windows visible.
                             runtime.createListeningOwner(settings, factory, fresh, trace::observe, trace::observe)?.also {
                                 owner = it
                                 if (earlyBoundaries && settings.translationEngineId == "mozilla") {
@@ -515,22 +362,21 @@ class ListeningProductionIntegrationTest {
                 compose.onAllNodes(hasTestTag("listening_action") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
             }
             val activeOwner = requireNotNull(owner)
-            val provider = activeOwner.translation.artifactUpdate?.state?.value?.activeProvider
+            val provider = runtime.registry.descriptors.single { it.id == selected.translationEngineId }
             if (!earlyBoundaries || selected.translationEngineId == "tencent") {
                 assertTrue("Use the active Hy-MT3 pin, not the retired fallback",
-                    provider?.sdkVersion?.contains("Hy-MT3-1.8B Q4_K_M 4c4370b3") == true)
+                    provider.sdkVersion.contains("Hy-MT3-1.8B Q4_K_M 4c4370b3"))
             }
-            trace.record("prepared", "translator" to (provider?.sdkVersion ?: selected.translationEngineId))
+            trace.record("prepared", "translator" to provider.sdkVersion)
             action.performClick()
             compose.waitUntil(180_000) { activeOwner.pipeline.state.value.captureActive }
-            val segmented = segmentedCapture
-            val activeCapture = capture
-            fun accepted() = segmented?.accepted ?: requireNotNull(activeCapture).accepted
-            fun captureOpen() = segmented?.open ?: requireNotNull(activeCapture).open
-            fun feedPcm(input: ShortArray, offset: Int, count: Int) {
-                if (segmented != null) segmented.feed(input, offset, count)
-                else requireNotNull(activeCapture).feed(input, offset, count)
+            val segmented = requireNotNull(segmentedCapture)
+            if (earlyBoundaries) check((segmented.listener as? ListeningDraftCaptureListener)?.incrementalDrafts == true) {
+                "The TinyASR lecture must exercise incremental recognition"
             }
+            fun accepted() = segmented.accepted
+            fun captureOpen() = segmented.open
+            fun feedPcm(input: ShortArray, offset: Int, count: Int) = segmented.feed(input, offset, count)
             val pipeline = activeOwner.pipeline
             inspect("live", pipeline.state.value)
             val feed = FutureTask<Unit> {
@@ -580,14 +426,14 @@ class ListeningProductionIntegrationTest {
             check(frame.length() > signature.size &&
                 signature.contentEquals(byteArrayOf(-119, 80, 78, 71, 13, 10, 26, 10))) { "Invalid PNG evidence" }
             if (!lecture) assertTrue("Stop must follow the last marked sample by 5–6 seconds",
-                requireNotNull(activeCapture).stopNanos - trace.lastCueUpperNanos in 5_000_000_000L..6_000_000_000L)
+                segmented.stopNanos - trace.lastCueUpperNanos in 5_000_000_000L..6_000_000_000L)
             assertFalse(pipeline.state.value.captureActive)
             assertNull(pipeline.state.value.listeningDraft)
             compose.onNodeWithTag("listening_draft").assertDoesNotExist()
             assertSilent()
             assertNull(network.activeNetwork)
             assertTrue(network.allNetworks.isEmpty())
-            trace.record("finished", "maxFeedLateMs" to (segmented?.maxLateMs ?: requireNotNull(activeCapture).maxLateMs),
+            trace.record("finished", "maxFeedLateMs" to segmented.maxLateMs,
                 "state" to trace.state(pipeline.state.value))
             val settled = pipeline.state.value
             assertNull(settled.error)
@@ -597,6 +443,7 @@ class ListeningProductionIntegrationTest {
             assertTrue("Expect distinct fully drawn live translations before Stop; cue meaning is judged separately",
                 liveFullyDrawnTranslations.size >= 2)
             if (earlyBoundaries && !holdout) runBlocking {
+                trace.verifyLecture(selected.translationEngineId)
                 val contextCases = listOf(
                     Triple("green-kiosk", "Turn right at the green kiosk.",
                         "The kiosk marks the start of the paved passage to workshop number thirty two."),
@@ -664,12 +511,10 @@ class ListeningProductionIntegrationTest {
     @Test fun compareAisleRecognitionContexts() = runBlocking {
         context.getSystemService(ConnectivityManager::class.java).requireNoNetworks { AssertionError("Listening proof requires an offline device") }
         val selected = runtime.settings.current()
-        assertEquals(SpeechRecognitionBackend.WHISPER, selected.speechRecognitionBackend)
         assertEquals(pair, selected.listeningLanguagePair)
         assertEquals(700, selected.vadMinSilenceMs)
-        val config = ListeningSelection(selected, runtime.listeningCaptureFactory, runtime.registry::supportsOverlappedListening)
-        val engine = config.recognition.createEngine(context, runtime.speechModels, config.pair,
-            config.speechRecognitionService, listening = true, overlapListeningStages = config.overlap)
+        val config = ListeningSelection(selected, runtime.registry::supportsOverlappedListening)
+        val engine = io.github.ngoroth.offlinetranslator.tinyasr.TinyAsr.createEngine(context, runtime.speechModels, config.pair, listening = true)
         try {
             engine.prepare()
             suspend fun observe(case: String, segment: SpeechSegment) {
@@ -684,228 +529,23 @@ class ListeningProductionIntegrationTest {
             assertEquals(39158, input.size)
             observe("whole delivered clip", SpeechSegment.fromPcm(input))
             val segments = mutableListOf<SpeechSegment>()
-            SherpaSpeechSegmenter.create(runtime.speechModels, config.vadModelId, config.vadMinSilenceMs).use { vad ->
-                vad.accept(input, onSegment = segments::add); vad.flush(segments::add)
+            val turn = ShortArray(8192 + input.size + 32000)
+            input.copyInto(turn, 8192)
+            ConversationReplay.create(config.vadMinSilenceMs).use { vad ->
+                vad.accept(turn, 0, turn.size, segments::add)
             }
-            observe("Conversation production context", segments.single())
+            observe("Padded conversation turn", segments.single())
             segments.clear()
-            SherpaSpeechSegmenter.createListening(runtime.speechModels, config.vadModelId, config.vadMinSilenceMs).use { vad ->
+            TinyAsrVad.createListening(context, config.vadMinSilenceMs).use { vad ->
                 vad.accept(input, onSegment = segments::add); vad.flush(segments::add)
             }
             observe("Listening isolated context", segments.single())
-            // Exact real-sample interval from whisper2, relative to the first delivered aisle sample.
+            // Historic Stop interval relative to the first delivered aisle sample.
             observe("Listening observed Stop tail", SpeechSegment.fromPcm(input.copyOfRange(10240, 10240 + 21504)))
         } finally { engine.closeAndJoin() }
     }
 
-    @Test fun foregroundEvictionInterruptsTranslationAndPermitsLocalRestart() = shortWhisper(flushOnly = false, evict = true)
-
-    private fun exercise(backend: SpeechRecognitionBackend, immediate: Boolean, evict: Boolean = false) {
-        val network = context.getSystemService(ConnectivityManager::class.java)
-        assertNull(network.activeNetwork)
-        network.requireNoNetworks { AssertionError("Listening proof requires an offline device") }
-        assertEquals(PackageManager.PERMISSION_GRANTED, context.checkSelfPermission(Manifest.permission.RECORD_AUDIO))
-        assertTrue(audio.activePlaybackConfigurations.isEmpty())
-        val selected = runBlocking { runtime.settings.current() }
-        assertEquals(pair, selected.listeningLanguagePair)
-        assertEquals(backend, selected.speechRecognitionBackend)
-        if (backend == SpeechRecognitionBackend.SYSTEM_OFFLINE) {
-            assertEquals(AndroidRecognitionServices.GOOGLE_COMPONENT, selected.speechRecognitionService)
-            val identity = requireNotNull(AndroidRecognitionServices.status(context, AndroidRecognitionServices.GOOGLE_COMPONENT).identity)
-            assertTrue(AndroidRecognitionServices.isQualified(identity))
-            record("serviceIdentity" to identity.toString())
-        }
-        assertTrue(selected.translationSetupComplete)
-        assertTrue("Set endpoint silence to at least 700 ms", selected.vadMinSilenceMs >= 700)
-        record("backend" to backend.name, "service" to selected.speechRecognitionService.orEmpty(), "engine" to selected.translationEngineId,
-            "silenceMs" to selected.vadMinSilenceMs, "immediate" to immediate, "crossfadeSamples" to 128, "trimAmplitude" to 256)
-        var capture: PacedCapture? = null
-        var owner: io.github.ngoroth.offlinetranslator.runtime.ListeningRuntimeOwner? = null
-        var mounted by mutableStateOf(true)
-        compose.setContent { if (mounted) MaterialTheme {
-            ListeningRoute(runtime, ListeningCaptureRequest.Segmented { store, config -> PacedCapture(store, config).also { capture = it } },
-                null, true, { mounted }, {}, {}) { settings, factory, fresh ->
-                runtime.createListeningOwner(settings, factory, fresh) { real ->
-                    object : ConversationRecognitionEngine by real {
-                        override suspend fun recognize(segment: SpeechSegment): ConversationRecognitionResult = try {
-                            real.recognize(segment).also { record("samples" to segment.sampleCount, "original" to it.text.take(2048),
-                                "recognizedDirection" to ((it as? RecognizedUtterance)?.direction.toString())) }
-                        } catch (failure: Throwable) { record("recognitionException" to failure.javaClass.name); throw failure }
-                    }
-                }.also { owner = it }
-            }
-        } }
-        try {
-            compose.waitUntil(300_000) { compose.onAllNodes(hasTestTag("listening_action") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
-            action.performClick()
-            compose.waitUntil(180_000) { capture?.open == true }
-            val c = requireNotNull(capture)
-            if (evict) {
-                val fixture = pcm("short-human-en-right.wav")
-                fun utterance() {
-                    val before = c.boundaries.size
-                    replay(c, fixture)
-                    val silence = ShortArray(512)
-                    repeat(60) { if (c.boundaries.size == before) c.feed(silence) }
-                    assertTrue(c.boundaries.size > before)
-                }
-                val selectedOwner = requireNotNull(owner)
-                runBlocking {
-                    // Queue the trim when translation starts, not after Compose goes idle.
-                    val trim = async(Dispatchers.Main, start = CoroutineStart.UNDISPATCHED) {
-                        withTimeout(120_000) { selectedOwner.pipeline.state.first { it.phase == SpeechPipelinePhase.TRANSLATING } }
-                        assertTrue(c.open)
-                        assertEquals(SpeechPipelinePhase.TRANSLATING, selectedOwner.pipeline.state.value.phase)
-                        runtime.trimMemory()
-                    }
-                    utterance()
-                    trim.await()
-                }
-                compose.waitUntil(120_000) { !c.open && !selectedOwner.pipeline.state.value.sessionActive }
-                assertEquals(SpeechFailureStage.TRANSLATION, selectedOwner.pipeline.state.value.error?.stage)
-                assertTrue(selectedOwner.pipeline.state.value.transcripts.none { it.translation != null })
-                action.assertIsNotEnabled()
-                compose.onNodeWithText(context.getString(R.string.retry_action)).performScrollTo().performClick()
-                compose.waitUntil(300_000) { compose.onAllNodes(hasTestTag("listening_action") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
-                assertFalse(c.open); assertSame(selectedOwner, owner)
-                action.performClick(); compose.waitUntil(120_000) { c.open }
-                utterance()
-                compose.waitUntil(180_000) { visibleTranslations().any { meaningful(it, true) } }
-                action.performClick(); awaitDrained(); assertFalse(c.open)
-                return
-            }
-            val system = backend == SpeechRecognitionBackend.SYSTEM_OFFLINE
-            val clip = pcm(if (system) "short-human-en-right.wav" else "speech-en-fixture.wav")
-            val aisle = pcm("short-human-en-aisle.wav")
-            if (!immediate && !system) runBlocking {
-                SherpaSpeechSegmenter.create(runtime.speechModels, selected.vadModelId, selected.vadMinSilenceMs).use { vad ->
-                    fun emit(s: SpeechSegment) { record("comparison" to "Conversation", "startWithPreroll" to vad.currentSegmentStartSample,
-                        "nativeEnd" to vad.currentNativeSegmentEndSample, "samples" to s.sampleCount, "inputSamples" to aisle.size) }
-                    vad.accept(aisle, onSegment = ::emit); vad.flush(::emit)
-                }
-                SherpaSpeechSegmenter.createListening(runtime.speechModels, selected.vadModelId, selected.vadMinSilenceMs).use { vad ->
-                    fun emit(s: SpeechSegment) { record("comparison" to "Listening", "start" to vad.segmentStart, "samples" to s.sampleCount, "inputSamples" to aisle.size) }
-                    vad.accept(aisle, onSegment = ::emit); vad.flush(::emit)
-                }
-            }
-            val silence = ShortArray(512)
-            val loop = crossfadeLoop(clip)
-            var index = 0
-            val next = ShortArray(512)
-            // Place a real voiced phrase fragment across the immediate-Stop seam, not synthetic tone.
-            val seamLead = 16 * 512
-            val seamOffset = if (immediate) (0 until loop.size - 2 * seamLead step 512).maxBy { start ->
-                (start until start + 2 * seamLead step 16).sumOf { abs(loop[it].toInt()) }
-            } else 0
-            fun frame() {
-                if (immediate && c.untilCheckpoint() == seamLead.toLong()) index = seamOffset
-                for (i in next.indices) { next[i] = loop[index]; index = (index + 1) % loop.size }
-                val left = c.untilCheckpoint()
-                c.feed(if (!immediate && !system && c.boundaries.none { it.forced } && left in 1..6144) silence else next)
-            }
-            if (system) {
-                replay(c, clip); repeat(52) { c.feed(silence) }
-            } else {
-                val deadline = SystemClock.elapsedRealtime() + 35_000
-                while (c.boundaries.none { it.forced } && SystemClock.elapsedRealtime() < deadline) frame()
-                val split = c.boundaries.first { it.forced }
-                assertEquals(ListeningSegmenter.CHECKPOINT.toLong(), split.end - split.start)
-                assertEquals("Natural endpoints cannot stand in for the first forced checkpoint", split, c.boundaries.first())
-                if (immediate) {
-                    repeat(2) { frame() }
-                    action.performClick()
-                    compose.waitUntil(5_000) { !c.open }
-                    assertTrue("Stop must be requested within 250 ms of forced emission", c.stopTime - split.time in 0..250)
-                    awaitDrained()
-                    val tail = c.boundaries.last()
-                    assertEquals(split.end, tail.start); assertTrue(tail.terminal && tail.end > tail.start)
-                    assertTrue(tail.end <= split.end + 4000)
-                    assertSilent(); return
-                }
-                assertTrue("The real forced checkpoint must fall in pending endpoint silence", split.silence > 0)
-            }
-            val finished = java.util.concurrent.atomic.AtomicBoolean(false)
-            val producer = java.util.concurrent.FutureTask<Unit> {
-                while (!finished.get()) {
-                    if (system) { replay(c, clip); repeat(52) { c.feed(silence) } } else frame()
-                }
-            }
-            val pipeline = requireNotNull(owner).pipeline
-            val timeline = if (system) null else CoroutineScope(Dispatchers.Default).launch(start = CoroutineStart.UNDISPATCHED) {
-                var previous: Triple<Long?, SpeechTranscriptStatus?, SpeechPipelinePhase>? = null
-                var remaining = 64
-                pipeline.state.collect { state ->
-                    val row = state.transcripts.lastOrNull()
-                    val key = Triple(row?.id, row?.status, state.phase)
-                    if (key != previous && remaining > 0) {
-                        previous = key
-                        remaining--
-                        record("event" to "pipelineTransition", "elapsedMs" to SystemClock.elapsedRealtime(),
-                            "rowId" to (row?.id ?: -1), "rowStatus" to row?.status.toString(), "phase" to state.phase.name,
-                            "error" to (row?.error ?: state.error).toString(), "accepted" to c.accepted)
-                    }
-                }
-            }
-            Thread(producer, "fixed-listening-pcm").start()
-            try {
-                var previousSamples = c.accepted
-                for (required in 1..2) {
-                    try {
-                        compose.waitUntil(240_000) {
-                            if (producer.isDone) producer.get()
-                            visibleTranslations().count { meaningful(it, system) } >= required && c.accepted > previousSamples
-                        }
-                    } catch (failure: Throwable) {
-                        if (!system) try {
-                            val state = pipeline.state.value
-                            record("event" to "progressWaitFailed", "required" to required, "exception" to failure.javaClass.name,
-                                "phase" to state.phase.name, "error" to state.error.toString(), "accepted" to c.accepted,
-                                "elapsedMs" to SystemClock.elapsedRealtime(), "maxLateMs" to c.maxLateMs,
-                                "captureOpen" to c.open, "queued" to state.queuedSegments, "dropped" to state.droppedSegments)
-                            for (row in state.transcripts) record("event" to "pipelineRow", "rowId" to row.id,
-                                "status" to row.status.name, "error" to row.error.toString(), "original" to row.original.take(2048),
-                                "translation" to row.translation.orEmpty().take(4096), "matches" to meaningful(row.translation.orEmpty(), false))
-                            for (node in translationNodes()) {
-                                val text = node.config[SemanticsProperties.Text].joinToString(" ") { it.text }
-                                record("event" to "viewportRow", "tag" to node.config[SemanticsProperties.TestTag],
-                                    "bounds" to node.boundsInRoot.toString(), "visible" to !node.boundsInRoot.isEmpty,
-                                    "matches" to meaningful(text, false), "text" to text.take(4096))
-                            }
-                        } catch (diagnostic: Throwable) { if (diagnostic !== failure) failure.addSuppressed(diagnostic) }
-                        throw failure
-                    }
-                    previousSamples = c.accepted
-                    record("orderedBeforeStopNewestFirst" to visibleTranslations().toString(), "captureOpen" to c.open,
-                        "accepted" to previousSamples, "elapsedMs" to SystemClock.elapsedRealtime())
-                }
-            } finally {
-                timeline?.cancel()
-                finished.set(true)
-                producer.get(15, java.util.concurrent.TimeUnit.SECONDS)
-            }
-            repeat(55) { c.feed(silence) }
-            assertTrue(c.open)
-            if (!system) assertTrue(c.boundaries.any { it.start == c.boundaries.first().end && it.end > it.start })
-            val previous = c.boundaries.size
-            val start = c.accepted
-            record("aisleInputStart" to start, "aisleInputSamples" to aisle.size)
-            replay(c, aisle)
-            assertEquals("Aisle must still be pending at Stop", previous, c.boundaries.size)
-            assertTrue(c.accepted > start)
-            action.performClick(); compose.waitUntil(5_000) { !c.open }
-            awaitDrained()
-            assertEquals(previous + 1, c.boundaries.size)
-            val tail = c.boundaries.last(); assertTrue(tail.terminal && tail.end > start && tail.start >= start)
-            val results = visibleTranslations()
-            record("rendered" to results.toString(), "pipelineRows" to owner?.pipeline?.state?.value?.transcripts.toString(), "maxLateMs" to c.maxLateMs)
-            val aisleText = results.filter(::aisleSeven)
-            assertEquals("The final meaningful aisle translation must appear exactly once", 1, aisleText.size)
-            assertEquals("The bottommost visible translation must be the drained aisle", aisleText.single(), results.first())
-            record("afterStop" to aisleText.single(), "terminalResults" to aisleText.size,
-                "gapVisible" to compose.onAllNodesWithText(context.getString(R.string.listening_gap)).fetchSemanticsNodes().isNotEmpty())
-            assertSilent()
-        } finally { compose.runOnIdle { mounted = false }; compose.waitForIdle(); runBlocking { runtime.closeAndJoin() } }
-    }
+    @Test fun foregroundEvictionInterruptsTranslationAndPermitsLocalRestart() = shortTinyAsr(flushOnly = false, evict = true)
 
     private fun assertSilent() {
         assertTrue(audio.activePlaybackConfigurations.isEmpty())
@@ -1032,7 +672,8 @@ class ListeningProductionIntegrationTest {
         private val adaptive: Boolean = true,
     ) : SpeechCaptureEngine {
         private lateinit var segmenter: ListeningSegmenter
-        private lateinit var listener: SpeechCaptureListener
+        lateinit var listener: SpeechCaptureListener
+            private set
         val boundaries = java.util.concurrent.CopyOnWriteArrayList<Boundary>()
         @Volatile var open = false
         @Volatile var stopTime = 0L
@@ -1051,10 +692,12 @@ class ListeningProductionIntegrationTest {
                 }
                 callback
             }
-            segmenter = SherpaSpeechSegmenter.createListening(store, config.vadModelId, config.vadMinSilenceMs,
+            segmenter = TinyAsrVad.createListening(context, config.vadMinSilenceMs,
                 onDraft, earlyBoundaries, if (adaptive && listener is ListeningDraftCaptureListener) {
                     listener::canSplitListeningSegment
-                } else null)
+                } else null, incrementalDrafts = (listener as? ListeningDraftCaptureListener)?.incrementalDrafts == true)
+            draftTrace?.record("captureMode", "incrementalDrafts" to
+                ((listener as? ListeningDraftCaptureListener)?.incrementalDrafts == true))
             released = false; clockStart = 0L; accepted = 0
             this.listener = listener; open = true
             draftTrace?.record("captureStarted")
@@ -1103,7 +746,7 @@ class ListeningProductionIntegrationTest {
     private class DraftPerformanceEvidence(private val output: File, private val marks: IntArray = DRAFT_CUE_ENDS) {
         private data class Work(val id: Long, val kind: String, val offeredNs: Long)
         private val records = mutableListOf<JSONObject>()
-        private val waiting = WeakHashMap<SpeechSegment, Work>()
+        private val waiting = WeakHashMap<Any, Work>()
         private val cueEnds = mutableSetOf<Long>()
         private val recognized = mutableListOf<Pair<String, Work>>()
         private var nextWork = 0L
@@ -1129,7 +772,7 @@ class ListeningProductionIntegrationTest {
         }
 
         @Synchronized fun window(snapshot: ListeningDraftSnapshot, delivered: Boolean) {
-            val work = if (delivered) offer(snapshot.segment, "draft") else null
+            val work = if (delivered) offer(snapshot, "draft") else null
             record("draftWindow", "workId" to (work?.id ?: JSONObject.NULL), "delivered" to delivered,
                 "generation" to snapshot.generation, "startSample" to snapshot.startSample,
                 "endSampleExclusive" to snapshot.endSampleExclusive)
@@ -1142,15 +785,21 @@ class ListeningProductionIntegrationTest {
                 "pendingSilenceSamples" to boundary.silence, "terminal" to boundary.terminal)
         }
 
-        private fun offer(segment: SpeechSegment, kind: String): Work =
+        private fun offer(segment: Any, kind: String): Work =
             Work(++nextWork, kind, System.nanoTime()).also { waiting[segment] = it }
 
-        @Synchronized private fun beginRecognition(segment: SpeechSegment): Work? = waiting.remove(segment)
+        @Synchronized private fun beginRecognition(segment: Any): Work? = waiting.remove(segment)
 
         @Synchronized private fun recognized(text: String, work: Work) { recognized.add(text.trim() to work) }
 
         fun observe(real: ConversationRecognitionEngine): ConversationRecognitionEngine =
             object : ConversationRecognitionEngine by real {
+                override suspend fun recognizeListeningDraft(snapshot: ListeningDraftSnapshot): String {
+                    val work = beginRecognition(snapshot)
+                    return stage("asr", "draft", work, { it }) { real.recognizeListeningDraft(snapshot) }
+                        .also { if (work != null && it.isNotBlank()) recognized(it, work) }
+                }
+
                 override suspend fun recognize(segment: SpeechSegment): ConversationRecognitionResult {
                     val work = beginRecognition(segment)
                     return stage("asr", work?.kind ?: "unattributed", work, { result: ConversationRecognitionResult ->
@@ -1216,6 +865,11 @@ class ListeningProductionIntegrationTest {
                     .put("startSample", it.startSample ?: JSONObject.NULL).put("endSampleExclusive", it.endSampleExclusive ?: JSONObject.NULL)
                     .put("translationPending", it.translationPending)
             } ?: JSONObject.NULL)
+
+        @Synchronized fun verifyLecture(engine: String) {
+            val missed = ListeningLectureQuality.verify(engine, records)
+            record("lectureQuality", "engine" to engine, "matched" to 30 - missed.size, "missed" to missed)
+        }
 
         @Synchronized fun write() {
             marks.forEachIndexed { i, end ->
@@ -1328,8 +982,8 @@ class ListeningProductionIntegrationTest {
         private fun Rect.json() = JSONArray(listOf(left, top, right, bottom))
     }
 
-    @Test fun whisperStreamCalibratesActualDraftAndHistoryInk() {
-        val trace = DraftPerformanceEvidence(File(context.filesDir, "listening-proof/whisper-stream-calibration.jsonl"))
+    @Test fun listeningCalibratesActualDraftAndHistoryInk() {
+        val trace = DraftPerformanceEvidence(File(context.filesDir, "listening-proof/listening-calibration.jsonl"))
         val observer = DraftRenderEvidence(trace)
         val marker = "Platform six."
         val epoch = kotlinx.coroutines.flow.MutableStateFlow(0L)

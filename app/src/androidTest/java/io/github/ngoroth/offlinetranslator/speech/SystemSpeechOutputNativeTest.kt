@@ -10,7 +10,6 @@ import io.github.ngoroth.offlinetranslator.core.AppSettings
 import io.github.ngoroth.offlinetranslator.core.LanguageCatalog
 import io.github.ngoroth.offlinetranslator.core.LanguageId
 import io.github.ngoroth.offlinetranslator.core.LanguagePair
-import io.github.ngoroth.offlinetranslator.core.SpeechOutputBackend
 import io.github.ngoroth.offlinetranslator.core.SpeechOutputReadiness
 import io.github.ngoroth.offlinetranslator.core.SpeechPlaybackStart
 import kotlinx.coroutines.CancellationException
@@ -31,7 +30,7 @@ import java.util.concurrent.ConcurrentHashMap
 /** Radio-off genuine platform synthesis/playback proof. Not acoustic, quality or latency qualification. */
 class SystemSpeechOutputNativeTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
-    private val config = AppSettings(speechOutputBackend = SpeechOutputBackend.SYSTEM_OFFLINE).conversationConfig()
+    private val config = AppSettings().conversationConfig()
 
     @Test fun productionClientCompletesBothLocalLanguagesAndStopsThenRechecksIdle() = runBlocking<Unit> {
         assertOffline()
@@ -140,7 +139,6 @@ class SystemSpeechOutputNativeTest {
             val partner = if (language == LanguageCatalog.ENGLISH) LanguageCatalog.RUSSIAN else LanguageCatalog.ENGLISH
             val selected = AppSettings(
                 languagePair = LanguagePair(language, partner),
-                speechOutputBackend = SpeechOutputBackend.SYSTEM_OFFLINE,
             ).conversationConfig()
             val evidence = Evidence()
             val focus = ObservedFocus(AndroidTtsAudioFocus(context))
@@ -408,7 +406,10 @@ class SystemSpeechOutputNativeTest {
             LanguageCatalog.HINDI to "हमें ट्रेन के दो टिकट चाहिए।",
             LanguageCatalog.JAPANESE to "電車の切符が二枚必要です。",
             LanguageCatalog.DUTCH to "We hebben twee treinkaartjes nodig.",
-        )
+        ).let { fixtures ->
+            val covered = fixtures.map { it.first }.toSet()
+            fixtures + LanguageCatalog.entries.filterNot { it.id in covered }.map { it.id to it.warmUpText }
+        }
         private val LONG_FIXTURE = "The train leaves tomorrow. We need two tickets at five o'clock. ".repeat(40)
         private val LONG_RUSSIAN_FIXTURE = "Поезд отправляется завтра. Нам нужны два билета на пять часов. ".repeat(40)
     }

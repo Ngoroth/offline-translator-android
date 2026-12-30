@@ -51,9 +51,11 @@ class MozillaTranslationEngine(
     override suspend fun prepareLocal(): ModelAvailability = prepare(localOnly = true)
     override suspend fun prepare(): ModelAvailability = prepare(localOnly = false)
 
-    private suspend fun prepare(localOnly: Boolean): ModelAvailability = operation {
-        if (ready) return@operation ModelAvailability.READY
-        try {
+    private suspend fun prepare(localOnly: Boolean): ModelAvailability = operation { prepareLocked(localOnly) }
+
+    private suspend fun prepareLocked(localOnly: Boolean): ModelAvailability {
+        if (ready) return ModelAvailability.READY
+        return try {
             val configs = coroutineScope {
                 val observation = launch(start = CoroutineStart.UNDISPATCHED) {
                     preparationFiles.state.collect { mutablePreparation.value = it }
@@ -64,7 +66,7 @@ class MozillaTranslationEngine(
             }
             if (configs == null) {
                 mutablePreparation.value = TranslationPreparationState(TranslationPreparationPhase.MISSING)
-                return@operation ModelAvailability.MISSING
+                return ModelAvailability.MISSING
             }
             mutablePreparation.value = TranslationPreparationState(TranslationPreparationPhase.LOADING)
             if (withTimeoutOrNull(INITIALIZATION_MILLIS) {
@@ -102,7 +104,7 @@ class MozillaTranslationEngine(
                 var result = text
                 for (model in MozillaTranslationCatalog.PINNED.models(pair)) {
                     currentCoroutineContext().ensureActive()
-                    result = nativeOperation { translate(model.key, result) }
+                    result = nativeOperation(recoverLimits = true) { translate(model.key, result) }
                     if (result.isBlank()) throw TranslationFailure.RuntimeLoad()
                     if (result.length > TranslationEngine.MAX_INPUT_CHARACTERS) throw TranslationFailure.OutputLimit()
                 }
@@ -132,7 +134,10 @@ class MozillaTranslationEngine(
         try { action() } finally { synchronized(lifecycle) { activeOperation = null } }
     }
 
-    private suspend fun <T> nativeOperation(action: MozillaNativeRuntime.() -> T): T {
+    private suspend fun <T> nativeOperation(
+        recoverLimits: Boolean = false,
+        action: MozillaNativeRuntime.() -> T,
+    ): T {
         val completed = CompletableDeferred<Result<T>>()
         try {
             return suspendCancellableCoroutine { continuation ->
@@ -167,7 +172,17 @@ class MozillaTranslationEngine(
             }
         } finally {
             // Coroutine cancellation does not interrupt upstream BlockingService.
-            withContext(NonCancellable) { completed.await() }
+            withContext(NonCancellable) {
+                val failure = completed.await().exceptionOrNull()
+                // Even if the draft was cancelled, JNI discarded its handle on a limit.
+                // Restore from verified local files before releasing the slot. Never replay
+                // the failed leg or publish a result for the rejected input.
+                if (recoverLimits && failure is MozillaNativeException &&
+                    (failure.code == "token_limit" || failure.code == "output_limit" || failure.code == "input_limit") &&
+                    synchronized(lifecycle) { !closed && releaseFailure == null }) {
+                    if (prepareLocked(localOnly = true) != ModelAvailability.READY) throw TranslationFailure.ModelMissing()
+                }
+            }
         }
     }
 

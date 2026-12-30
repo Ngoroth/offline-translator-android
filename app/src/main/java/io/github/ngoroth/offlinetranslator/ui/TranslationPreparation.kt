@@ -83,9 +83,9 @@ internal fun TranslationArtifactUpdateCard(
 @Composable
 internal fun PreparationProgress(
     label: String,
+    modifier: Modifier = Modifier,
     downloadedBytes: Double? = null,
     totalBytes: Double? = null,
-    modifier: Modifier = Modifier,
 ) {
     val total = totalBytes
     val downloaded = downloadedBytes
@@ -111,6 +111,8 @@ internal fun PreparationProgress(
 }
 
 fun translationFailureLabel(failure: TranslationFailure): Int = when (failure) {
+    is PreparationFailure.SpeechStorage -> R.string.speech_storage_error
+    is PreparationFailure.Recognition -> R.string.conversation_recognition_download_failed
     is PreparationFailure.WifiRequired -> R.string.error_wifi_required
     is PreparationFailure.PreparationTimedOut -> R.string.translation_timeout
     is PreparationFailure.ProviderFailure -> R.string.error_preparation_failed

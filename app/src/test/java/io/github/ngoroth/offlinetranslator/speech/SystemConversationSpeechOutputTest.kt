@@ -21,7 +21,6 @@ import io.github.ngoroth.offlinetranslator.core.RecognizedUtterance
 import io.github.ngoroth.offlinetranslator.core.SpeechCaptureEngine
 import io.github.ngoroth.offlinetranslator.core.SpeechCaptureListener
 import io.github.ngoroth.offlinetranslator.core.SpeechModelStatus
-import io.github.ngoroth.offlinetranslator.core.SpeechOutputBackend
 import io.github.ngoroth.offlinetranslator.core.SpeechSegment
 import io.github.ngoroth.offlinetranslator.core.TranslationEngine
 import io.github.ngoroth.offlinetranslator.core.TranslationPreparationState
@@ -1167,7 +1166,7 @@ class SystemConversationSpeechOutputTest {
         val models = ConsumerModels()
         val owner = controller.replace {
             ConversationRuntimeOwner(
-                AppSettings(speechOutputBackend = SpeechOutputBackend.SYSTEM_OFFLINE).conversationConfig(),
+                AppSettings().conversationConfig(),
                 models, capture, recognition, translation, output,
                 CoroutineScope(dispatcher + ownerJob),
             )
@@ -1285,8 +1284,8 @@ class SystemConversationSpeechOutputTest {
         var closeFailure: Throwable? = null
         override val models = MutableStateFlow<List<SpeechModelStatus>>(emptyList())
         override val downloadPackages = MutableStateFlow<List<SpeechModelStatus>>(emptyList())
-        override suspend fun install(speechOutputRequired: Boolean) = Unit
-        override suspend fun isConversationReady(speechOutputRequired: Boolean) = true
+        override suspend fun install() = Unit
+        override suspend fun isConversationReady() = true
         override fun close() { closes++; closeFailure?.let { throw it } }
     }
 

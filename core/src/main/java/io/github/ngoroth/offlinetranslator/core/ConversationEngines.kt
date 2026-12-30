@@ -5,10 +5,10 @@ import kotlinx.coroutines.flow.StateFlow
 /** Preparation is explicit; inference must never download a missing resource. */
 interface ConversationModelRepository : AutoCloseable {
     val models: StateFlow<List<SpeechModelStatus>>
-    /** Distinct selected installable packages, including recognition and currently required output. */
+    /** Distinct selected installable packages, for capture and recognition. */
     val downloadPackages: StateFlow<List<SpeechModelStatus>>
-    suspend fun install(speechOutputRequired: Boolean)
-    suspend fun isConversationReady(speechOutputRequired: Boolean): Boolean
+    suspend fun install()
+    suspend fun isConversationReady(): Boolean
     override fun close()
 }
 
@@ -38,6 +38,11 @@ enum class SpeechRecognitionReadiness {
 
 /** Recognizes an utterance and determines its direction, or retains text without guessing one. */
 interface ConversationRecognitionEngine : AutoCloseable {
+    /** A delegating observer forwards both the capability and the incremental operation. */
+    val incrementalDrafts: Boolean get() = false
+    suspend fun leaveForegroundAndJoin() = Unit
+    suspend fun recognizeListeningDraft(snapshot: ListeningDraftSnapshot): String =
+        error("This recognizer does not support incremental Listening drafts")
     val readinessState: StateFlow<SpeechRecognitionReadiness>
     suspend fun readiness(): SpeechRecognitionReadiness
     suspend fun install()

@@ -1,6 +1,7 @@
 package io.github.ngoroth.offlinetranslator.sherpa
 
 import android.content.Context
+import io.github.ngoroth.offlinetranslator.speechmodels.SpeechModelAdapter
 import io.github.ngoroth.offlinetranslator.core.LanguageId
 import io.github.ngoroth.offlinetranslator.core.SpeechModelRole
 import io.github.ngoroth.offlinetranslator.speechmodels.SpeechModelAdapterReader
@@ -15,7 +16,7 @@ object SherpaSpeechModelCatalog {
     fun parse(input: InputStream): SpeechModelCatalog =
         SpeechModelCatalog.parse(input, "sherpa-onnx-2.0.2", ::decodeAdapter)
 
-    private fun decodeAdapter(reader: SpeechModelAdapterReader): SherpaSpeechModelAdapter = with(reader) {
+    private fun decodeAdapter(reader: SpeechModelAdapterReader): SpeechModelAdapter = with(reader) {
         fun threads() = intRange("numThreads", 1..16)
         fun features() = intRange("featureDim", 80..80)
         when (text("family")) {
@@ -53,12 +54,6 @@ object SherpaSpeechModelCatalog {
                     ref("encoder"), ref("decoder"), ref("tokens"),
                     intRange("tailPaddings", 300..300), intRange("numThreads", 4..4), features(),
                 )
-            }
-            "piperVits" -> {
-                fields("family", "model", "tokens", "dataDir", "noiseScale", "noiseScaleW", "lengthScale", "numThreads")
-                require(role == SpeechModelRole.TTS && languages.size == 1 && sampleRateHz == 22_050) { "Invalid Piper role/language/rate" }
-                SherpaSpeechModelAdapter.PiperVits(ref("model"), ref("tokens"), ref("dataDir", directory = true),
-                    positiveFloat("noiseScale", 10f), positiveFloat("noiseScaleW", 10f), positiveFloat("lengthScale", 10f), threads())
             }
             "toneCtcOnline" -> {
                 fields("family", "model", "tokens", "numThreads", "featureDim")

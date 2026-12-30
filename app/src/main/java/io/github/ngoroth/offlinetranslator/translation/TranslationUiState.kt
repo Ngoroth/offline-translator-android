@@ -42,6 +42,6 @@ data class TranslationUiState(
 
     val canTranslate: Boolean
         get() = configurationProblem == null && modelStatus == ModelUiStatus.READY &&
-            !inputTooLong && input.length <= TranslationEngine.MAX_INPUT_CHARACTERS &&
+            input.length <= TranslationEngine.MAX_INPUT_CHARACTERS &&
             input.isNotBlank() && !operationInProgress
 }

@@ -4,30 +4,17 @@ Original project materials are licensed under [Apache-2.0](LICENSE). Third-party
 code, audio, models, data and trademarks retain their own terms. This inventory
 is not a complete APK dependency inventory or redistribution clearance.
 
-## Sherpa and Piper Phonemize Android runtimes
+The Android app links TinyASR. The Apache grant for original files does not
+replace GPL obligations for the combined distribution. Supply the exact
+[corresponding source](https://github.com/Ngoroth/offline-translator-android/releases)
+with each binary release, including the app, build scripts, native sources,
+patches and the model sources required by their licenses. The TinyASR app-store
+permission does not waive these obligations.
 
-`:engine-sherpa:prepareSherpaArchive` acquires the unmodified official
-sherpa-onnx 2.0.2 and Piper Phonemize 1.5.9 Android AARs. Ordinary builds verify
-the pinned local bytes; neither AAR is vendored in the current source tree.
-Sherpa no longer embeds eSpeak NG or Piper Phonemize. The separate Piper
-Phonemize AAR contains native eSpeak NG code and eSpeak language data, but no
-voice weights. See the [module provenance record](engine-sherpa/THIRD_PARTY.md)
-for exact binaries, recipes and evidence limits.
+## Speech capture
 
-| Component | Terms and preserved texts |
-| --- | --- |
-| sherpa-onnx 2.0.2 | [Apache-2.0](https://github.com/k2-fsa/sherpa-onnx/blob/v2.0.2/LICENSE); full text in [LICENSE](LICENSE) |
-| ONNX Runtime 1.28.2 | [MIT](LICENSES/onnxruntime-MIT.txt) and [upstream third-party notices](LICENSES/onnxruntime-ThirdPartyNotices.txt) |
-| Piper Phonemize 1.5.9 and embedded eSpeak NG / ucd-tools | GPL-3.0-or-later; full [GPLv3 text](LICENSES/espeak-ng-COPYING.txt) |
-| Piper Phonemize's uni-algo | [Public Domain or MIT text](LICENSES/piper-phonemize-uni-algo.txt) |
-| eSpeak / ucd-tools Unicode data | Copyright Unicode, Inc. (1991–2018); [permission notice](LICENSES/espeak-ng-Unicode.txt) |
-
-The [historical Piper phonemize MIT notice](LICENSES/piper-phonemize-MIT.txt)
-applies to the earlier source used with Sherpa 1.13.8, not as a license for the
-current combined phonemizer. Redistributing either AAR or an APK containing
-them requires the applicable notices and terms. For GPL-covered object code,
-Corresponding Source and compatible combined-work terms still apply; see
-[native distribution conditions](engine-sherpa/THIRD_PARTY.md#conditions-before-redistributing-this-aar-or-an-apk-containing-it).
+Conversation and Listening use [Silero VAD 6.2.2](https://github.com/snakers4/silero-vad/tree/60b7ffa243625ebdc1070275a29f18c87843786a)
+under the [MIT license](LICENSES/silero-vad-MIT.txt). TinyASR runs the detector. Android provides audio recording and speech output.
 
 ## Tencent local translation
 
@@ -46,18 +33,7 @@ The exact [Apache-2.0 license](LICENSES/Tencent-Hy-MT3-Apache-2.0.txt) is packag
 the pinned [source license](https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF/blob/4c4370b31f13ccac4ac71133e3a0967c88cc792c/LICENSE.txt)
 has SHA-256 `974b62424d5627567283a4808181293e3ea53894cea7e75341d8e9f5f1b874cc`.
 
-**Hy-MT2-1.8B-GGUF**, copyright 2026 Tencent, may still be used from an
-existing installation under its repository Apache-2.0 grant. The app verifies
-it but never downloads it; successful Hy-MT3 activation retires it. Pinned revision:
-`a0c709d9fac510f2c807aa3af52872340dc37a4a`; file:
-`Hy-MT2-1.8B-Q4_K_M.gguf`, 1,133,080,448 bytes, SHA-256
-`dc5f44fcf1fa496ee7ad725982c0c8c553a4de00259b53af84c4b89fb0c06699`.
-The [full exact license](LICENSES/Tencent-Hy-MT2-Apache-2.0.txt) is preserved
-and packaged; source [license](https://huggingface.co/tencent/Hy-MT2-1.8B-GGUF/blob/a0c709d9fac510f2c807aa3af52872340dc37a4a/LICENSE.txt)
-SHA-256 is `a1d52d448f81c584a47c583e19dfab2d3851c7c84431b07baee093c1113ed114`.
-Neither pinned upstream model inventory contains a NOTICE file. Weights are
-not bundled in Git, the JNI AAR or the APK. Tencent and the model names remain
-their owners’ marks; attribution is not endorsement or quality certification.
+The weights are not bundled in Git, the JNI AAR or the APK. Attribution is not endorsement or quality certification.
 
 ## Mozilla local translation
 
@@ -69,7 +45,7 @@ Exact source, patches, toolchain, notices and corresponding-source preparation
 are described in [Mozilla provenance](engine-mozilla/THIRD_PARTY.md).
 
 Mozilla translation weights, vocabularies and shortlists are separately
-downloaded under the upstream MPL-2.0 distribution terms, using the pinned
+downloaded under the [upstream MPL-2.0 distribution terms](https://github.com/mozilla/translations/blob/8eada038fd45bbf6fa58a412b22f80c79887fabc/README.md), using the pinned
 provider catalog. They are not included in Git, the native AAR or the APK.
 Source-language splitter prefix files retain their LGPL-2.1 terms as data;
 they are not compiled into the native library. Preserve their source and
@@ -78,29 +54,25 @@ licensing does not relicense these materials; Mozilla branding is not endorsemen
 
 ## Libraries resolved at build time
 
-Gradle resolves Maven libraries and transitive dependencies; versions and
-coordinates are in [the version catalog](gradle/libs.versions.toml).
+The release runtime Maven dependencies declare Apache-2.0, including
+AndroidX/Compose/DataStore, Kotlin, coroutines, serialization, Okio, Guava
+ListenableFuture, JetBrains annotations, JSpecify and Apache Commons. See the
+[license text](LICENSE) and the Apache Software Foundation notices:
 
-- **Apache Commons Compress 1.28.0**, `org.apache.commons:commons-compress`:
-  Apache-2.0; the full upstream [NOTICE](LICENSES/commons-compress-NOTICE.txt)
-  is preserved from the [release source](https://github.com/apache/commons-compress/blob/rel/commons-compress-1.28.0/NOTICE.txt).
-- AndroidX/Compose/DataStore, Kotlin coroutines, `org.json:json`, JUnit and Android
-  test libraries retain their artifact licenses and applicable transitive notices.
+- Apache Commons Codec 1.19.0: [NOTICE](LICENSES/commons-codec-NOTICE.txt)
+- Apache Commons Compress 1.28.0: [NOTICE](LICENSES/commons-compress-NOTICE.txt)
+- Apache Commons IO 2.20.0: [NOTICE](LICENSES/commons-io-NOTICE.txt)
+- Apache Commons Lang 3.18.0: [NOTICE](LICENSES/commons-lang3-NOTICE.txt)
 
-## Downloaded model weights and voice data
+JUnit, JVM JSON and Android test dependencies are separate from the release runtime.
 
-Model weights and voice packages are downloaded separately, not included in
-the production AARs or APK. This is distinct from the eSpeak language data
-bundled in Piper Phonemize. Model source revisions, licenses and voice-specific
-restrictions are recorded in the [module notice](engine-sherpa/THIRD_PARTY.md).
+## TinyASR speech recognition
 
-Whisper recognition separately downloads the pinned multilingual **OpenAI Whisper
-Small INT8 ONNX** export and token table. OpenAI publishes its code and model
-weights under MIT; Sherpa's export documentation identifies the selected
-`csukuangfj/sherpa-onnx-whisper-small` repository. The exact HF revision itself
-contains no README/license file: attribution relies on those upstream records,
-not an invented repository license field. See the module notice and catalog for
-the immutable revision and all three SHA-256 identities.
+See the [TinyASR module notice](engine-tinyasr/THIRD_PARTY.md) for TinyASR, TinyLID, internal Silero VAD, models, license and additional permission. Distribution still requires corresponding source.
+
+TinyASR links the Rust 1.92.0 standard library, copyright The Rust Project
+Developers. Its default terms are Apache-2.0 or MIT. See the [Rust release](https://github.com/rust-lang/rust/tree/1.92.0/library)
+and [Unicode data license](LICENSES/Rust-Unicode-3.0.txt) for the Unicode tables.
 
 ## Included audio fixtures
 

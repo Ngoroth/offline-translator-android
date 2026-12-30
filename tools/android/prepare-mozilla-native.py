@@ -62,6 +62,12 @@ def tree_digest(root: Path) -> str:
         for path in sorted(root.rglob("*")) if path.is_symlink() or path.is_file()})
 
 
+def check_build_paths(data: bytes, *roots: Path) -> None:
+    for root in roots:
+        if os.fsencode(root) + b"/" in data:
+            raise ValueError("Local build path in Mozilla native library")
+
+
 def elf_inventory(data: bytes, abi: str) -> dict[str, str]:
     if len(data) < 64 or data[:6] != b"\x7fELF\x02\x01":
         raise ValueError("Expected little-endian ELF64")
@@ -355,6 +361,7 @@ def prepare(args: argparse.Namespace) -> None:
                            ("exported-source-version.patch", source),
                            ("partial-graph-disposal.patch", source),
                            ("shortlist-empty-row.patch", source),
+                           ("short-sentence-budget.patch", source),
                            ("sentencepiece-clang20.patch", source / "inference/marian-fork/src/3rd_party/sentencepiece"),
                            ("ruy-allocation.patch", source / "inference/marian-fork/src/3rd_party/ruy")):
             run(["git", "-C", str(cwd), "apply", "--recount", str(patches / patch)])
@@ -414,6 +421,8 @@ def prepare(args: argparse.Namespace) -> None:
             run([str(llvm_bin / "llvm-strip"), "--strip-unneeded", str(stripped)])
             verify_elf_pair(llvm_bin, abi, stripped, symbols, scratch)
             data = stripped.read_bytes()
+            for payload in (data, symbols.read_bytes()):
+                check_build_paths(payload, ROOT, cache, ndk, Path.home())
             receipt.update({f"elf.{abi}.{key}": value for key, value in elf_inventory(data, abi).items()})
             members[f"jni/{abi}/libmozilla_jni.so"] = data
         members["AndroidManifest.xml"] = (b'<manifest xmlns:android="http://schemas.android.com/apk/res/android" '

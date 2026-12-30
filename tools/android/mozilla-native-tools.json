@@ -36,7 +36,7 @@
     "bytes": 2185271,
     "sha256": "53c156e1ba416a20da8e65395daa132da0d80e76910424caca3fcdae7831d384"
   },
-  "prefixes": ["en", "es", "it", "zh", "de", "pl", "pt", "ru", "fr", "nl"],
+  "prefixes": ["en", "es", "it", "zh", "de", "pl", "pt", "ru", "fr", "nl", "cs", "el", "fi", "hu", "is", "lt", "lv", "ro", "sk", "sl", "sv", "ta"],
   "settings": {
     "abis": ["arm64-v8a", "x86_64"],
     "platform": "android-28",

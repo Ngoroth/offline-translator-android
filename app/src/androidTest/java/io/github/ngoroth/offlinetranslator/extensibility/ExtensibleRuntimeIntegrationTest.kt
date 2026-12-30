@@ -207,9 +207,7 @@ class ExtensibleRuntimeIntegrationTest {
         val original = runtime.settings.current()
         val extensionDraft = original.copy(
             languagePair = LanguagePair(LanguageCatalog.ENGLISH, LanguageCatalog.GERMAN),
-            speechOutputBackend = SpeechOutputBackend.PIPER,
             translationEngineId = "tencent",
-            vadModelId = "vad-silero-6.2.2",
             vadMinSilenceMs = 900,
             ttsSpeedPercent = 110,
         )
@@ -226,7 +224,7 @@ class ExtensibleRuntimeIntegrationTest {
                 runtime.release(textOwner)
             }
 
-            // The native conversation scenario explicitly selects RU/EN and Piper.
+            // The native conversation scenario explicitly selects RU/EN and Android TTS.
             selectPair(runtime, LanguagePair(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH))
             val convOwner = runtime.createConversationOwner(runtime.settings.current().conversationConfig())
             try {
@@ -327,7 +325,7 @@ class ExtensibleRuntimeIntegrationTest {
         val original = runtime.settings.current()
         try {
         selectPair(runtime, LanguagePair(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH))
-        assertTrue(runtime.applySettings(AppSettings(speechOutputBackend = SpeechOutputBackend.PIPER)))
+        assertTrue(runtime.applySettings(AppSettings()))
         val current = runtime.settings.current()
         val config = current.conversationConfig()
         val fixturesDir = File(context.filesDir, "conversation-proof/fixtures")
@@ -340,7 +338,7 @@ class ExtensibleRuntimeIntegrationTest {
 
         var pacedCapture: ConversationProofFixtures.PacedCapture? = null
         val owner = runtime.createConversationOwner(config) { store, sel ->
-            ConversationProofFixtures.PacedCapture(scope, store, sel.vadModelId, sel.vadMinSilenceMs).also {
+            ConversationProofFixtures.PacedCapture(scope, store, sel.vadMinSilenceMs).also {
                 pacedCapture = it
             }
         }
@@ -446,12 +444,6 @@ class ExtensibleRuntimeIntegrationTest {
         val invalidSpeed = AppSettings(ttsSpeedPercent = 50)
         val problems4 = runtime.validationProblems(invalidSpeed)
         assertTrue(problems4.contains(ConfigurationProblem.INVALID_SPEED))
-
-        // Incompatible activity model
-        val incompatibleVad = AppSettings(vadModelId = "asr-ru-gigaam-v1")
-        val problems5 = runtime.validationProblems(incompatibleVad)
-        assertTrue(problems5.contains(ConfigurationProblem.INCOMPATIBLE_MODEL))
-
     }
 
     @Test

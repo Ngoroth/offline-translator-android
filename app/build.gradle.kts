@@ -7,10 +7,15 @@ plugins {
 
 val licenseAssets = layout.buildDirectory.dir("generated/licenseAssets")
 val generateLicenseAssets = tasks.register<Sync>("generateLicenseAssets") {
+    from(rootProject.layout.projectDirectory.file("docs/privacy-policy.md"))
+    from(layout.projectDirectory.file("src/main/privacy/privacy-policy-ru.md"))
     from(rootProject.layout.projectDirectory.file("LICENSE"))
     from(rootProject.layout.projectDirectory.file("THIRD_PARTY_NOTICES.md"))
-    from(rootProject.layout.projectDirectory.dir("LICENSES")) { into("LICENSES") }
-    from(rootProject.layout.projectDirectory.file("engine-sherpa/THIRD_PARTY.md")) { into("engine-sherpa") }
+    from(rootProject.layout.projectDirectory.dir("LICENSES")) {
+        exclude("onnxruntime-*", "whisper-*", "piper-phonemize-*", "espeak-ng-*", "Tencent-Hy-MT2-*")
+        into("LICENSES")
+    }
+    from(rootProject.layout.projectDirectory.file("engine-tinyasr/THIRD_PARTY.md")) { into("engine-tinyasr") }
     from(rootProject.layout.projectDirectory.file("engine-tencent/THIRD_PARTY.md")) { into("engine-tencent") }
     from(rootProject.layout.projectDirectory.file("engine-mozilla/THIRD_PARTY.md")) { into("engine-mozilla") }
     from(rootProject.layout.projectDirectory.dir("engine-mozilla/LICENSES")) { into("engine-mozilla/LICENSES") }
@@ -24,7 +29,7 @@ val fixtureAliases = layout.buildDirectory.dir("generated/androidTestOfficialFix
 val generateDebugAndroidTestOfficialFixtureAliases = tasks.register<Sync>("generateDebugAndroidTestOfficialFixtureAliases") {
     val translationSourceDirectory = translationFixtureSources.asFile
     from(canonicalSmoke) {
-        include("ru-official-0.wav", "en-official-0.wav")
+        include("ru-2.wav", "en-2.wav", "ru-official-0.wav", "en-official-0.wav")
         rename("ru-official-0.wav", "speech-ru-fixture.wav")
         rename("en-official-0.wav", "speech-en-fixture.wav")
     }
@@ -50,6 +55,8 @@ val generateDebugAndroidTestOfficialFixtureAliases = tasks.register<Sync>("gener
     into(fixtureAliases)
     doFirst {
         mapOf(
+            "ru-2.wav" to (84750L to "b87fd606f933a92630f7661d57f244579fc627e213dc20f09e8c72d86b5f686d"),
+            "en-2.wav" to (69006L to "2a1ea06dac28e6b1f695ddec090fcf111c4ed48628f8657b3c66b7dc43eaa9b7"),
             "ru-official-0.wav" to (101804L to "980b4327e684725859e437f05d15dfa4ec8afb994ef2e8fb356365af76547c41"),
             "en-official-0.wav" to (212044L to "6bc58a4efdf20daac252b6b1502632601a71efe0308f6757dc1eda34891a7e4f"),
             "common_voice_ru_18878647.wav" to (96812L to "c56d2b49c92ff19fb3779b9644b4e9da21aff5919ef4efed20b1054c78a5aac8"),
@@ -81,6 +88,8 @@ tasks.matching { it.name == "preDebugAndroidTestBuild" || it.name == "mergeDebug
 }
 
 android {
+    // Language changes must also work offline after a device-specific Play installation.
+    bundle { language { enableSplit = false } }
     namespace = "io.github.ngoroth.offlinetranslator"
     compileSdk = 37
     ndkVersion = "28.2.13676358"
@@ -89,8 +98,8 @@ android {
         applicationId = "io.github.ngoroth.offlinetranslator"
         minSdk = 34
         targetSdk = 36
-        versionCode = 10
-        versionName = "0.3.0"
+        versionCode = 11
+        versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += setOf("arm64-v8a", "x86_64") }
     }
@@ -109,7 +118,10 @@ android {
         }
     }
 
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -141,9 +153,8 @@ dependencies {
     implementation(project(":core"))
     implementation(project(":engine-tencent"))
     implementation(project(":engine-mozilla"))
-    implementation(project(":engine-sherpa"))
+    implementation(project(":engine-tinyasr"))
     implementation(project(":speech-models"))
-    // `:engine-sherpa` owns the runtime through the root's local verified artifact repo.
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)

@@ -28,11 +28,13 @@ class InterfaceLanguageTest {
         val declared = elements(resources.resolve("${config.removePrefix("@")}.xml"), "locale")
             .map { it.getAttributeNS(ANDROID, "name") }
         val choices = InterfaceLanguage.choices
+        assertEquals(LanguageCatalog.entries.map { it.id }, choices.map { it.first })
+        val languages = InterfaceLanguagePacks(choices.map { it.first })
         val tags = choices.map { (language, selfName) ->
             val tag = InterfaceLanguage.localeTag(language)
             val locale = Locale.forLanguageTag(tag)
-            assertEquals(locale.getDisplayName(locale), selfName)
-            assertEquals(if (tag == "zh-Hans") "zh" else tag, language.value)
+            assertTrue("Missing native name: $tag", selfName.isNotBlank() && selfName != tag)
+            assertEquals(language, languages.resolve(locale))
             tag
         }
         assertEquals(tags.distinct(), tags)
@@ -53,11 +55,36 @@ class InterfaceLanguageTest {
             when (directory.name) {
                 "values" -> "en"
                 "values-in" -> "id"
+                "values-iw" -> "he"
+                "values-b+ku+Latn" -> "ku-Latn"
+                "values-b+ckb" -> "ckb"
                 "values-b+zh+Hans" -> "zh-Hans"
                 else -> directory.name.removePrefix("values-")
             }
         }
         assertEquals(tags.sorted(), packs.sorted())
+    }
+
+    @Test fun everyLocaleHasAllUiStringsAndMatchingFormatArguments() {
+        fun read(file: File): Map<String, String> {
+            val items = elements(file, "string")
+            val pack = items.associate { it.getAttribute("name") to it.textContent }
+            assertEquals("Duplicate key in $file", items.size, pack.size)
+            return pack
+        }
+        val reference = read(resources.resolve("values/strings.xml"))
+        val format = Regex("%([0-9]+[$][sd]|%)")
+        fun args(value: String) = format.findAll(value).map { it.value }.sorted().toList()
+        for (directory in resources.listFiles().orEmpty().filter { it.name.startsWith("values-") }) {
+            val file = directory.resolve("strings.xml")
+            if (!file.isFile) continue
+            val translated = read(file)
+            assertEquals(directory.name, reference.keys, translated.keys)
+            for ((key, text) in translated) {
+                assertTrue("$file: $key", text.isNotBlank() && '\uFFFD' !in text)
+                assertEquals("$file: $key", args(reference.getValue(key)), args(text))
+            }
+        }
     }
 
     @Test fun incompleteConversationDistinguishesFinishingRecognitionFromStoppedInEveryPack() {
@@ -96,7 +123,6 @@ class InterfaceLanguageTest {
         val name = languageNames(resources.resolve("values-ru/strings.xml"))
             .single { it.getAttribute("name") == "language_name_de" }
         assertEquals("Немецкий", name.textContent)
-        assertTrue(AndroidSpeechLocales.supportsRecognition(german))
         assertTrue(AndroidSpeechLocales.supportsOutput(german))
     }
 
@@ -110,13 +136,10 @@ class InterfaceLanguageTest {
         }
     }
 
-    @Test fun recognitionInstallationAcceptsOnlyExactMappedTagsAndUnknownSpeechIsUnsupported() {
-        assertTrue(AndroidSpeechLocales.isRecognitionTag("cmn-Hans-CN"))
-        assertFalse(AndroidSpeechLocales.isRecognitionTag("zh-Hans-CN"))
-        assertFalse(AndroidSpeechLocales.isRecognitionTag("zh-Hans"))
-        assertFalse(AndroidSpeechLocales.isRecognitionTag("en-us"))
+    @Test fun systemOutputHasALocaleForEverySupportedLanguage() {
+        for (entry in LanguageCatalog.entries) assertTrue(AndroidSpeechLocales.supportsOutput(entry.id))
+        assertEquals("zh-Hans-CN", AndroidSpeechLocales.output(LanguageCatalog.CHINESE).toLanguageTag())
         val unknown = LanguageId("zz")
-        assertFalse(AndroidSpeechLocales.supportsRecognition(unknown))
         assertFalse(AndroidSpeechLocales.supportsOutput(unknown))
     }
 

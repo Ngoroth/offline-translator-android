@@ -1,7 +1,12 @@
 package io.github.ngoroth.offlinetranslator.speechmodels
 
 import io.github.ngoroth.offlinetranslator.core.PreparationFailure
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -149,6 +154,28 @@ class SpeechModelDownloaderTest {
             .download(pkg(bytes), temporary.root) {}
         assertEquals(completed, result)
         assertEquals(modified, result.lastModified())
+    }
+
+    @Test fun cancellationDisconnectsAnOutstandingRequestBeforeTimeout() = runBlocking {
+        val entered = CountDownLatch(1)
+        val disconnected = CountDownLatch(1)
+        val connection = object : HttpURLConnection(URL("https://example.test/model")) {
+            override fun connect() = Unit
+            override fun disconnect() = disconnected.countDown()
+            override fun usingProxy() = false
+            override fun getResponseCode(): Int {
+                entered.countDown()
+                check(disconnected.await(5, TimeUnit.SECONDS))
+                throw SocketException("disconnected")
+            }
+        }
+        val directory = temporary.root
+        val task = async(Dispatchers.IO) {
+            SpeechModelDownloader { connection }.download(pkg(byteArrayOf(1)), directory) {}
+        }
+        assertEquals(true, entered.await(3, TimeUnit.SECONDS))
+        task.cancelAndJoin()
+        assertEquals(0L, disconnected.count)
     }
 
     @Test fun cancelledTransferRetainsValidatedPartialForSafeResume() = runBlocking {

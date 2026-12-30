@@ -41,7 +41,8 @@ class MozillaTranslationQualificationTest {
         require(selection in setOf("mozilla", "tencent", "both"))
         val pairs = if (selection == "tencent") emptyList() else LanguageCatalog.entries
             .filter { it.id != LanguageCatalog.ENGLISH }.map { LanguagePair(LanguageCatalog.ENGLISH, it.id) }
-        require(pairs.isEmpty() || pairs.size == 16)
+            .filter { MozillaTranslationEngine.capability(it) != TranslationCapability.Unsupported }
+        require(pairs.isEmpty() || pairs.size == 50)
         execute("prepare", 0, 0, pairs.size + if (selection == "mozilla") 0 else 1) { run ->
             run.event(JSONObject().put("kind", "preparation_selection").put("prepPhase", selection))
             for (pair in pairs) {

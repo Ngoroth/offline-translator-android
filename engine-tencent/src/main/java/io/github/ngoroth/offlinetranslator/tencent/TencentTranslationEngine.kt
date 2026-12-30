@@ -46,21 +46,16 @@ class TencentTranslationEngine internal constructor(
     private val released = CompletableDeferred<Throwable?>()
     private val mutablePreparation = MutableStateFlow(TranslationPreparationState())
     override val preparation = mutablePreparation.asStateFlow()
-    private val mutableUpdate = MutableStateFlow(TranslationArtifactUpdateState())
-    override val artifactUpdate: TranslationArtifactUpdate = object : TranslationArtifactUpdate {
-        override val state = mutableUpdate.asStateFlow()
-        override suspend fun update() = updateArtifact()
-    }
     private var native: TencentInference? = null
     @Volatile private var closed = false
-    @Volatile private var activeArtifact: TencentArtifactPreparation.Installed? = null
+    @Volatile private var activeArtifact: File? = null
     private var activeOperation: Job? = null
     private var releaseFailure: Throwable? = null
 
     override suspend fun modelAvailability(): ModelAvailability = operation {
         try {
             val file = verifiedFile()
-            if (file != null && activeArtifact?.artifact == file.artifact) {
+            if (file != null && activeArtifact == file) {
                 publishPreparation(TranslationPreparationState(TranslationPreparationPhase.READY))
                 ModelAvailability.READY
             } else {
@@ -88,16 +83,9 @@ class TencentTranslationEngine internal constructor(
                 null
             }
             if (installed != null) {
-                try {
-                    initialize(installed.file, ::publishPreparation)
-                    activate(installed)
-                    if (installed.current) artifacts.retirePrevious()
-                    return@operation ModelAvailability.READY
-                } catch (failure: TranslationFailure) {
-                    // The explicit recovery path may replace only an unusable previous model.
-                    if (localOnly || installed.current) throw failure
-                    checkCanInitialize()
-                }
+                initialize(installed, ::publishPreparation)
+                activate(installed)
+                return@operation ModelAvailability.READY
             }
             if (localOnly) return@operation notReady()
             installCurrent(::publishPreparation)
@@ -111,45 +99,6 @@ class TencentTranslationEngine internal constructor(
         } catch (error: Throwable) {
             discardAfter(error)
             throw failPreparation(error)
-        }
-    }
-
-    private suspend fun updateArtifact(): Unit = operation {
-        val previous = activeArtifact?.takeUnless { it.current } ?: return@operation
-        try {
-            installCurrent(::publishUpdatePreparation)
-        } catch (cancelled: CancellationException) {
-            if (activeArtifact == null) {
-                discardAfter(cancelled)
-                notReady()
-            }
-            publishUpdatePreparation(null)
-            throw cancelled
-        } catch (error: Throwable) {
-            try {
-                if (activeArtifact == null) {
-                    discardNative()
-                    checkCanInitialize()
-                    // Stage ownership has already unwound. Reattest before reopening.
-                    val installed = artifacts.verifiedFile() ?: throw TranslationFailure.ModelMissing()
-                    if (!installed.current && installed.artifact != previous.artifact) throw TranslationFailure.ArtifactCorrupt()
-                    initialize(installed.file, ::publishUpdatePreparation)
-                    activate(installed)
-                    if (installed.current) artifacts.retirePrevious()
-                }
-            } catch (cancelled: CancellationException) {
-                discardAfter(cancelled)
-                notReady()
-                publishUpdatePreparation(null)
-                throw cancelled
-            } catch (recovery: Throwable) {
-                if (recovery !== error) recovery.addSuppressed(error)
-                discardAfter(recovery)
-                throw failPreparation(recovery)
-            }
-            if (activeArtifact?.current == false) {
-                publishUpdatePreparation(TranslationPreparationState(TranslationPreparationPhase.FAILED, lastFailure = mapFailure(error)))
-            }
         }
     }
 
@@ -169,9 +118,7 @@ class TencentTranslationEngine internal constructor(
             val installed = commit.installed ?: throw error
             activate(installed)
             logger.log(Level.WARNING, "Tencent artifact committed before a bookkeeping failure", error)
-            return // Retirement is retried after a later successful local load.
         }
-        artifacts.retirePrevious()
     }
 
     private suspend fun initialize(file: File, progress: (TranslationPreparationState) -> Unit) {
@@ -206,14 +153,9 @@ class TencentTranslationEngine internal constructor(
         if (!closed) mutablePreparation.value = value
     }
 
-    private fun publishUpdatePreparation(value: TranslationPreparationState?) = synchronized(lifecycle) {
-        if (!closed) mutableUpdate.value = mutableUpdate.value.copy(preparation = value)
-    }
-
-    private fun activate(installed: TencentArtifactPreparation.Installed) = synchronized(lifecycle) {
+    private fun activate(installed: File) = synchronized(lifecycle) {
         if (!closed) {
             activeArtifact = installed
-            mutableUpdate.value = TranslationArtifactUpdateState(installed.artifact.descriptor, offerAvailable = !installed.current)
             mutablePreparation.value = TranslationPreparationState(TranslationPreparationPhase.READY)
         }
     }
@@ -224,7 +166,6 @@ class TencentTranslationEngine internal constructor(
     }
 
     private fun failPreparation(error: Throwable): TranslationFailure = mapFailure(error).also {
-        publishUpdatePreparation(null)
         publishPreparation(TranslationPreparationState(TranslationPreparationPhase.FAILED, lastFailure = it))
     }
 
@@ -320,7 +261,6 @@ class TencentTranslationEngine internal constructor(
         val finished = CompletableDeferred<Throwable?>()
         synchronized(lifecycle) {
             activeArtifact = null
-            mutableUpdate.value = TranslationArtifactUpdateState(preparation = mutableUpdate.value.preparation)
             val runtime = native
             native = null
             if (closed || runtime == null) finished.complete(null) else executor.execute {
@@ -338,7 +278,6 @@ class TencentTranslationEngine internal constructor(
         if (!closed) {
             closed = true
             activeArtifact = null
-            mutableUpdate.value = TranslationArtifactUpdateState()
             activeOperation?.cancel()
             try { native?.cancel() } catch (error: Throwable) { recordReleaseFailure(error) }
             val runtime = native
@@ -383,6 +322,17 @@ class TencentTranslationEngine internal constructor(
             LanguageCatalog.PORTUGUESE, LanguageCatalog.RUSSIAN, LanguageCatalog.THAI,
             LanguageCatalog.TURKISH, LanguageCatalog.FRENCH, LanguageCatalog.HINDI,
             LanguageCatalog.JAPANESE, LanguageCatalog.DUTCH,
+            LanguageId("af"), LanguageId("am"), LanguageId("ar"), LanguageId("as"), LanguageId("az"),
+            LanguageId("ba"), LanguageId("be"), LanguageId("bg"), LanguageId("bn"), LanguageId("ckb"),
+            LanguageId("cs"), LanguageId("da"), LanguageId("el"), LanguageId("et"), LanguageId("fa"),
+            LanguageId("fi"), LanguageId("gu"), LanguageId("he"), LanguageId("hr"), LanguageId("hu"),
+            LanguageId("hy"), LanguageId("is"), LanguageId("ka"), LanguageId("kk"), LanguageId("km"),
+            LanguageId("kmr"), LanguageId("kn"), LanguageId("ky"), LanguageId("lo"), LanguageId("lt"),
+            LanguageId("lv"), LanguageId("mk"), LanguageId("ml"), LanguageId("mn"), LanguageId("mr"),
+            LanguageId("ms"), LanguageId("my"), LanguageId("no"), LanguageId("or"), LanguageId("pa"),
+            LanguageId("ro"), LanguageId("si"), LanguageId("sk"), LanguageId("sl"), LanguageId("sq"),
+            LanguageId("sr"), LanguageId("sv"), LanguageId("ta"), LanguageId("te"), LanguageId("tg"),
+            LanguageId("tk"), LanguageId("tt"), LanguageId("uk"), LanguageId("ur"), LanguageId("uz"),
         )
 
         fun capability(pair: LanguagePair): TranslationCapability =

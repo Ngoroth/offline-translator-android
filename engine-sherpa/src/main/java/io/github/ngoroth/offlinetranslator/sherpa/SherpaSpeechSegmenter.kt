@@ -137,35 +137,6 @@ class SherpaSpeechSegmenter private constructor(
         private const val POST_ROLL_SAMPLES = SpeechSegment.SAMPLE_RATE_HZ * POST_ROLL_MILLISECONDS / 1_000
         private const val HISTORY_SAMPLES = SpeechSegment.MAX_SAMPLE_COUNT + SpeechSegment.SAMPLE_RATE_HZ
 
-        internal suspend fun createConversation(
-            store: SpeechModelStore,
-            vadModelId: String,
-            vadMinSilenceMs: Int,
-            speechEndTime: (Long) -> Pair<Long, Boolean>?,
-        ): ConversationSpeechSegmenter {
-            val config = SherpaModelFactories.selectedVadConfig(store, store.catalog.model(vadModelId), vadMinSilenceMs)
-            val selected = config.sileroVadModelConfig
-            kotlinx.coroutines.currentCoroutineContext().ensureActive()
-            val vad = Vad(config = config)
-            return try {
-                ConversationSpeechSegmenter(
-                    threshold = selected.threshold,
-                    minSpeechSamples = (selected.minSpeechDuration * SpeechSegment.SAMPLE_RATE_HZ).toInt(),
-                    silenceSamples = (selected.minSilenceDuration * SpeechSegment.SAMPLE_RATE_HZ).toInt(),
-                    compute = vad::compute,
-                    speechEndTime = speechEndTime,
-                    release = vad::release,
-                )
-            } catch (failure: Throwable) {
-                try {
-                    vad.release()
-                } catch (releaseFailure: Throwable) {
-                    failure.addSuppressed(releaseFailure)
-                }
-                throw failure
-            }
-        }
-
         suspend fun createListening(
             store: SpeechModelStore,
             vadModelId: String,
@@ -173,6 +144,7 @@ class SherpaSpeechSegmenter private constructor(
             onListeningDraft: ((ListeningDraftSnapshot) -> Unit)? = null,
             earlyBoundaries: Boolean = false,
             canSplit: (() -> Boolean)? = null,
+            incrementalDrafts: Boolean = false,
         ): ListeningSegmenter {
             val definition = store.catalog.model(vadModelId)
             val config = SherpaModelFactories.selectedVadConfig(store, definition, vadMinSilenceMs)
@@ -181,7 +153,9 @@ class SherpaSpeechSegmenter private constructor(
             val vad = Vad(config = config)
             return try {
                 ListeningSegmenter(selected.threshold, kotlin.math.ceil(selected.minSpeechDuration * 16_000).toInt(),
-                    vadMinSilenceMs * 16, vad::compute, onListeningDraft, earlyBoundaries, canSplit, vad::release)
+                    vadMinSilenceMs * 16, vad::compute, onListeningDraft, earlyBoundaries, canSplit, vad::release).also {
+                    it.incrementalDrafts = incrementalDrafts
+                }
             } catch (failure: Throwable) { vad.release(); throw failure }
         }
 

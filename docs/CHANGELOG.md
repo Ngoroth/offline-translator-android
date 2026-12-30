@@ -1,10 +1,42 @@
 # Changelog
 
-Notable capability, behavior and developer-facing compatibility changes. Entries describe development changes, not qualified releases.
+Notable changes to features, behavior and compatibility.
 
-## Unreleased
+## Release 1.0.0
 
-### 0.3.0 release candidate
+**Offline Translator for Android** · `versionCode 11` · Android 14 or later
+
+The first release supports 72 languages with Hy-MT3 and 51 with Mozilla. Language menus show only the selected translator’s supported languages, sorted by localized name. Prepare the languages you need over Wi-Fi, then use Conversation, Listening or Text offline. Choose Mozilla or Tencent Hy-MT3 on first launch.
+
+### Speech and translation
+
+- Conversation and Listening use bundled Silero VAD 6.2.2 through TinyASR’s Rust implementation. The app no longer needs Sherpa, ONNX Runtime or a separate capture model download. The adjustable pause and the internal recognition filter are unchanged.
+- TinyASR replaces Whisper and Android speech recognition. Russian, English and Ukrainian recognition are built in. The app selects shared recognition packs for other languages.
+- In Conversation, TinyLID identifies which of the two selected languages was spoken. TinyASR retries short, non-silent utterances only when the first result is empty.
+- Conversation uses installed Android offline voices. Disable the speaker to continue without voices.
+- Listening updates drafts from new audio and checks each complete segment before showing the final translation. A rejected Mozilla draft no longer interrupts the session. Opening Settings stops recording and finishes accepted speech first.
+- Text accepts edits during preparation. Rejecting an oversized edit no longer blocks translation of the previous text.
+
+### Appearance and settings
+
+- The interface is available in all 72 languages with either translator. All UI translations ship together for offline use, including right-to-left Arabic, Hebrew, Persian, Sorani and Urdu. The additional localizations are machine-assisted and have not all had native-speaker review.
+- Follow the system theme or choose Light or Dark. The lavender dark theme keeps the mode bar consistent and improves text and icon contrast. Theme changes apply immediately and survive a restart.
+- Help links directly to a new public GitHub issue instead of displaying a personal email address. No conversation or diagnostic data is prefilled.
+- Both speech modes keep the page, bottom panel and status text colors unchanged. The microphone icon turns green while recording and amber while waiting. Conversation adds a matching frame during the session, with a wider inset border in the light theme.
+- Advanced settings show speech recognition packs and their storage use, including decoded caches. Check, restore or remove downloaded packs. The app lists affected languages before removal and protects the built-in languages.
+- Help includes the English and Russian privacy policy, app version, source link and offline license notices. The adaptive launcher icon uses the store artwork.
+
+### Compatibility and storage
+
+- The app can reuse one compatible TinyASR model across modes.
+- You can cancel a restore without waiting for a transfer to finish. Installation reuses verified downloads and avoids copying raw recognition packs twice.
+- The first public settings format stores only the selected translator, pairs, voice speed, speaker choice, pause and setup state. Development builds are not migrated.
+
+### Known limitation
+
+TinyASR can recognize “aisle seven” as “Isle 7” in spoken directions. Check ambiguous words and numbers against the original.
+
+## 0.3.0 — Closed testing (versionCode 10)
 
 - Prepare Android 0.3.0 (versionCode 10) for closed testing.
 - Listening translates speech without reading it aloud and remembers its own language direction. Stop releases the microphone and finishes processing speech already captured.
@@ -39,7 +71,7 @@ Notable capability, behavior and developer-facing compatibility changes. Entries
 - Fresh Tencent preparation downloads only Hy-MT3-1.8B Q4_K_M over Wi-Fi. Existing usable Hy-MT2 installations remain available offline until an explicit Update model action from Text or Conversation completes; interrupted or failed pre-activation attempts retain the old file.
 - Both routes show the active model's attribution and Terms. The app bundles both model licenses, not weights. Settings, speech resources and the pinned CPU runtime are unchanged. Re-run explicit Tencent native preparation to refresh the notice input receipt.
 
-### 0.2.0 release candidate
+## 0.2.0 release candidate
 
 - Set the Android version to 0.2.0 / versionCode 9 for phone verification before closed testing. This does not record a Play upload or rollout.
 

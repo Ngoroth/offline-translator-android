@@ -155,6 +155,23 @@ class SpeechModelStoreTest {
         }
     }
 
+    @Test fun completeArchiveUsesOnlyUnpackSpaceAndInvalidArchiveCannotClaimCredit() = runBlocking {
+        val fixture = modelSet("complete", packageIds = listOf("vad"))
+        val pkg = fixture.catalog.packages.single()
+        val root = temporary.newFolder()
+        val stage = File(root, "speech-models/staging/${pkg.id}").apply { mkdirs() }
+        val completed = File(stage, "archive.complete")
+        val selected = store(root, fixture, { error("Unexpected network") },
+            availableBytes = { pkg.maxUnpackedBytes + 32L * 1024 * 1024 })
+        completed.writeBytes(ByteArray(pkg.archiveBytes.toInt()))
+        val failure = runCatching { selected.install(fixture.ids) }.exceptionOrNull()
+        assertTrue(failure is io.github.ngoroth.offlinetranslator.core.PreparationFailure.SpeechStorage)
+        completed.writeBytes(fixture.bytes.getValue(pkg.id))
+        selected.install(fixture.ids)
+        assertInstalled(fixture, root)
+        selected.close()
+    }
+
     @Test fun insufficientSpaceKeepsThePreviouslyActiveVersionIntact() = runBlocking {
         val root = temporary.newFolder("app-private")
         val versionOne = modelSet("v1")
@@ -274,10 +291,10 @@ class SpeechModelStoreTest {
         }
     }
 
-    @Test fun cancellationAfterSelectedDigestCannotPublishMigrationPointer() = runBlocking {
+    @Test fun cancellationAfterSelectedDigestCannotPublishPublicationPointer() = runBlocking {
         val root = temporary.newFolder()
-        val fixture = modelSet("cancel", packageIds = legacyPointers.keys.take(1))
-        seedLegacy(root, fixture)
+        val fixture = modelSet("cancel", packageIds = packageIds.take(1))
+        seedUnpublished(root, fixture)
         val digestStarted = CountDownLatch(1)
         val releaseDigest = CountDownLatch(1)
         val selected = store(root, fixture, { error("no download") })
@@ -301,20 +318,13 @@ class SpeechModelStoreTest {
         replay.close()
     }
 
-    @Test fun legacyAndSchema2SymlinkPointersCannotMakePackageReady() = runBlocking {
+    @Test fun symlinkPointersCannotMakePackageReady() = runBlocking {
         val root = temporary.newFolder()
-        val fixture = modelSet("pointer-link", packageIds = legacyPointers.keys.take(1))
-        seedLegacy(root, fixture)
+        val fixture = modelSet("pointer-link", packageIds = packageIds.take(1))
+        seedUnpublished(root, fixture)
         val pkg = fixture.catalog.packages.single()
         val target = temporary.newFile().apply { writeText(installedDirectory(root, pkg).name) }
-        val legacy = File(root, "speech-models/active-VAD.txt")
-        assertTrue(legacy.delete())
-        Files.createSymbolicLink(legacy.toPath(), target.toPath())
         val selected = store(root, fixture, { error("no download") })
-        assertTrue(!selected.availability(fixture.ids))
-        assertTrue(!newPointer(root, pkg).exists())
-        Files.delete(legacy.toPath())
-        legacy.writeText(installedDirectory(root, pkg).name)
         Files.createSymbolicLink(newPointer(root, pkg).toPath(), target.toPath())
         assertTrue(!selected.availability(fixture.ids))
         assertTrue(runCatching { selected.modelFile(pkg.id, "weights.bin") }.isFailure)
@@ -324,8 +334,8 @@ class SpeechModelStoreTest {
 
     @Test fun requiredFileSymlinkAndPointerTemporarySymlinkNeverModifyOutsideBytes() = runBlocking {
         val root = temporary.newFolder()
-        val fixture = modelSet("file-link", packageIds = legacyPointers.keys.take(1))
-        seedLegacy(root, fixture)
+        val fixture = modelSet("file-link", packageIds = packageIds.take(1))
+        seedUnpublished(root, fixture)
         val pkg = fixture.catalog.packages.single()
         val contents = fixture.bytes.getValue(pkg.id)
         val outside = temporary.newFile().apply { writeBytes(contents) }
@@ -340,7 +350,7 @@ class SpeechModelStoreTest {
         weights.writeBytes(contents)
         val temp = File(root, "speech-models/${newPointer(root, pkg).name}.tmp")
         Files.createSymbolicLink(temp.toPath(), outside.toPath())
-        assertTrue(runCatching { selected.availability(fixture.ids) }.isFailure)
+        assertTrue(runCatching { selected.install(fixture.ids) }.isFailure)
         assertTrue(!newPointer(root, pkg).exists())
         assertArrayEquals(contents, outside.readBytes())
         assertTrue(Files.isSymbolicLink(temp.toPath()))
@@ -366,8 +376,8 @@ class SpeechModelStoreTest {
 
     @Test fun constructionAndEmptySelectionsDoNoSpeechFilesystemOrDownloadWork() = runBlocking {
         val root = temporary.newFolder()
-        val fixture = modelSet("idle", packageIds = legacyPointers.keys.toList())
-        seedLegacy(root, fixture)
+        val fixture = modelSet("idle", packageIds = packageIds.toList())
+        seedUnpublished(root, fixture)
         val metadataBefore = snapshot(root)
         var downloads = 0
         val digests = mutableListOf<String>()
@@ -393,15 +403,15 @@ class SpeechModelStoreTest {
         empty.close()
     }
 
-    @Test fun selectedMigrationReusesOriginalBytesAndLaterSelectionIsIndependent() = runBlocking {
+    @Test fun selectedPublicationReusesOriginalBytesAndLaterSelectionIsIndependent() = runBlocking {
         val root = temporary.newFolder()
-        val fixture = modelSet("legacy", packageIds = legacyPointers.keys.toList())
-        seedLegacy(root, fixture)
+        val fixture = modelSet("installed", packageIds = packageIds.toList())
+        seedUnpublished(root, fixture)
         val original = fixture.catalog.packages.associate { pkg ->
             pkg.id to File(installedDirectory(root, pkg), "weights.bin").lastModified()
         }
         val digests = mutableListOf<String>()
-        val selected = store(root, fixture, { error("migration must never download") })
+        val selected = store(root, fixture, { error("publication must never download") })
         selected.onDigestRead = { id, _ -> digests.add(id) }
         val first = fixture.catalog.packages.first()
         selected.install(setOf(first.id))
@@ -415,26 +425,25 @@ class SpeechModelStoreTest {
         selected.close()
 
         val late = fixture.catalog.packages.last()
-        val restarted = store(root, fixture, { error("late migration must never download") })
+        val restarted = store(root, fixture, { error("late publication must never download") })
         digests.clear()
         restarted.onDigestRead = { id, _ -> digests.add(id) }
-        assertTrue(restarted.availability(setOf(late.id)))
+        assertTrue(!restarted.availability(setOf(late.id)))
+        restarted.install(setOf(late.id))
         assertEquals(listOf(late.id), digests)
         assertEquals(installedDirectory(root, late).name, newPointer(root, late).readText())
         fixture.catalog.packages.forEach { pkg ->
             val file = File(installedDirectory(root, pkg), "weights.bin")
             assertArrayEquals(fixture.bytes.getValue(pkg.id), file.readBytes())
             assertEquals(original.getValue(pkg.id), file.lastModified())
-            assertEquals(installedDirectory(root, pkg).name,
-                File(root, "speech-models/active-${legacyPointers.getValue(pkg.id)}.txt").readText())
         }
         restarted.close()
     }
 
-    @Test fun interruptedSelectedMigrationReplaysOnlyUnpublishedPackage() = runBlocking {
+    @Test fun interruptedSelectedPublicationReplaysOnlyUnpublishedPackage() = runBlocking {
         val root = temporary.newFolder()
-        val fixture = modelSet("crash", packageIds = legacyPointers.keys.take(2))
-        seedLegacy(root, fixture)
+        val fixture = modelSet("crash", packageIds = packageIds.take(2))
+        seedUnpublished(root, fixture)
         val first = fixture.catalog.packages.first()
         val second = fixture.catalog.packages.last()
         val publicationAttempts = mutableListOf<String>()
@@ -467,8 +476,8 @@ class SpeechModelStoreTest {
 
     @Test fun crashAfterAtomicPointerRenameDoesNotRepublishOnRestart() = runBlocking {
         val root = temporary.newFolder()
-        val fixture = modelSet("post-rename", packageIds = legacyPointers.keys.take(1))
-        seedLegacy(root, fixture)
+        val fixture = modelSet("post-rename", packageIds = packageIds.take(1))
+        seedUnpublished(root, fixture)
         val interrupted = SpeechModelStore(context(root), fixture.catalog,
             SpeechModelDownloader { error("no download") }, SpeechArchiveExtractor(), { Long.MAX_VALUE },
             { source, destination ->
@@ -485,10 +494,11 @@ class SpeechModelStoreTest {
         replay.close()
     }
 
-    @Test fun corruptNewPointerNeverFallsBackToValidLegacyEvenAfterCacheWarmup() = runBlocking {
+    @Test fun corruptPointerIsRejectedEvenAfterCacheWarmup() = runBlocking {
         val root = temporary.newFolder()
-        val fixture = modelSet("authoritative", packageIds = legacyPointers.keys.take(1))
-        seedLegacy(root, fixture)
+        val fixture = modelSet("authoritative", packageIds = packageIds.take(1))
+        seedUnpublished(root, fixture)
+        newPointer(root, fixture.catalog.packages.single()).writeText(installedDirectory(root, fixture.catalog.packages.single()).name)
         val pkg = fixture.catalog.packages.single()
         val selected = store(root, fixture, { error("no download") })
         val digests = mutableListOf<String>()
@@ -509,8 +519,8 @@ class SpeechModelStoreTest {
 
     @Test fun corruptCurrentDirectoryIsRefusedWithoutRepairDownloadOrOutsideDeletion() = runBlocking {
         val root = temporary.newFolder()
-        val fixture = modelSet("corrupt", packageIds = legacyPointers.keys.take(1))
-        seedLegacy(root, fixture)
+        val fixture = modelSet("corrupt", packageIds = packageIds.take(1))
+        seedUnpublished(root, fixture)
         val pkg = fixture.catalog.packages.single()
         val file = File(installedDirectory(root, pkg), "weights.bin")
         val original = fixture.bytes.getValue(pkg.id)
@@ -534,17 +544,17 @@ class SpeechModelStoreTest {
         selected.close()
     }
 
-    @Test fun legacyPointerMustMatchExactBoundedNameAndUnknownPackageNeverUsesLegacy() = runBlocking {
+    @Test fun pointerMustMatchExactBoundedNameAndCannotIdentifyAnotherPackage() = runBlocking {
         val root = temporary.newFolder()
-        val fixture = modelSet("unsafe", packageIds = legacyPointers.keys.take(1))
-        seedLegacy(root, fixture)
+        val fixture = modelSet("unsafe", packageIds = packageIds.take(1))
+        seedUnpublished(root, fixture)
         val pkg = fixture.catalog.packages.single()
-        val pointer = File(root, "speech-models/active-VAD.txt")
+        val pointer = newPointer(root, pkg)
         val selected = store(root, fixture, { error("no download") })
         for (contents in listOf(installedDirectory(root, pkg).name + "\n", "../outside", "x".repeat(129))) {
             pointer.writeText(contents)
             assertTrue(!selected.availability(fixture.ids))
-            assertTrue(!newPointer(root, pkg).exists())
+            assertEquals(contents, pointer.readText())
         }
         selected.close()
         val generic = modelSet("unknown", packageIds = listOf("third-party-vad"))
@@ -560,8 +570,8 @@ class SpeechModelStoreTest {
 
     @Test fun installedFileLookupRejectsUndeclaredTraversalBeforeDigestReads() = runBlocking {
         val root = temporary.newFolder()
-        val fixture = modelSet("lookup", packageIds = legacyPointers.keys.take(1))
-        seedLegacy(root, fixture)
+        val fixture = modelSet("lookup", packageIds = packageIds.take(1))
+        seedUnpublished(root, fixture)
         var digests = 0
         val selected = store(root, fixture, { error("no download") })
         selected.onDigestRead = { _, _ -> digests++ }
@@ -571,25 +581,16 @@ class SpeechModelStoreTest {
         selected.close()
     }
 
-    private val legacyPointers = linkedMapOf(
-        "vad-silero-6.2.2" to "VAD",
-        "ru-gigaam-v1-ctc-offline-2024-10-24" to "RUSSIAN_ASR",
-        "en-whisper-tiny.en-offline" to "ENGLISH_ASR",
-        "language-whisper-tiny-encoder" to "LANGUAGE_ENCODER",
-        "language-whisper-tiny-decoder" to "LANGUAGE_DECODER",
-        "ru-piper-irina-medium" to "RUSSIAN_TTS",
-        "en-piper-lessac-medium" to "ENGLISH_TTS",
-    )
+    private val packageIds = listOf("test-en", "test-ru", "test-es", "test-it", "test-ja")
 
     private fun newPointer(root: File, pkg: SpeechModelPackage) =
         File(root, "speech-models/active-package-${pkg.id}.txt")
 
-    private fun seedLegacy(root: File, fixture: ModelSet) {
+    private fun seedUnpublished(root: File, fixture: ModelSet) {
         fixture.catalog.packages.forEach { pkg ->
             val directory = installedDirectory(root, pkg)
             require(directory.mkdirs())
             File(directory, "weights.bin").writeBytes(fixture.bytes.getValue(pkg.id))
-            File(root, "speech-models/active-${legacyPointers.getValue(pkg.id)}.txt").writeText(directory.name)
         }
     }
 

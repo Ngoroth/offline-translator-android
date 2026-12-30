@@ -1,6 +1,10 @@
 package io.github.ngoroth.offlinetranslator.core
 
 sealed class PreparationFailure(message: String, cause: Throwable? = null) : TranslationFailure(message, cause) {
+    class SpeechStorage : PreparationFailure("Insufficient storage for speech models")
+    class Recognition(val language: LanguageId, cause: Throwable) :
+        PreparationFailure("Cannot install selected speech recognition package", cause)
+
     class WifiRequired(cause: Throwable? = null) :
         PreparationFailure("A validated Wi-Fi connection is required", cause)
 

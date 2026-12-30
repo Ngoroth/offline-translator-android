@@ -15,7 +15,6 @@ import io.github.ngoroth.offlinetranslator.runtime.AppRuntime
 import io.github.ngoroth.offlinetranslator.runtime.RuntimeOwnerTransition
 import io.github.ngoroth.offlinetranslator.runtime.ConversationDelegateDecorators
 import io.github.ngoroth.offlinetranslator.speechmodels.SpeechModelStore
-import io.github.ngoroth.offlinetranslator.speech.AndroidRecognitionDataInstaller
 import kotlinx.coroutines.*
 import kotlin.coroutines.coroutineContext
 import io.github.ngoroth.offlinetranslator.ui.ScreenAwake
@@ -43,7 +42,6 @@ internal fun ConversationRoute(
     val structuralSettings = remember(settings) { settings.copy(speechOutputEnabled = true) }
     val config = remember(structuralSettings) { runCatching { structuralSettings.conversationConfig() }.getOrNull() }
     val descriptor = remember(settings.translationEngineId) { runtime.registry.descriptors.firstOrNull { it.id == settings.translationEngineId } }
-    val coverage = remember(settings) { runtime.conversationLanguageCoverage(settings) }
     val teardownFailed by runtime.owners.teardownFailed.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
     val ownershipVersion by runtime.owners.ownershipVersion.collectAsStateWithLifecycle()
@@ -63,7 +61,6 @@ internal fun ConversationRoute(
     var languageError by remember { mutableStateOf<ConversationLanguageChangeError?>(null) }
     var failedOpenConfig by remember { mutableStateOf<ConversationSessionConfig?>(null) }
     var installError by remember { mutableStateOf(false) }
-    var recognitionInstallError by remember { mutableStateOf(false) }
     var installRequest by remember { mutableStateOf<Any?>(null) }
     var installJob by remember { mutableStateOf<Job?>(null) }
     var pendingStart by remember { mutableStateOf<ConversationViewModel?>(null) }
@@ -177,7 +174,6 @@ internal fun ConversationRoute(
         changing = true
         languageError = null
         installError = false
-        recognitionInstallError = false
         installRequest = null
         installJob?.cancel()
         transitionCallback(true)
@@ -207,7 +203,6 @@ internal fun ConversationRoute(
     val ready = shown?.ready?.collectAsStateWithLifecycle()?.value ?: false
     val permissionDenied = shown?.permissionDenied?.collectAsStateWithLifecycle()?.value ?: false
     val outputReadiness = shown?.outputReadiness?.collectAsStateWithLifecycle()?.value
-    val recognitionReadiness = shown?.recognitionReadiness?.collectAsStateWithLifecycle()?.value
     val translationPreparation = shown?.translationPreparation?.collectAsStateWithLifecycle()?.value
     val preparationFailure = shown?.preparationFailure?.collectAsStateWithLifecycle()?.value
     val speechOutputEnabled = shown?.speechOutputEnabled?.collectAsStateWithLifecycle()?.value ?: settings.speechOutputEnabled
@@ -215,10 +210,6 @@ internal fun ConversationRoute(
     val speechOutputUnavailable = shown?.speechOutputUnavailable?.collectAsStateWithLifecycle()?.value ?: false
     val speechOutputProblem = shown?.speechOutputConfigurationProblem?.collectAsStateWithLifecycle()?.value
     val outputSaveError = shown?.speechOutputSaveError?.collectAsStateWithLifecycle()?.value ?: speechOutputSaveError
-    val localRecognitionEligible = remember(settings) {
-        settings.speechRecognitionBackend == SpeechRecognitionBackend.SYSTEM_OFFLINE &&
-            runtime.conversationProblems(settings.copy(speechRecognitionBackend = SpeechRecognitionBackend.WHISPER)).isEmpty()
-    }
     ConversationScreen(
         homeControls = homeControls,
         state = state, models = statuses, downloadPackages = downloadPackages, preparation = preparation,
@@ -270,66 +261,18 @@ internal fun ConversationRoute(
             }
         },
         provider = descriptor, configurationProblem = conversationProblem,
-        pair = settings.languagePair, conversationCoverage = coverage,
+        pair = settings.languagePair,
         languageSelectionEnabled = loaded && foreground && !changing && !teardownFailed,
         languageChanging = changing,
         languageChangeError = if (teardownFailed) ConversationLanguageChangeError.TEARDOWN else languageError,
         onPairSelected = selectPair, onOpenText = {
             if (mounted && foreground && !changing && !runtime.owners.artifactUpdateReserved.value) onOpenText()
         },
-        systemRecognition = settings.speechRecognitionBackend == SpeechRecognitionBackend.SYSTEM_OFFLINE,
-        recognitionReadiness = recognitionReadiness,
-        speechRecognitionService = settings.speechRecognitionService,
-        canChooseLocalRecognition = localRecognitionEligible,
         onOpenAdvancedSettings = open@{
             val latest = runtime.settings.state.value.settings ?: return@open
             if (mounted && foreground && !changing && !runtime.owners.busy.value && !teardownFailed &&
-                latest == settings && (latest.speechRecognitionBackend == SpeechRecognitionBackend.SYSTEM_OFFLINE ||
-                    speechOutputUnavailable || conversationProblem == ConfigurationProblem.UNSUPPORTED_VOICE)) {
+                latest == settings && (speechOutputUnavailable || conversationProblem == ConfigurationProblem.UNSUPPORTED_VOICE)) {
                 onOpenAdvancedSettings()
-            }
-        },
-        systemOutput = settings.speechOutputBackend == SpeechOutputBackend.SYSTEM_OFFLINE,
-        canInstallRecognitionData = shown != null && settings.speechRecognitionBackend == SpeechRecognitionBackend.SYSTEM_OFFLINE &&
-            settings.speechRecognitionService != null &&
-            recognitionReadiness in setOf(SpeechRecognitionReadiness.MISSING_LOCAL_MODEL, SpeechRecognitionReadiness.SCHEDULED) &&
-            installRequest == null && pendingStart == null && foreground && !changing && !teardownFailed &&
-            preparation in setOf(ConversationPreparation.IDLE, ConversationPreparation.ERROR) && !state.sessionActive,
-        recognitionInstallError = recognitionInstallError,
-        onInstallRecognitionData = install@{
-            val requested = shown ?: return@install
-            val initialSettings = runtime.settings.state.value.settings ?: return@install
-            val initialOwnership = runtime.owners.ownershipVersion.value
-            val requestSurface = captureSurface()
-            fun fresh(): Boolean {
-                val latest = runtime.settings.state.value
-                if (initialSettings.speechRecognitionBackend != SpeechRecognitionBackend.SYSTEM_OFFLINE) return false
-                return requestSurface.isCurrent() && mounted && foreground && lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) &&
-                    viewModel === requested && requested.hasCurrentOwner && !changing &&
-                    !runtime.owners.artifactUpdateReserved.value &&
-                    !runtime.owners.teardownFailed.value && !latest.loading && !latest.loadError &&
-                    latest.settings == initialSettings && runtime.matches(initialSettings, requested.config) &&
-                    runtime.owners.ownershipVersion.value == initialOwnership
-            }
-            if (installRequest != null || pendingStart != null || runtime.owners.busy.value || !fresh() || requested.state.value.sessionActive ||
-                requested.preparation.value !in setOf(ConversationPreparation.IDLE, ConversationPreparation.ERROR)) return@install
-            val token = Any()
-            installRequest = token
-            recognitionInstallError = false
-            installJob = scope.launch {
-                try {
-                    requestSurface.launchSpeechInstall(
-                        routeIsFresh = { installRequest === token && fresh() },
-                        attest = requested::recognitionDataInstallRequest,
-                        launch = { recognitionInstallError = !AndroidRecognitionDataInstaller(context).install(it) },
-                    )
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    if (installRequest === token && fresh()) recognitionInstallError = true
-                } finally {
-                    if (installRequest === token) installRequest = null
-                }
             }
         },
         outputReadiness = outputReadiness, installError = installError,
@@ -377,7 +320,6 @@ internal fun ConversationRoute(
             if (installRequest == null && shown != null && latest != null && shown.hasCurrentOwner && runtime.matches(latest, shown.config) &&
                 foreground && !changing && !teardownFailed && !runtime.owners.artifactUpdateReserved.value) {
                 installError = false
-                recognitionInstallError = false
                 shown.recheckReadiness()
             }
         },

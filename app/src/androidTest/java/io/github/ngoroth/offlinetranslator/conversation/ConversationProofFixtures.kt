@@ -1,7 +1,6 @@
 package io.github.ngoroth.offlinetranslator.conversation
 
 import io.github.ngoroth.offlinetranslator.core.*
-import io.github.ngoroth.offlinetranslator.sherpa.SherpaSpeechSegmenter
 import io.github.ngoroth.offlinetranslator.speechmodels.SpeechModelStore
 import kotlinx.coroutines.*
 import org.json.JSONArray
@@ -39,27 +38,6 @@ object ConversationProofFixtures {
         .normalize(text, java.text.Normalizer.Form.NFKC)
         .lowercase(java.util.Locale.ROOT).replace('ё', 'е')
         .replace(Regex("[\\p{P}\\p{Z}\\s]+"), " ").trim()
-
-    /** Original samples only: no appended silence, no trimming, no synthetic microphone clock. */
-    suspend fun productionSegments(
-        store: SpeechModelStore, config: ConversationSessionConfig, pcm: ShortArray,
-    ): List<SpeechSegment> {
-        val segments = mutableListOf<SpeechSegment>()
-        SherpaSpeechSegmenter.create(store, config.vadModelId, config.vadMinSilenceMs).use { vad ->
-            var offset = 0
-            while (offset < pcm.size) {
-                currentCoroutineContext().ensureActive()
-                val count = minOf(2048, pcm.size - offset)
-                vad.accept(pcm, offset, count, segments::add)
-                offset += count
-            }
-            vad.flush(segments::add)
-            assertEquals(pcm.size.toLong(), vad.acceptedSampleCount)
-        }
-        assertEquals("Each bounded short source must produce exactly one genuine VAD segment", 1, segments.size)
-        assertTrue(segments.single().copyPcm().any { it.toInt() != 0 })
-        return segments
-    }
 
     private val SEMANTIC_TOKEN = Regex("\\p{L}[\\p{L}\\p{M}]*|\\p{N}+")
     private val NEGATION = Regex(
@@ -377,7 +355,6 @@ object ConversationProofFixtures {
     class PacedCapture(
         private val scope: CoroutineScope,
         private val store: SpeechModelStore,
-        private val vadModelId: String = "vad-silero-6.2.2",
         private val vadMinSilenceMs: Int = 700,
     ) : SpeechCaptureEngine {
         @Volatile var pacing = FramePacing(0)
@@ -407,7 +384,7 @@ object ConversationProofFixtures {
                 val speechEndSample = lead + pcm.indexOfLast { it.toInt() != 0 } + 1
                 val cadence = FramePacing((frames.size + 511) / 512)
                 pacing = cadence
-                SherpaSpeechSegmenter.create(store, vadModelId, vadMinSilenceMs).use { vad ->
+                ConversationReplay.create(vadMinSilenceMs).use { vad ->
                     val started = System.nanoTime()
                     val speechEnd = if (speechEndSample > lead)
                         started + speechEndSample * 1_000_000_000L / 16_000 else null

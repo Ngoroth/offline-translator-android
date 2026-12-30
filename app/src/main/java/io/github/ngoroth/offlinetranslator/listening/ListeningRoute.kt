@@ -20,11 +20,9 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ngoroth.offlinetranslator.R
-import io.github.ngoroth.offlinetranslator.conversation.recognitionReadinessLabel
 import io.github.ngoroth.offlinetranslator.core.*
 import io.github.ngoroth.offlinetranslator.runtime.AppRuntime
 import io.github.ngoroth.offlinetranslator.runtime.ListeningRuntimeOwner
-import io.github.ngoroth.offlinetranslator.speech.AndroidRecognitionDataInstaller
 import io.github.ngoroth.offlinetranslator.runtime.ListeningCaptureRequest
 import io.github.ngoroth.offlinetranslator.ui.*
 import kotlinx.coroutines.*
@@ -33,6 +31,7 @@ import kotlinx.coroutines.*
 internal fun ListeningRoute(runtime: AppRuntime, captureFactory: ListeningCaptureRequest,
     screenAwake: ScreenAwake?, visible: Boolean, isActiveSurface: () -> Boolean,
     onLanguageTransitionChanged: (Boolean) -> Unit, onOpenSettings: () -> Unit,
+    settingsRequested: Boolean = false, onSettingsReady: () -> Unit = {}, onCancelSettings: () -> Unit = {},
     createOwner: suspend (AppSettings, ListeningCaptureRequest, () -> Boolean) -> ListeningRuntimeOwner? =
         { settings, request, fresh -> runtime.createListeningOwner(settings, request, fresh) },
 ) {
@@ -41,7 +40,7 @@ internal fun ListeningRoute(runtime: AppRuntime, captureFactory: ListeningCaptur
     val loaded by runtime.settings.state.collectAsStateWithLifecycle()
     val settings = loaded.settings ?: return
     val pair = settings.listeningLanguagePair ?: settings.languagePair
-    val problem = remember(settings, captureFactory) { runtime.listeningProblem(settings, captureFactory) }
+    val problem = remember(settings, captureFactory) { runtime.listeningProblem(settings) }
     val scope = rememberCoroutineScope()
     val active by rememberUpdatedState(isActiveSurface)
     val transition by rememberUpdatedState(onLanguageTransitionChanged)
@@ -52,7 +51,7 @@ internal fun ListeningRoute(runtime: AppRuntime, captureFactory: ListeningCaptur
     var attempt by remember { mutableIntStateOf(0) }
     var foregroundGeneration by remember { mutableLongStateOf(0L) }
     val generation = foregroundGeneration
-    var retained by remember { mutableStateOf(SpeechPipelineState()) }
+    var retained by remember(pair) { mutableStateOf(SpeechPipelineState()) }
     var notice by remember { mutableStateOf<Int?>(null) }
     var pending by remember { mutableStateOf<ListeningViewModel?>(null) }
     val failed by runtime.owners.teardownFailed.collectAsStateWithLifecycle()
@@ -96,6 +95,34 @@ internal fun ListeningRoute(runtime: AppRuntime, captureFactory: ListeningCaptur
         }
     }
     val state = owner?.pipeline?.state?.collectAsStateWithLifecycle()?.value
+    // Keep the current owner and its language pair until Stop drains accepted speech.
+    // Leaving the surface or backgrounding still revokes it immediately.
+    LaunchedEffect(settingsRequested, vm, foreground) {
+        if (!settingsRequested || !foreground) return@LaunchedEffect
+        pending = null
+        vm.finishForSettings()
+        if (mounted && active() && foreground) onSettingsReady()
+    }
+    if (settingsRequested && foreground) {
+        // Don't flash a dialog for idle sessions. Cancel only the navigation, not the pipeline.
+        var showProgress by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { delay(350); showProgress = true }
+        if (showProgress) {
+            AlertDialog(
+                onDismissRequest = onCancelSettings,
+                title = { Text(stringResource(R.string.settings_title)) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(stringResource(R.string.listening_finishing_translation))
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = onCancelSettings) { Text(stringResource(android.R.string.cancel)) }
+                },
+            )
+        }
+    }
     val shown = if (state == null || !state.sessionActive && state.transcripts.isEmpty() && state.error == null) retained else state
     val provider = runtime.registry.descriptors.firstOrNull { it.id == settings.translationEngineId }
     val update = owner?.translation?.artifactUpdate?.state?.collectAsStateWithLifecycle()?.value
@@ -112,13 +139,13 @@ internal fun ListeningRoute(runtime: AppRuntime, captureFactory: ListeningCaptur
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         val requested = pending
         pending = null
-        if (requested === vm && fresh() && vm.available() && vm.ready) {
+        if (!settingsRequested && requested === vm && fresh() && vm.available() && vm.ready) {
             if (granted && context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
                 start()
             } else notice = R.string.listening_permission
         }
     }
-    val editable = visible && foreground && !failed && !changing && !vm.working && pending == null && !shown.sessionActive && settings.listeningLanguagePair != null
+    val editable = visible && !settingsRequested && foreground && !failed && !changing && !vm.working && pending == null && !shown.sessionActive && settings.listeningLanguagePair != null
     val awake = remember(vm, screenAwake) { screenAwake?.owner(vm::available) }
     DisposableEffect(awake) { onDispose { awake?.close() } }
     DisposableEffect(awake, shown.sessionActive, vm.working) {
@@ -129,7 +156,7 @@ internal fun ListeningRoute(runtime: AppRuntime, captureFactory: ListeningCaptur
     val recognition = owner?.recognition?.readinessState?.collectAsStateWithLifecycle()?.value
     ListeningScreen(pair, shown, ready = editable && vm.available() && vm.ready, editable = editable,
         listeningDraftEpoch = owner?.translation?.listeningDraftEpoch,
-        canStop = vm.available() && !vm.working && shown.captureActive,
+        canStop = !settingsRequested && vm.available() && !vm.working && shown.captureActive,
         onPair = select@{ selected ->
             if (!editable || !fresh() || changing || vm.working || owner?.isBusy == true ||
                 owner != null && !vm.available() || !runtime.canSelectPair(pair, selected)) return@select
@@ -147,7 +174,7 @@ internal fun ListeningRoute(runtime: AppRuntime, captureFactory: ListeningCaptur
                 }
             }
         }, onAction = action@{
-            if (!fresh() || !vm.available() || vm.working || changing) return@action
+            if (settingsRequested || !fresh() || !vm.available() || vm.working || changing) return@action
             if (owner?.isBusy == true) { vm.stop(); return@action }
             if (!vm.ready || pending != null) return@action
             notice = null
@@ -160,22 +187,32 @@ internal fun ListeningRoute(runtime: AppRuntime, captureFactory: ListeningCaptur
         val error = if (failed) R.string.language_pair_teardown_error else notice ?: vm.error ?: state?.error?.let {
             when (it.stage) {
                 SpeechFailureStage.CAPTURE -> if (it.reason == SpeechFailureReason.PERMISSION_DENIED) R.string.listening_permission else R.string.conversation_failure_capture
+                SpeechFailureStage.RECOGNITION -> R.string.conversation_failure_recognition
                 SpeechFailureStage.MODELS -> R.string.conversation_failure_models
                 else -> R.string.listening_interrupted
             }
         }
-        error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
+        error?.let {
+            val message = if (it == R.string.speech_package_error)
+                stringResource(it, io.github.ngoroth.offlinetranslator.ui.languageName(pair.source))
+            else stringResource(it)
+            Text(message, color = MaterialTheme.colorScheme.error)
+        }
         if (!failed && problem == null && owner == null && vm.error != null) TextButton({ attempt++ }) { Text(stringResource(R.string.retry_action)) }
         if (owner != null && !vm.ready) {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     val packages = owner.downloadPackages.collectAsStateWithLifecycle().value
-                    ListeningPreparation(vm.checked, vm.speechReady, vm.installing, recognition, preparation, packages)
+                    ListeningPreparation(vm.checked, vm.installing, preparation, packages)
                     if (vm.checked && preparation?.phase == TranslationPreparationPhase.MISSING && provider != null) {
                         Text(stringResource(if (provider.id == "tencent") R.string.tencent_model_download_hint else R.string.mozilla_model_download_hint))
                     }
-                    if ((vm.checked || vm.installing) && recognition != null && recognition != SpeechRecognitionReadiness.READY) {
-                        Text(stringResource(recognitionReadinessLabel(recognition, settings.speechRecognitionService != null)))
+                    if (vm.checked && !vm.installing && recognition != null && recognition != SpeechRecognitionReadiness.READY) {
+                        Text(stringResource(when (recognition) {
+                            SpeechRecognitionReadiness.MISSING_LOCAL_MODEL -> R.string.conversation_recognition_missing_model
+                            SpeechRecognitionReadiness.DOWNLOAD_FAILED -> R.string.conversation_recognition_download_failed
+                            else -> R.string.conversation_recognition_check_failed
+                        }))
                     }
                     if (vm.checked || vm.error != null) {
                         Button({ vm.checkReady(true) }, enabled = editable,
@@ -184,16 +221,6 @@ internal fun ListeningRoute(runtime: AppRuntime, captureFactory: ListeningCaptur
                         }
                     }
                     TextButton({ vm.checkReady(false) }, enabled = editable) { Text(stringResource(R.string.retry_action)) }
-                    if (settings.speechRecognitionBackend == SpeechRecognitionBackend.SYSTEM_OFFLINE) {
-                        if (vm.checked && settings.speechRecognitionService != null &&
-                            recognition in listOf(SpeechRecognitionReadiness.MISSING_LOCAL_MODEL, SpeechRecognitionReadiness.SCHEDULED)
-                        ) {
-                            TextButton({ vm.installer(AndroidRecognitionDataInstaller(context)::install) }, enabled = editable) {
-                                Text(stringResource(R.string.conversation_install_recognition_data))
-                            }
-                        }
-                        TextButton(onOpenSettings, enabled = editable) { Text(stringResource(R.string.conversation_recognition_settings_action)) }
-                    }
                 }
             }
         }

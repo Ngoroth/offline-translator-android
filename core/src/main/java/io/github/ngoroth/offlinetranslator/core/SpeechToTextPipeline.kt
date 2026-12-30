@@ -13,7 +13,6 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -21,80 +20,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.coroutineContext
-
-enum class SpeechPipelinePhase {
-    READY,
-    LISTENING,
-    STOPPING,
-    RECOGNIZING,
-    TRANSLATING,
-    ERROR,
-}
-
-enum class SpeechFailureStage {
-    MODELS,
-    CAPTURE,
-    RECOGNITION,
-    TRANSLATION,
-}
-
-enum class SpeechFailureReason {
-    SPEECH_MODELS_MISSING,
-    TRANSLATION_MODEL_MISSING,
-    PERMISSION_DENIED,
-    MICROPHONE_UNAVAILABLE,
-    AUDIO_READ_FAILED,
-    EMPTY_TRANSCRIPT,
-    RESULT_TOO_LARGE,
-    RECOGNITION_FAILED,
-    TRANSLATION_FAILED,
-}
-
-enum class SpeechTranscriptStatus {
-    RECOGNIZING,
-    TRANSLATING,
-    COMPLETE,
-    ERROR,
-}
-
-data class SpeechPipelineError(
-    val stage: SpeechFailureStage,
-    val reason: SpeechFailureReason,
-)
-
-data class SpeechTranscript(
-    val id: Long,
-    val direction: LanguagePair,
-    val original: String = "",
-    val translation: String? = null,
-    val status: SpeechTranscriptStatus = SpeechTranscriptStatus.RECOGNIZING,
-    val error: SpeechPipelineError? = null,
-)
-
-/** The unresolved Listening feed slot; only a non-null translation can earn visibility credit. */
-data class ListeningDraft(val translation: String?, val startSample: Long?, val endSampleExclusive: Long?, val leaseEpoch: Long,
-    val itemId: Long? = null, val translationPending: Boolean = false, val repeatedPrefix: String? = null)
-
-interface ListeningDraftTranslation {
-    /** Read without the lease lock. Every invalidation permanently retires the old epoch. */
-    val listeningDraftEpoch: StateFlow<Long>
-    /** Check [admit] at delegate entry; [onPrefix] is provisional and belongs only to this call. */
-    suspend fun translateListeningDraft(epoch: Long, pair: LanguagePair, text: String,
-        onPrefix: ((String) -> Unit)? = null, admit: () -> Boolean): String
-}
-
-data class SpeechPipelineState(
-    val phase: SpeechPipelinePhase = SpeechPipelinePhase.READY,
-    val direction: LanguagePair? = null,
-    val sessionActive: Boolean = false,
-    val captureActive: Boolean = false,
-    val transcripts: List<SpeechTranscript> = emptyList(),
-    val error: SpeechPipelineError? = null,
-    val queueOverflow: Boolean = false,
-    val droppedSegments: Int = 0,
-    val queuedSegments: Int = 0,
-    val listeningDraft: ListeningDraft? = null,
-)
 
 enum class SpeechSegmentPolicy(
     internal val resetHistoryOnStart: Boolean,
@@ -132,7 +57,6 @@ class SpeechToTextPipeline(
     private val streamObserver: ListeningStreamObserver? = null,
     private val initialListeningPreview: Boolean = false,
     private val overlapListeningStages: Boolean = false,
-    private val serviceReadiness: StateFlow<SpeechRecognitionReadiness>? = null,
 ) {
     init { require(!overlapListeningStages || policy == SpeechSegmentPolicy.Listening && !listeningStream) }
 
@@ -204,7 +128,6 @@ class SpeechToTextPipeline(
         data object Abandon : NextAction
     }
 
-    private fun serviceUnavailable() = serviceReadiness != null && serviceReadiness.value != SpeechRecognitionReadiness.READY
 
     /** Checks offline readiness, then starts one explicitly directed microphone session. */
     suspend fun start(direction: LanguagePair): Boolean = controlMutex.withLock {
@@ -217,7 +140,7 @@ class SpeechToTextPipeline(
         } catch (_: Exception) {
             false
         }
-        if (!speechReady || serviceUnavailable()) {
+        if (!speechReady) {
             mutableState.value = mutableState.value.copy(
                 phase = SpeechPipelinePhase.ERROR,
                 direction = direction,
@@ -248,7 +171,7 @@ class SpeechToTextPipeline(
         }
 
         coroutineContext.ensureActive()
-        if (revoked || serviceUnavailable()) return@withLock false
+        if (revoked) return@withLock false
         val listeningDraftEpoch = listeningDraftTranslation?.listeningDraftEpoch?.value
         val session = Session(identifiers.getAndIncrement(), direction, listeningDraftEpoch,
             if (overlapListeningStages) Channel(Channel.CONFLATED) else null)
@@ -269,17 +192,7 @@ class SpeechToTextPipeline(
             session.recognitionWake?.let { wake ->
                 session.recognitionWorker = launch { recognizeAhead(session, wake) }
             }
-            // A selected Android service can be replaced even when no phrase is in flight.
-            val monitor = serviceReadiness?.let { readiness ->
-                launch {
-                    readiness.first { it != SpeechRecognitionReadiness.READY }
-                    val error = SpeechPipelineError(SpeechFailureStage.RECOGNITION, SpeechFailureReason.RECOGNITION_FAILED)
-                    stopFailedSession(session, error)
-                    session.worker?.cancel()
-                }
-            }
             try { runWorker(session) } finally {
-                monitor?.cancel()
                 session.recognitionWorker?.cancel()
             }
         }
@@ -289,6 +202,7 @@ class SpeechToTextPipeline(
             capture.start(when {
                 listeningStream -> streamListener(session, listener)
                 initialListeningPreview && listeningDraftEpoch != null -> object : ListeningDraftCaptureListener, SpeechCaptureListener by listener {
+                    override val incrementalDrafts = recognition.incrementalDrafts
                     override fun onListeningDraft(snapshot: ListeningDraftSnapshot) = acceptListeningDraft(session, snapshot)
 
                     override fun canSplitListeningSegment(): Boolean = overlapListeningStages && synchronized(session) {
@@ -480,10 +394,14 @@ class SpeechToTextPipeline(
 
     private fun acceptListeningDraft(session: Session, snapshot: ListeningDraftSnapshot) {
         synchronized(session) {
-            // Only the first snapshot, and only if it arrived before the first final cut.
-            if (session.initialPreviewOffered || session.listeningDraftGeneration != 0L ||
-                !isListeningDraftCurrentLocked(session, snapshot)) return
-            session.initialPreviewOffered = true
+            if (!isListeningDraftCurrentLocked(session, snapshot)) return
+            if (recognition.incrementalDrafts) {
+                // Never queue previews behind final work. At most one replacement can wait.
+                if (session.queue.isNotEmpty() || session.pendingRetry != null) return
+            } else {
+                if (session.initialPreviewOffered || session.listeningDraftGeneration != 0L) return
+                session.initialPreviewOffered = true
+            }
             session.pendingListeningDraft = snapshot
             session.wake.trySend(Unit)
         }
@@ -493,7 +411,7 @@ class SpeechToTextPipeline(
     private fun isListeningDraftCurrentLocked(session: Session, snapshot: ListeningDraftSnapshot) =
         !revoked && activeSession === session && session.accepting &&
             session.listeningDraftEpoch == listeningDraftTranslation?.listeningDraftEpoch?.value &&
-            (snapshot.generation == session.listeningDraftGeneration || overlapListeningStages && snapshot.generation == 0L)
+            (snapshot.generation == session.listeningDraftGeneration || !recognition.incrementalDrafts && overlapListeningStages && snapshot.generation == 0L)
 
     private fun canProcessListeningDraftLocked(session: Session, snapshot: ListeningDraftSnapshot) =
         isListeningDraftCurrentLocked(session, snapshot) && mutableState.value.captureActive &&
@@ -610,7 +528,7 @@ class SpeechToTextPipeline(
             if (!session.accepting && !terminal && !policy.acceptLiveSegmentsDuringStop) return
             val draft = if (session.listeningDraftEpoch != null) {
                 session.listeningDraftGeneration++
-                if (overlapListeningStages) null else clearListeningDraftLocked(session, speculativeOnly = true)
+                if (overlapListeningStages && !recognition.incrementalDrafts) null else clearListeningDraftLocked(session, speculativeOnly = true)
             } else null
             if (!enqueueLocked(session, segment, terminal)) {
                 mutableState.update { current -> current.copy(
@@ -712,7 +630,7 @@ class SpeechToTextPipeline(
         val inference = launch(start = CoroutineStart.LAZY) {
             if (!synchronized(session) { canProcessListeningDraftLocked(session, snapshot) }) return@launch
             val original = try {
-                recognition.recognize(session.direction, snapshot.segment).trim()
+                recognition.recognizeListeningDraft(session.direction, snapshot).trim()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -751,7 +669,7 @@ class SpeechToTextPipeline(
             } catch (_: Exception) {
                 // A preview failure never consumes a final.
             } finally {
-                if (!publishedResult && overlapListeningStages) synchronized(session) { clearListeningDraftLocked(session) }
+                if (!publishedResult && overlapListeningStages && !recognition.incrementalDrafts) synchronized(session) { clearListeningDraftLocked(session) }
             }
         }
         val registered = synchronized(session) {
@@ -867,7 +785,7 @@ class SpeechToTextPipeline(
             if (!revoked && activeSession === session) {
                 failWork(session, work, stage, reason)
                 if (!policy.retryFailedSegments && (failure is CancellationException ||
-                        failure is SpeechRecognitionReleaseException || serviceUnavailable() || !hasCurrentFinalLease(session))) {
+                        failure is SpeechRecognitionReleaseException || !hasCurrentFinalLease(session))) {
                     stopFailedSession(session, SpeechPipelineError(stage, reason))
                 }
             }
@@ -992,24 +910,7 @@ class SpeechToTextPipeline(
                     status = SpeechTranscriptStatus.ERROR, error = terminalError)
             }
             mutableState.update { current ->
-                var lost = gaps.size
-                val rows = if (terminalError == null) current.transcripts else current.transcripts.map { row ->
-                    if (row.status == SpeechTranscriptStatus.RECOGNIZING || row.status == SpeechTranscriptStatus.TRANSLATING) {
-                        lost++
-                        row.copy(status = SpeechTranscriptStatus.ERROR, error = terminalError)
-                    } else row
-                }
-                current.copy(
-                    phase = if (failure == null) SpeechPipelinePhase.READY else SpeechPipelinePhase.ERROR,
-                    direction = null,
-                    sessionActive = false,
-                    captureActive = false,
-                    error = failure,
-                    transcripts = if (gaps.isEmpty()) rows else (rows + gaps).takeLast(MAX_VISIBLE_TRANSCRIPTS),
-                    droppedSegments = current.droppedSegments + minOf(lost, Int.MAX_VALUE - current.droppedSegments),
-                    queuedSegments = 0,
-                    listeningDraft = null,
-                )
+                current.finished(failure, terminalError, gaps)
             }
             session.queue.clear()
             session.pendingRetry = null

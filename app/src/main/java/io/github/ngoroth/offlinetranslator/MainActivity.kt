@@ -1,23 +1,24 @@
 package io.github.ngoroth.offlinetranslator
 
-import android.graphics.Color
 import android.content.res.Configuration
 import android.os.Bundle
 import android.view.ViewTreeObserver
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.lightColorScheme
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
+import androidx.core.view.WindowCompat
+import io.github.ngoroth.offlinetranslator.ui.AppTheme
+import io.github.ngoroth.offlinetranslator.ui.TranslatorTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import io.github.ngoroth.offlinetranslator.core.LanguageCatalog
 import io.github.ngoroth.offlinetranslator.ui.InterfaceLanguage
 import io.github.ngoroth.offlinetranslator.ui.ScreenAwake
 
@@ -33,15 +34,29 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         InterfaceLanguage.ensureDefault(this)
         super.onCreate(savedInstanceState)
-        val lightSystemBars = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
-        enableEdgeToEdge(statusBarStyle = lightSystemBars, navigationBarStyle = lightSystemBars)
+        enableEdgeToEdge()
         updateLocaleReadiness()
         window.decorView.viewTreeObserver.addOnPreDrawListener(localeDrawGate)
         setContent {
-            MaterialTheme(colorScheme = lightColorScheme()) {
+            var theme by remember { mutableStateOf(AppTheme.current(this)) }
+            val dark = when (theme) {
+                AppTheme.SYSTEM -> isSystemInDarkTheme()
+                AppTheme.DARK -> true
+                AppTheme.LIGHT -> false
+            }
+            SideEffect {
+                WindowCompat.getInsetsController(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = !dark
+                    isAppearanceLightNavigationBars = !dark
+                }
+            }
+            TranslatorTheme(dark) {
                 if (initialLocaleReady) {
                     // This branch latches once: subsequent locale changes never unmount route state.
-                    TranslatorHome(screenAwake = screenAwake)
+                    TranslatorHome(screenAwake = screenAwake, appTheme = theme, onAppThemeSelected = {
+                        it.save(this)
+                        theme = it
+                    })
                 } else {
                     Box(Modifier.fillMaxSize())
                 }
@@ -54,12 +69,12 @@ class MainActivity : ComponentActivity() {
         updateLocaleReadiness()
         super.onStart()
         screenAwake.setStarted(true)
-        io.github.ngoroth.offlinetranslator.runtime.AppRuntime.get(this).enterForeground()
+        io.github.ngoroth.offlinetranslator.runtime.AppRuntime.get(this).activityStarted()
     }
 
     override fun onStop() {
         screenAwake.setStarted(false)
-        io.github.ngoroth.offlinetranslator.runtime.AppRuntime.get(this).leaveForeground()
+        io.github.ngoroth.offlinetranslator.runtime.AppRuntime.get(this).activityStopped()
         super.onStop()
     }
 
@@ -89,11 +104,7 @@ class MainActivity : ComponentActivity() {
     private fun updateLocaleReadiness() {
         val selected = InterfaceLanguage.current(this)
         val effective = resources.configuration.locales[0]
-        val effectiveLanguage = if (effective.language == "in") "id" else effective.language
-        localeConfigurationReady = effectiveLanguage == selected.value &&
-            (selected != LanguageCatalog.CHINESE ||
-                (effective.script != "Hant" && effective.country != "TW" &&
-                    effective.country != "HK" && effective.country != "MO"))
+        localeConfigurationReady = InterfaceLanguage.matches(selected, effective)
         if (localeConfigurationReady) initialLocaleReady = true
         // Await configuration delivery without blocking/polling or drawing a stale localized surface.
         // The draw gate also covers foreground re-entry, preserving the mounted composition.

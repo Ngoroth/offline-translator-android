@@ -3,8 +3,6 @@ package io.github.ngoroth.offlinetranslator.settings
 import io.github.ngoroth.offlinetranslator.core.AppSettings
 import io.github.ngoroth.offlinetranslator.core.LanguageCatalog
 import io.github.ngoroth.offlinetranslator.core.LanguagePair
-import io.github.ngoroth.offlinetranslator.core.SpeechOutputBackend
-import io.github.ngoroth.offlinetranslator.core.SpeechRecognitionBackend
 import androidx.datastore.core.Serializer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CompletableDeferred
@@ -164,33 +162,6 @@ class AppSettingsRepositoryTest {
     }
 
     @Test
-    fun explicitWhisperSurvivesRestartWithHiddenPreferencesAndCanReturnToEverySavedBackend() = runBlocking {
-        val file = File(temp.root, "whisper-settings.json")
-        val previous = AppSettingsTestFixtures.selected.copy(
-            speechRecognitionService = "missing.provider/.RecognitionService",
-            vadMinSilenceMs = 1200,
-            ttsSpeedPercent = 115,
-        )
-        for (backend in listOf(SpeechRecognitionBackend.SYSTEM_OFFLINE)) {
-            val saved = previous.copy(speechRecognitionBackend = backend)
-            val selected = saved.copy(speechRecognitionBackend = SpeechRecognitionBackend.WHISPER)
-            val first = AppSettingsRepository(file)
-            try {
-                first.save(saved)
-                assertEquals(selected, first.save(selected))
-            } finally { first.closeAndJoin() }
-            val reopened = AppSettingsRepository(file)
-            try {
-                assertEquals(selected, reopened.current())
-                assertFalse(reopened.corruptionNotice.value)
-                assertEquals(saved, reopened.save(reopened.current().copy(speechRecognitionBackend = backend)))
-            } finally { reopened.closeAndJoin() }
-            val restored = AppSettingsRepository(file)
-            try { assertEquals(saved, restored.current()) } finally { restored.closeAndJoin() }
-        }
-    }
-
-    @Test
     fun corruptedFileTriggersNoticeAndFallsBackToDefaults() = runBlocking {
         val file = File(temp.root, "settings.json")
         file.parentFile?.mkdirs()
@@ -333,8 +304,6 @@ internal object AppSettingsTestFixtures {
     val freshInstall = AppSettings()
     val selected = AppSettings(
         languagePair = LanguagePair(LanguageCatalog.ENGLISH, LanguageCatalog.RUSSIAN),
-        speechOutputBackend = SpeechOutputBackend.PIPER,
-        speechRecognitionBackend = SpeechRecognitionBackend.SYSTEM_OFFLINE,
         translationEngineId = "tencent",
         translationSetupComplete = true,
         vadMinSilenceMs = 900,
@@ -342,6 +311,6 @@ internal object AppSettingsTestFixtures {
     )
 
     fun document(): JSONObject = JSONObject(
-        """{"schemaVersion":7,"languagePair":{"source":"en","target":"ru"},"speechOutputBackend":"piper","speechRecognitionBackend":"system-offline","speechRecognitionService":null,"translationEngineId":"tencent","translationSetupComplete":true,"vadModelId":"vad-silero-6.2.2","vadMinSilenceMs":900,"ttsSpeedPercent":110}""",
+        """{"schemaVersion":1,"languagePair":{"source":"en","target":"ru"},"speechOutputEnabled":true,"translationEngineId":"tencent","translationSetupComplete":true,"vadMinSilenceMs":900,"ttsSpeedPercent":110}""",
     )
 }

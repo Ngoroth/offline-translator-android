@@ -26,6 +26,8 @@ import io.github.ngoroth.offlinetranslator.core.LanguageCatalog
 import io.github.ngoroth.offlinetranslator.core.LanguageId
 import io.github.ngoroth.offlinetranslator.core.LanguagePair
 
+internal val LocalTranslationLanguages = staticCompositionLocalOf { LanguageCatalog.entries }
+
 /** Selecting the other participant's language exchanges the whole ordered pair atomically. */
 fun LanguagePair.selectLanguage(index: Int, language: LanguageId): LanguagePair = when (index) {
     0 -> when (language) { source -> this; target -> reverse(); else -> copy(source = language) }
@@ -43,7 +45,6 @@ fun LanguagePairControls(
     secondTag: String,
     swapTag: String,
     onPairSelected: (LanguagePair) -> Unit,
-    conversationCoverage: Set<LanguageId>? = null,
     showLabels: Boolean = false,
 ) {
     var choosing by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -85,6 +86,14 @@ fun LanguagePairControls(
         val configuration = LocalConfiguration.current
         val density = LocalDensity.current
         val resources = LocalResources.current
+        val languages = LocalTranslationLanguages.current
+        val locale = configuration.locales[0]
+        val options = remember(languages, locale) {
+            val collator = java.text.Collator.getInstance(locale)
+            languages.map { metadata ->
+                metadata.id to resources.getString(requireNotNull(languageNameResource(metadata.id)))
+            }.sortedWith { first, second -> collator.compare(first.second, second.second) }
+        }
         AlertDialog(
             onDismissRequest = { choosing = null },
             modifier = Modifier.widthIn(max = 680.dp).testTag("${tag}_chooser"),
@@ -103,9 +112,7 @@ fun LanguagePairControls(
                         Modifier.verticalScroll(rememberScrollState()).selectableGroup(),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        if (conversationCoverage != null) Text(stringResource(R.string.language_conversation_coverage_explanation))
-                        LanguageCatalog.entries.forEach { metadata ->
-                            val language = metadata.id
+                        options.forEach { (language, name) ->
                             Row(
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                                     .selectable(selected = selected == language, role = Role.RadioButton, onClick = {
@@ -117,13 +124,7 @@ fun LanguagePairControls(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 RadioButton(selected = selected == language, onClick = null)
-                                Column(Modifier.weight(1f)) {
-                                    Text(languageName(language))
-                                    if (conversationCoverage != null) Text(
-                                        stringResource(if (language in conversationCoverage) R.string.language_conversation_supported else R.string.language_text_only),
-                                        style = MaterialTheme.typography.bodySmall,
-                                    )
-                                }
+                                Text(name, Modifier.weight(1f))
                             }
                         }
                     }

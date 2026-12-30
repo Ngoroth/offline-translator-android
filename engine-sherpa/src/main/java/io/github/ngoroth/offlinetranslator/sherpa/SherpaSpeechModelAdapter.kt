@@ -42,16 +42,6 @@ sealed interface SherpaSpeechModelAdapter : SpeechModelAdapter {
     ) : SherpaSpeechModelAdapter
 
 
-    data class PiperVits(
-        val model: SpeechModelRef,
-        val tokens: SpeechModelRef,
-        val dataDir: SpeechModelRef,
-        val noiseScale: Float,
-        val noiseScaleW: Float,
-        val lengthScale: Float,
-        val numThreads: Int,
-    ) : SherpaSpeechModelAdapter
-
     data class ToneCtcOnline(
         val model: SpeechModelRef,
         val tokens: SpeechModelRef,

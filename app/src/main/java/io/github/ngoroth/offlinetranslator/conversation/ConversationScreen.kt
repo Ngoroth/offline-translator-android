@@ -3,12 +3,16 @@ package io.github.ngoroth.offlinetranslator.conversation
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.layout.Arrangement
@@ -48,7 +52,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -68,6 +71,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.ngoroth.offlinetranslator.R
+import io.github.ngoroth.offlinetranslator.ui.mainActionColors
 import io.github.ngoroth.offlinetranslator.core.ConversationFailure
 import io.github.ngoroth.offlinetranslator.core.ConversationPhase
 import io.github.ngoroth.offlinetranslator.core.ConversationState
@@ -78,8 +82,9 @@ import io.github.ngoroth.offlinetranslator.core.LanguageId
 import io.github.ngoroth.offlinetranslator.core.ConfigurationProblem
 import io.github.ngoroth.offlinetranslator.core.LanguagePair
 import io.github.ngoroth.offlinetranslator.core.SpeechOutputReadiness
-import io.github.ngoroth.offlinetranslator.core.SpeechRecognitionReadiness
+import io.github.ngoroth.offlinetranslator.ui.CaptureIndicator
 import io.github.ngoroth.offlinetranslator.ui.CaptureStatus
+import io.github.ngoroth.offlinetranslator.ui.captureIndicator
 import io.github.ngoroth.offlinetranslator.ui.LanguagePairControls
 import io.github.ngoroth.offlinetranslator.core.TranslationArtifactUpdateState
 import io.github.ngoroth.offlinetranslator.core.TranslationProviderDescriptor
@@ -115,11 +120,7 @@ object ConversationTestTags {
     const val INSTALL_VOICES = "conversation_install_voices"
     const val RECHECK = "conversation_recheck"
     const val INSTALL_ERROR = "conversation_install_error"
-    const val RECOGNITION_READINESS = "conversation_recognition_readiness"
-    const val RECHECK_RECOGNITION = "conversation_recheck_recognition"
     const val OPEN_ADVANCED_SETTINGS = "conversation_open_advanced_settings"
-    const val INSTALL_RECOGNITION_DATA = "conversation_install_recognition_data"
-    const val RECOGNITION_INSTALL_ERROR = "conversation_recognition_install_error"
     const val CAPTURE_STATUS = "conversation_capture_status"
     const val CAPTURE_REASON = "conversation_capture_reason"
     const val SPEECH_OUTPUT = "conversation_speech_output"
@@ -145,29 +146,20 @@ fun ConversationScreen(
     provider: TranslationProviderDescriptor? = null,
     configurationProblem: ConfigurationProblem? = null,
     pair: LanguagePair = LanguagePair(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH),
-    conversationCoverage: Set<LanguageId> = emptySet(),
     languageSelectionEnabled: Boolean = true,
     languageChanging: Boolean = false,
     languageChangeError: ConversationLanguageChangeError? = null,
     onPairSelected: (LanguagePair) -> Unit = {},
     onOpenText: () -> Unit = {},
-    systemOutput: Boolean = false,
     outputReadiness: SpeechOutputReadiness? = null,
     canInstallVoiceData: Boolean = false,
     installError: Boolean = false,
     onInstallVoiceData: () -> Unit = {},
     onRecheck: () -> Unit = {},
     ownerAvailable: Boolean = true,
-    systemRecognition: Boolean = false,
-    recognitionReadiness: SpeechRecognitionReadiness? = null,
-    canChooseLocalRecognition: Boolean = false,
     onOpenAdvancedSettings: () -> Unit = {},
     translationPreparation: io.github.ngoroth.offlinetranslator.core.TranslationPreparationState? = null,
     preparationFailure: io.github.ngoroth.offlinetranslator.core.TranslationFailure? = null,
-    canInstallRecognitionData: Boolean = false,
-    recognitionInstallError: Boolean = false,
-    onInstallRecognitionData: () -> Unit = {},
-    speechRecognitionService: String? = null,
     speechOutputEnabled: Boolean = true,
     speechOutputChanging: Boolean = false,
     speechOutputUnavailable: Boolean = false,
@@ -200,19 +192,16 @@ fun ConversationScreen(
             io.github.ngoroth.offlinetranslator.core.TranslationPreparationPhase.FAILED)
     val confirmedMissing = ownerAvailable && preparation == ConversationPreparation.IDLE && !ready
     val outputRecoveryVisible = speechOutputEnabled || speechOutputUnavailable
-    val preparingSpeechOutput = !systemOutput && outputRecoveryVisible && speechOutputProblem == null &&
-        outputReadiness != null && outputReadiness != SpeechOutputReadiness.READY
     val preparationRecoveryVisible = confirmedMissing || preparation == ConversationPreparation.ERROR ||
         visibleTranslationPreparation || preparationFailure != null || translationPreparation?.lastFailure != null ||
-        preparation == ConversationPreparation.INSTALLING || preparingSpeechOutput ||
-        (systemRecognition && recognitionReadiness != null && recognitionReadiness != SpeechRecognitionReadiness.READY)
+        preparation == ConversationPreparation.INSTALLING
     val recoveryVisible = preparationRecoveryVisible || artifactUpdate?.offerAvailable == true || artifactUpdating ||
         configurationProblem != null || permissionDenied ||
         languageChangeError != null || (outputRecoveryVisible && installError) || state.failure != null ||
         state.translationFailure != null || state.phase == ConversationPhase.ERROR ||
         speechOutputUnavailable || speechOutputSaveError || speechOutputChanging ||
         (outputRecoveryVisible && (speechOutputProblem != null ||
-            (outputReadiness != null && outputReadiness != SpeechOutputReadiness.READY))) || recognitionInstallError
+            (outputReadiness != null && outputReadiness != SpeechOutputReadiness.READY)))
     val captureActive = state.captureActive && state.sessionActive && ownerAvailable &&
         !languageChanging && !languageBlocked
     val draining = state.phase == ConversationPhase.DRAINING
@@ -241,11 +230,7 @@ fun ConversationScreen(
             }
         else -> R.string.conversation_capture_paused
     }
-    val (backdrop, footer) = when (captureStatus) {
-        R.string.conversation_capture_active -> Color(0xFFF1F6EE) to Color(0xFFDCE9D6)
-        R.string.conversation_capture_wait -> Color(0xFFFAF5EA) to Color(0xFFF1E3C6)
-        else -> MaterialTheme.colorScheme.surface.let { it to it }
-    }
+    val indicator = captureIndicator(captureStatus)
 
     val outputState = stringResource(if (speechOutputEnabled) R.string.conversation_output_on else R.string.conversation_output_off)
     val outputAction = stringResource(if (speechOutputEnabled) R.string.conversation_output_disable else R.string.conversation_output_enable)
@@ -257,7 +242,8 @@ fun ConversationScreen(
 
     val compactHeightThreshold = 480.dp
     val insetPadding = if (homeControls != null) Modifier.statusBarsPadding() else Modifier
-    BoxWithConstraints(Modifier.fillMaxSize().background(backdrop).then(insetPadding)) {
+    val showFrame = state.sessionActive && (indicator.active || captureStatus == R.string.conversation_capture_wait)
+    ConversationViewport(insetPadding, indicator.takeIf { showFrame }) {
         // Share the scroll viewport with Home controls rather than squeezing the body to zero.
         val scrollHomeControls = maxHeight < compactHeightThreshold
         Column(Modifier.fillMaxSize()) {
@@ -275,7 +261,11 @@ fun ConversationScreen(
                 modifier = Modifier.fillMaxWidth().verticalScroll(scroll).testTag(ConversationTestTags.CONTENT),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-            if (scrollHomeControls) homeControls?.invoke()
+            if (scrollHomeControls && homeControls != null) {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    homeControls()
+                }
+            }
             Column(
                 modifier = Modifier.widthIn(max = 680.dp).fillMaxWidth().padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -287,7 +277,6 @@ fun ConversationScreen(
                     secondLabel = stringResource(R.string.language_participant_second),
                     firstTag = ConversationTestTags.LANGUAGE_FIRST, secondTag = ConversationTestTags.LANGUAGE_SECOND,
                     swapTag = ConversationTestTags.LANGUAGE_SWAP, onPairSelected = onPairSelected,
-                    conversationCoverage = conversationCoverage,
                 )
                 TranslatorHelp(conversation = true, provider = provider, activeProvider = activeProvider)
                 if (languageChanging) {
@@ -303,38 +292,6 @@ fun ConversationScreen(
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.testTag(ConversationTestTags.LANGUAGE_CHANGE_ERROR),
                     )
-                }
-                if (systemRecognition && recognitionReadiness != null && recognitionReadiness != SpeechRecognitionReadiness.READY) {
-                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        recognitionReadiness?.let {
-                            Text(stringResource(recognitionReadinessLabel(it, speechRecognitionService != null)),
-                                modifier = Modifier.testTag(ConversationTestTags.RECOGNITION_READINESS))
-                        }
-                        if (canInstallRecognitionData) {
-                            Text(stringResource(R.string.conversation_recognition_install_hint))
-                            TextButton(onInstallRecognitionData,
-                                enabled = ownerAvailable && !preparing && !languageChanging && !controlsBlocked && !state.sessionActive,
-                                modifier = Modifier.heightIn(min = 48.dp).testTag(ConversationTestTags.INSTALL_RECOGNITION_DATA)) {
-                                Text(stringResource(R.string.conversation_install_recognition_data))
-                            }
-                        }
-                        if (recognitionInstallError) Text(stringResource(R.string.conversation_recognition_install_error),
-                            color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.testTag(ConversationTestTags.RECOGNITION_INSTALL_ERROR))
-                        TextButton(onRecheck,
-                            enabled = ownerAvailable && !preparing && !languageChanging && !controlsBlocked && !state.sessionActive,
-                            modifier = Modifier.heightIn(min = 48.dp).testTag(ConversationTestTags.RECHECK_RECOGNITION)) {
-                            Text(stringResource(R.string.conversation_recheck_recognition))
-                        }
-                        if (canChooseLocalRecognition || recognitionReadiness == SpeechRecognitionReadiness.INCOMPATIBLE_SERVICE ||
-                            recognitionReadiness == SpeechRecognitionReadiness.ENGINE_UNAVAILABLE) {
-                            TextButton(onOpenAdvancedSettings,
-                                enabled = !preparing && !languageChanging && !controlsBlocked && !state.sessionActive,
-                                modifier = Modifier.heightIn(min = 48.dp).testTag(ConversationTestTags.OPEN_ADVANCED_SETTINGS)) {
-                                Text(stringResource(R.string.conversation_recognition_settings_action))
-                            }
-                        }
-                    }
                 }
                 if (permissionDenied) {
                     Text(stringResource(R.string.conversation_permission_denied), color = MaterialTheme.colorScheme.error,
@@ -364,9 +321,7 @@ fun ConversationScreen(
                         }
                         if (configurationProblem != null) {
                             Text(
-                                if (pair.source !in conversationCoverage || pair.target !in conversationCoverage)
-                                    stringResource(R.string.conversation_pair_unavailable)
-                                else configurationProblemMessage(configurationProblem),
+                                configurationProblemMessage(configurationProblem),
                                 color = MaterialTheme.colorScheme.error,
                                 textAlign = TextAlign.Center,
                             )
@@ -384,25 +339,20 @@ fun ConversationScreen(
                             }
                         }
                         if (outputRecoveryVisible && outputReadiness != null && outputReadiness != SpeechOutputReadiness.READY) {
-                            Text(stringResource(if (systemOutput) when (outputReadiness) {
+                            Text(stringResource(when (outputReadiness) {
                                 SpeechOutputReadiness.MISSING_LOCAL_VOICE -> R.string.system_voice_missing
                                 SpeechOutputReadiness.ENGINE_UNAVAILABLE -> R.string.system_engine_unavailable
                                 SpeechOutputReadiness.INITIALIZATION_FAILED -> R.string.system_engine_initialization_failed
                                 SpeechOutputReadiness.READY -> R.string.conversation_resource_ready
-                            } else when (outputReadiness) {
-                                SpeechOutputReadiness.MISSING_LOCAL_VOICE -> R.string.conversation_failure_models
-                                else -> R.string.conversation_failure_preparation
                             }), modifier = Modifier.testTag(ConversationTestTags.OUTPUT_READINESS), textAlign = TextAlign.Center)
-                            if (systemOutput) {
-                                if (canInstallVoiceData) TextButton(onInstallVoiceData,
-                                    enabled = ownerAvailable && !preparing && !languageChanging && !controlsBlocked && !state.sessionActive,
-                                    modifier = Modifier.heightIn(min = 48.dp).testTag(ConversationTestTags.INSTALL_VOICES)) {
-                                    Text(stringResource(R.string.system_install_voices))
-                                }
-                                TextButton(onRecheck, enabled = ownerAvailable && !preparing && !languageChanging && !languageBlocked && !state.sessionActive,
-                                    modifier = Modifier.heightIn(min = 48.dp).testTag(ConversationTestTags.RECHECK)) {
-                                    Text(stringResource(R.string.system_recheck))
-                                }
+                            if (canInstallVoiceData) TextButton(onInstallVoiceData,
+                                enabled = ownerAvailable && !preparing && !languageChanging && !controlsBlocked && !state.sessionActive,
+                                modifier = Modifier.heightIn(min = 48.dp).testTag(ConversationTestTags.INSTALL_VOICES)) {
+                                Text(stringResource(R.string.system_install_voices))
+                            }
+                            TextButton(onRecheck, enabled = ownerAvailable && !preparing && !languageChanging && !languageBlocked && !state.sessionActive,
+                                modifier = Modifier.heightIn(min = 48.dp).testTag(ConversationTestTags.RECHECK)) {
+                                Text(stringResource(R.string.system_recheck))
                             }
                         }
                         if (speechOutputUnavailable && !speechOutputEnabled && state.sessionActive) {
@@ -421,7 +371,7 @@ fun ConversationScreen(
                 if (configurationProblem == null && preparationRecoveryVisible) {
                     Card(Modifier.fillMaxWidth().testTag(ConversationTestTags.PREPARATION)) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            if (preparation == ConversationPreparation.ERROR || confirmedMissing) {
+                            if (preparationFailure == null && (preparation == ConversationPreparation.ERROR || confirmedMissing)) {
                                 Text(stringResource(preparationLabel(preparation)), style = MaterialTheme.typography.bodyMedium,
                                     color = if (preparation == ConversationPreparation.ERROR) MaterialTheme.colorScheme.error
                                         else MaterialTheme.colorScheme.onSurface)
@@ -433,18 +383,17 @@ fun ConversationScreen(
                                 Text(stringResource(io.github.ngoroth.offlinetranslator.ui.translationFailureLabel(it)), color = MaterialTheme.colorScheme.error)
                             }
                             preparationFailure?.let {
-                                Text(stringResource(io.github.ngoroth.offlinetranslator.ui.translationFailureLabel(it)), color = MaterialTheme.colorScheme.error)
+                                val message = if (it is io.github.ngoroth.offlinetranslator.core.PreparationFailure.Recognition) {
+                                    stringResource(R.string.speech_package_error, io.github.ngoroth.offlinetranslator.ui.languageName(it.language))
+                                } else stringResource(io.github.ngoroth.offlinetranslator.ui.translationFailureLabel(it))
+                                Text(message, color = MaterialTheme.colorScheme.error)
                             }
                             if (speechWorkVisible) {
-                                val systemDownload = systemRecognition &&
-                                    recognitionReadiness == SpeechRecognitionReadiness.DOWNLOADING
-                                val verifying = !systemDownload &&
-                                    downloadPackages.any { it.state == SpeechModelInstallState.VERIFYING }
-                                val downloading = systemDownload ||
-                                    downloadPackages.any { it.state == SpeechModelInstallState.DOWNLOADING }
+                                val verifying = downloadPackages.any { it.state == SpeechModelInstallState.VERIFYING }
+                                val downloading = downloadPackages.any { it.state == SpeechModelInstallState.DOWNLOADING }
                                 var total = 0.0
                                 var downloaded = 0.0
-                                var known = downloadPackages.isNotEmpty() && !systemDownload
+                                var known = downloadPackages.isNotEmpty()
                                 downloadPackages.forEach { resource ->
                                     known = known && resource.sizeBytes > 0 &&
                                         (resource.state != SpeechModelInstallState.DOWNLOADING || resource.downloadedBytes >= 0)
@@ -470,9 +419,6 @@ fun ConversationScreen(
                             Button(
                                 onClick = onPrepare,
                                 enabled = ownerAvailable && !preparing && !speechOutputChanging && !state.sessionActive &&
-                                    recognitionReadiness != SpeechRecognitionReadiness.UNSUPPORTED &&
-                                    recognitionReadiness != SpeechRecognitionReadiness.INCOMPATIBLE_SERVICE &&
-                                    recognitionReadiness != SpeechRecognitionReadiness.ENGINE_UNAVAILABLE &&
                                     !languageChanging && !controlsBlocked,
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(ConversationTestTags.PREPARE),
                             ) { Text(stringResource(R.string.conversation_prepare)) }
@@ -513,7 +459,7 @@ fun ConversationScreen(
             }
         }
         }
-        Surface(color = footer, tonalElevation = if (footer == backdrop) 3.dp else 0.dp) {
+        Surface(tonalElevation = 3.dp) {
             Column(Modifier.fillMaxWidth().navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Column(
                     Modifier.widthIn(max = 680.dp).fillMaxWidth()
@@ -521,7 +467,7 @@ fun ConversationScreen(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    ConversationCaptureStatus(captureStatus, captureReason.takeUnless { compactHeight }, compactHeight)
+                    ConversationCaptureStatus(indicator, captureReason.takeUnless { compactHeight }, compactHeight)
                     Row(Modifier.widthIn(max = 372.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         TooltipBox(
@@ -549,10 +495,10 @@ fun ConversationScreen(
                         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                             Button(
                                 onClick = onSessionAction,
+                                colors = mainActionColors(),
                                 contentPadding = if (compactHeight) PaddingValues(horizontal = 4.dp, vertical = 8.dp)
                                     else androidx.compose.material3.ButtonDefaults.ContentPadding,
                                 enabled = state.sessionActive || (ownerAvailable && configurationProblem == null && ready && !preparing &&
-                                    (!systemRecognition || recognitionReadiness == SpeechRecognitionReadiness.READY) &&
                                     !languageChanging && !controlsBlocked),
                                 modifier = Modifier.widthIn(max = 244.dp).fillMaxWidth().heightIn(min = 56.dp)
                                     .testTag(ConversationTestTags.SESSION_ACTION).semantics {
@@ -583,14 +529,37 @@ fun ConversationScreen(
 }
 
 @Composable
-private fun ConversationCaptureStatus(captureStatus: Int, captureReason: Int?, compact: Boolean) {
-    val captureActive = captureStatus == R.string.conversation_capture_active
+private fun ConversationViewport(
+    modifier: Modifier,
+    frame: CaptureIndicator?,
+    content: @Composable BoxWithConstraintsScope.() -> Unit,
+) {
+    val surface = MaterialTheme.colorScheme.surface
+    Box(Modifier.fillMaxSize().background(surface)) {
+        BoxWithConstraints(Modifier.fillMaxSize().then(modifier), content = content)
+        if (frame != null) {
+            val dark = surface.luminance() < 0.5f
+            val color = when {
+                dark -> frame.ink
+                frame.active -> Color(0xFF00883D)
+                else -> Color(0xFFBA6100)
+            }
+            // Separate the light-theme frame from a dark bezel without moving the controls.
+            Box(Modifier.matchParentSize()
+                .padding(if (dark) 0.dp else 2.dp)
+                .border(if (dark) 2.dp else 4.dp, color, RoundedCornerShape(24.dp)))
+        }
+    }
+}
+
+@Composable
+private fun ConversationCaptureStatus(indicator: CaptureIndicator, captureReason: Int?, compact: Boolean) {
     Column(
         Modifier.fillMaxWidth().testTag(ConversationTestTags.CAPTURE_STATUS)
             .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        CaptureStatus(captureActive, captureStatus,
+        CaptureStatus(indicator,
             textStyle = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.titleLarge)
         if (captureReason != null) ConversationCaptureReason(captureReason)
     }
@@ -760,17 +729,4 @@ private fun failureLabel(value: ConversationFailure) = when (value) {
     ConversationFailure.RECOGNITION_FAILED -> R.string.conversation_failure_recognition
     ConversationFailure.TRANSLATION_FAILED -> R.string.conversation_failure_translation
     ConversationFailure.PLAYBACK_FAILED -> R.string.conversation_failure_playback
-}
-
-internal fun recognitionReadinessLabel(readiness: SpeechRecognitionReadiness, explicitService: Boolean): Int = when (readiness) {
-    SpeechRecognitionReadiness.READY -> R.string.conversation_recognition_ready
-    SpeechRecognitionReadiness.MISSING_LOCAL_MODEL -> R.string.conversation_recognition_missing_model
-    SpeechRecognitionReadiness.UNSUPPORTED -> R.string.conversation_recognition_unsupported
-    SpeechRecognitionReadiness.INCOMPATIBLE_SERVICE -> R.string.conversation_recognition_incompatible_service
-    SpeechRecognitionReadiness.ENGINE_UNAVAILABLE -> if (explicitService) R.string.conversation_recognition_service_unavailable
-        else R.string.conversation_recognition_engine_unavailable
-    SpeechRecognitionReadiness.SCHEDULED -> R.string.conversation_recognition_scheduled
-    SpeechRecognitionReadiness.DOWNLOADING -> R.string.conversation_recognition_downloading
-    SpeechRecognitionReadiness.DOWNLOAD_FAILED -> R.string.conversation_recognition_download_failed
-    SpeechRecognitionReadiness.CHECK_FAILED -> R.string.conversation_recognition_check_failed
 }

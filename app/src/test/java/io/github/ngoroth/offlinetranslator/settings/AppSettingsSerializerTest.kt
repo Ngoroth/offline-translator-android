@@ -4,7 +4,6 @@ import androidx.datastore.core.CorruptionException
 import io.github.ngoroth.offlinetranslator.core.AppSettings
 import io.github.ngoroth.offlinetranslator.core.LanguageCatalog
 import io.github.ngoroth.offlinetranslator.core.LanguagePair
-import io.github.ngoroth.offlinetranslator.core.SpeechRecognitionBackend
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
@@ -18,10 +17,8 @@ import java.io.OutputStream
 class AppSettingsSerializerTest {
     private val serializer = AppSettingsSerializer()
 
-    @Test fun schemaSevenWithoutOutputChoicePreservesExistingSettingsAndDefaultsOn() = runBlocking<Unit> {
-        val old = document().apply { remove("speechOutputEnabled") }
-        assertEquals(AppSettingsTestFixtures.selected.copy(speechOutputEnabled = true),
-            serializer.readFrom(old.toString().byteInputStream()))
+    @Test fun outputChoiceRequiresAnExplicitBoolean() = runBlocking<Unit> {
+        assertCorrupt(document().apply { remove("speechOutputEnabled") })
         for (invalid in listOf("false", 0, JSONObject.NULL, JSONObject(), JSONArray())) {
             assertCorrupt(document().put("speechOutputEnabled", invalid))
         }
@@ -34,18 +31,14 @@ class AppSettingsSerializerTest {
     }
 
     @Test fun roundTripPreservesCommonEngineCompletionPairAndIndependentSpeechPreferences() = runBlocking<Unit> {
-        for (backend in SpeechRecognitionBackend.entries) {
-            val selected = AppSettingsTestFixtures.selected.copy(
-                languagePair = LanguagePair(LanguageCatalog.FRENCH, LanguageCatalog.SPANISH),
-                speechRecognitionBackend = backend,
-                speechRecognitionService = "missing.provider/.RecognitionService",
-                translationEngineId = "other-engine", vadModelId = "other-vad",
-                vadMinSilenceMs = 1200, ttsSpeedPercent = 115,
-            )
-            val output = ByteArrayOutputStream()
-            serializer.writeTo(selected, output)
-            assertEquals(selected, serializer.readFrom(output.toByteArray().inputStream()))
-        }
+        val selected = AppSettingsTestFixtures.selected.copy(
+            languagePair = LanguagePair(LanguageCatalog.FRENCH, LanguageCatalog.SPANISH),
+            translationEngineId = "other-engine",
+            vadMinSilenceMs = 1200, ttsSpeedPercent = 115,
+        )
+        val output = ByteArrayOutputStream()
+        serializer.writeTo(selected, output)
+        assertEquals(selected, serializer.readFrom(output.toByteArray().inputStream()))
     }
 
     @Test fun storedIntegersRoundTripWithoutApplyingRuntimeBoundsOrPickerSteps() = runBlocking<Unit> {
@@ -69,39 +62,6 @@ class AppSettingsSerializerTest {
         assertCorrupt(document().apply { getJSONObject("languagePair").put("unknown", true) })
     }
 
-    @Test fun outputAndRecognitionRequireExactKnownBackendIds() {
-        for (field in listOf("speechOutputBackend", "speechRecognitionBackend")) {
-            assertCorrupt(document().apply { remove(field) })
-            for (invalid in listOf("SYSTEM_OFFLINE", "unknown", "", "../unsafe", 12, true, JSONObject.NULL)) {
-                assertCorrupt(document().put(field, invalid))
-            }
-        }
-    }
-
-    @Test fun recognitionServiceRequiresNullOrBoundedComponentSyntaxButNotAnInstalledPackage() = runBlocking<Unit> {
-        assertCorrupt(document().apply { remove("speechRecognitionService") })
-        for (invalid in listOf("", "on-device", "provider/", "/Service", "provider//Service",
-            "provider/.Bad..Service", "provider/../../Service", "provider with spaces/.Service",
-            "provider/.${"S".repeat(512)}", 12, true, JSONArray(), JSONObject())) {
-            assertCorrupt(document().put("speechRecognitionService", invalid))
-        }
-        for (component in listOf("missing.provider/.RecognitionService", "missing.provider/missing.provider.RecognitionService",
-            "p/.${"S".repeat(509)}")) {
-            val selected = AppSettingsTestFixtures.selected.copy(speechRecognitionService = component)
-            val output = ByteArrayOutputStream()
-            serializer.writeTo(selected, output)
-            assertEquals(selected, serializer.readFrom(output.toByteArray().inputStream()))
-        }
-    }
-
-    @Test fun invalidServiceCannotBeWrittenAsAnUnreadablePreference() {
-        val output = ByteArrayOutputStream()
-        assertThrows(IllegalArgumentException::class.java) {
-            runBlocking { serializer.writeTo(AppSettings(speechRecognitionService = "not-a-component"), output) }
-        }
-        assertEquals(0, output.size())
-    }
-
     @Test fun sharedPairRequiresExactlyTwoValidDistinctLanguages() {
         assertCorrupt(document().apply { remove("languagePair") })
         for (invalid in listOf(JSONObject.NULL, "en-de", JSONArray())) {
@@ -117,7 +77,7 @@ class AppSettingsSerializerTest {
     }
 
     @Test fun identifiersAndIntegersRejectInvalidTypesAndBounds() {
-        for (field in listOf("translationEngineId", "vadModelId")) {
+        for (field in listOf("translationEngineId")) {
             assertCorrupt(document().apply { remove(field) })
             for (invalid in listOf("../unsafe", "", "a".repeat(129), 12, JSONObject.NULL)) {
                 assertCorrupt(document().put(field, invalid))
@@ -159,7 +119,7 @@ class AppSettingsSerializerTest {
     }
 
     @Test fun onlyCurrentSchemaIsSupported() {
-        for (version in listOf(0, 1, 2, 3, 4, 5, 6, 8)) assertCorrupt(document().put("schemaVersion", version))
+        for (version in listOf(0, 2, 3, 4, 5, 6, 7, 8)) assertCorrupt(document().put("schemaVersion", version))
     }
 
     @Test fun documentByteLimitIsInclusive() = runBlocking<Unit> {

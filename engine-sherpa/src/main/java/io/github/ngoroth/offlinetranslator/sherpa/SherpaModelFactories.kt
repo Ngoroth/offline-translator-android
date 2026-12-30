@@ -1,10 +1,12 @@
 package io.github.ngoroth.offlinetranslator.sherpa
 
-import android.content.Context
+import io.github.ngoroth.offlinetranslator.speechmodels.NativeConversationRecognitionEngine
+import io.github.ngoroth.offlinetranslator.speechmodels.NativeConversationRecognitionResult
+import io.github.ngoroth.offlinetranslator.speechmodels.NativeConversationRecognizer
+
 import io.github.ngoroth.offlinetranslator.core.SpeechModelRole
 import io.github.ngoroth.offlinetranslator.core.LanguagePair
 import io.github.ngoroth.offlinetranslator.core.SpeechSegment
-import io.github.ngoroth.offlinetranslator.core.TTS_SPEED_PERCENT_RANGE
 import io.github.ngoroth.offlinetranslator.core.VAD_MIN_SILENCE_MS_RANGE
 import io.github.ngoroth.offlinetranslator.speechmodels.SpeechModelDefinition
 import io.github.ngoroth.offlinetranslator.speechmodels.SpeechModelRef
@@ -14,10 +16,6 @@ import com.k2fsa.sherpa.onnx.OfflineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineNemoEncDecCtcModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
-import com.k2fsa.sherpa.onnx.OfflineTts
-import com.k2fsa.sherpa.onnx.OfflineTtsConfig
-import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
-import com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig
 import com.k2fsa.sherpa.onnx.OfflineWhisperModelConfig
 import com.k2fsa.sherpa.onnx.OnlineModelConfig
 import com.k2fsa.sherpa.onnx.OnlineRecognizer
@@ -28,7 +26,6 @@ import com.k2fsa.sherpa.onnx.SileroVadModelConfig
 import com.k2fsa.sherpa.onnx.VadModelConfig
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import java.io.File
 
 /** Native implementations are compiled and CPU-only; metadata cannot select code or provider paths. */
 object SherpaModelFactories {
@@ -120,22 +117,6 @@ object SherpaModelFactories {
         )
     }
 
-    internal fun ttsConfig(definition: SpeechModelDefinition, paths: (SpeechModelRef) -> String): OfflineTtsConfig {
-        require(definition.role == SpeechModelRole.TTS && definition.sampleRateHz == SpeechPcmBuffer.SAMPLE_RATE)
-        val adapter = definition.adapter as? SherpaSpeechModelAdapter.PiperVits ?: error("Model is not a Piper voice")
-        return OfflineTtsConfig(
-            model = OfflineTtsModelConfig(
-                vits = OfflineTtsVitsModelConfig(
-                    model = paths(adapter.model), tokens = paths(adapter.tokens),
-                    noiseScale = adapter.noiseScale, noiseScaleW = adapter.noiseScaleW,
-                    lengthScale = adapter.lengthScale,
-                ),
-                numThreads = adapter.numThreads, provider = "cpu", debug = false,
-            ),
-            maxNumSentences = 1, ruleFsts = "", ruleFars = "",
-        )
-    }
-
     internal suspend fun selectedVadConfig(store: SpeechModelStore, definition: SpeechModelDefinition, silenceMs: Int): VadModelConfig {
         val paths = resolveFiles(store, definition)
         return vadConfig(definition, paths::getValue, silenceMs)
@@ -160,7 +141,7 @@ object SherpaModelFactories {
         pair: LanguagePair,
         listening: Boolean,
         overlapListeningStages: Boolean,
-    ): NativeWhisperRecognizer {
+    ): NativeConversationRecognizer {
         require(definition.adapter is SherpaSpeechModelAdapter.WhisperMultilingual) {
             "Model is not a multilingual Whisper ASR"
         }
@@ -186,57 +167,8 @@ object SherpaModelFactories {
         return WhisperWindowRecognizer(paths.getValue(adapter.encoder), paths.getValue(adapter.decoder), paths.getValue(adapter.tokens), pair)
     }
 
-    suspend fun createPiperVoice(
-        context: Context, store: SpeechModelStore, definition: SpeechModelDefinition, speedPercent: Int,
-    ): PiperVoice {
-        val speed = synthesisSpeed(speedPercent)
-        require(definition.adapter is SherpaSpeechModelAdapter.PiperVits) { "Model is not a Piper voice" }
-        val paths = resolveFiles(store, definition)
-        val config = ttsConfig(definition, paths::getValue)
-        currentCoroutineContext().ensureActive()
-        PiperPhonemizer.initialize(context)
-        // Private trusted options disable the expanding VITS high-water CPU memory arena.
-        // Native construction consumes this synchronously; metadata never supplies this path.
-        val options = File.createTempFile("piper-options-", ".conf", context.cacheDir)
-        return try {
-            options.writeText("EnableCpuMemArena=0\n")
-            config.model.provider = "cpu:${options.absolutePath}"
-            currentCoroutineContext().ensureActive()
-            openPiperVoice(config, speed)
-        } finally {
-            options.delete()
-        }
-    }
-
-    fun createPiperVoice(
-        context: Context, definition: SpeechModelDefinition, speedPercent: Int, paths: (SpeechModelRef) -> String,
-    ): PiperVoice {
-        val speed = synthesisSpeed(speedPercent)
-        val config = ttsConfig(definition, paths)
-        PiperPhonemizer.initialize(context)
-        return openPiperVoice(config, speed)
-    }
-
-    private fun openPiperVoice(config: OfflineTtsConfig, speed: Float): PiperVoice {
-        val native = OfflineTts(config = config)
-        return try {
-            PiperVoice(native, speed)
-        } catch (failure: Throwable) {
-            native.release()
-            throw failure
-        }
-    }
-
-    internal fun synthesisSpeed(speedPercent: Int): Float {
-        require(speedPercent in TTS_SPEED_PERCENT_RANGE)
-        return speedPercent / 100f
-    }
-
     private suspend fun resolveFiles(store: SpeechModelStore, definition: SpeechModelDefinition): Map<SpeechModelRef, String> {
-        val refs = when (val adapter = definition.adapter) {
-            is SherpaSpeechModelAdapter.PiperVits -> listOf(adapter.model, adapter.tokens)
-            else -> definition.requiredRefs
-        }
+        val refs = definition.requiredRefs
         val paths = HashMap<SpeechModelRef, String>(refs.size)
         for (ref in refs) paths[ref] = store.modelFile(ref.packageId, ref.path).absolutePath
         return paths
@@ -270,11 +202,11 @@ private class PairedWhisperAsr(
     private val native: OfflineRecognizer,
     pair: LanguagePair,
     private val listening: Boolean,
-) : NativeWhisperRecognizer {
+) : NativeConversationRecognizer {
     private val languageOption = if (listening) "language" else "language_candidates"
     private val languages = if (listening) pair.source.value else "${pair.source.value},${pair.target.value}"
 
-    override suspend fun recognize(samples: FloatArray, ensureActive: suspend () -> Unit): NativeWhisperResult {
+    override suspend fun recognize(samples: FloatArray, ensureActive: suspend () -> Unit): NativeConversationRecognitionResult {
         ensureActive()
         val stream = native.createStream()
         return try {
@@ -286,7 +218,7 @@ private class PairedWhisperAsr(
             native.decode(stream)
             ensureActive()
             val result = native.getResult(stream)
-            NativeWhisperResult(result.text, result.lang)
+            NativeConversationRecognitionResult(result.text, result.lang)
         } finally { stream.release() }
     }
 

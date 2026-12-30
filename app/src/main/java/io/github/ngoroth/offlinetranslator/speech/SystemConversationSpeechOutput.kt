@@ -6,7 +6,6 @@ import io.github.ngoroth.offlinetranslator.core.ConversationSessionConfig
 import io.github.ngoroth.offlinetranslator.core.ConversationSpeechOutput
 import io.github.ngoroth.offlinetranslator.core.LanguageCatalog
 import io.github.ngoroth.offlinetranslator.core.LanguageId
-import io.github.ngoroth.offlinetranslator.core.SpeechOutputBackend
 import io.github.ngoroth.offlinetranslator.core.SpeechOutputReadiness
 import io.github.ngoroth.offlinetranslator.core.SpeechPlaybackStart
 import kotlinx.coroutines.CancellationException
@@ -39,7 +38,7 @@ class SystemConversationSpeechOutput internal constructor(
     private val dispatcher: CoroutineDispatcher,
 ) : ConversationSpeechOutput {
     constructor(context: Context, config: ConversationSessionConfig) : this(
-        config.languages.also { require(config.speechOutputBackend == SpeechOutputBackend.SYSTEM_OFFLINE) },
+        config.languages,
         config.ttsSpeedPercent,
         { initialized -> AndroidTtsClient(context, initialized) },
         AndroidTtsAudioFocus(context), AndroidTtsThread(), Dispatchers.Main.immediate,
