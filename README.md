@@ -8,8 +8,8 @@
 <p align="center">
   <a href="docs/CHANGELOG.md#release-100">Release 1.0.0</a> ·
   <a href="#three-ways-to-translate">Modes</a> ·
-  <a href="#see-it-working">Demo</a> ·
-  <a href="#first-run">First run</a> ·
+  <a href="#see-it-working">Screenshots</a> ·
+  <a href="#first-run">Get started</a> ·
   <a href="#build-and-run">Build from source</a> ·
   <a href="docs/privacy-policy.md">Privacy</a>
 </p>
@@ -29,16 +29,16 @@
 ## See it working
 
 <p align="center">
-  <a href="docs/media/google-play/en-US/02-conversation.png"><img src="docs/media/google-play/en-US/02-conversation.png" width="200" alt="Conversation: directions to the station"></a>
-  <a href="docs/media/google-play/en-US/03-listening.png"><img src="docs/media/google-play/en-US/03-listening.png" width="200" alt="Listening: a museum tour"></a>
-  <a href="docs/media/google-play/en-US/01-text.png"><img src="docs/media/google-play/en-US/01-text.png" width="200" alt="Text: a question about a bus stop"></a>
+  <a href="docs/media/google-play/en-US/01-conversation.png"><img src="docs/media/google-play/en-US/01-conversation.png" width="200" alt="Conversation: a traveler asks where the train station is"></a>
+  <a href="docs/media/google-play/en-US/03-listening.png"><img src="docs/media/google-play/en-US/03-listening.png" width="200" alt="Listening: three translated parts of a museum tour"></a>
+  <a href="docs/media/google-play/en-US/04-text.png"><img src="docs/media/google-play/en-US/04-text.png" width="200" alt="Text: a question about a bus stop"></a>
 </p>
 
-[Screenshots, including package management and dark mode](docs/media/google-play/README.md#english-phone-screenshots) show version 1.0.0. The speech examples use synthetic speech on an offline emulator.
+[All screenshots in English and Russian](docs/media/google-play/README.md#english-phone-screenshots) show the 1.0.0 interface. The speech examples use synthetic input with on-device recognition and translation on an offline emulator.
 
 ## First run
 
-**Offline Translator 1.0.0** requires **Android 14 or later**. Once installed, try a text translation without granting microphone access. To build the app yourself, see [Build and run](#build-and-run).
+**Offline Translator 1.0.0** runs on **Android 14 or later** (64-bit ARM or x86-64). See [published releases](https://github.com/Ngoroth/offline-translator-android/releases) for availability or [build from source](#build-and-run). Text translation does not require microphone access.
 
 1. Choose **Mozilla** or **Tencent Hy-MT3** on first launch. In **Text**, select **English → Russian**.
 2. On Wi-Fi, tap **Prepare offline translation** if prompted. Wait until the model is ready.
@@ -48,7 +48,7 @@ For speech, open **Conversation** or **Listening** and prepare the missing speec
 
 The microphone icon uses **green** when you can speak, **amber** when you need to wait and a neutral color when the microphone is off. The icon and label convey the same information without color. Conversation also shows a matching frame during the session. In the light theme, the frame is wider and set in from the edge. In Listening, the page stays unframed so you can focus on the translation.
 
-Recognition and translation can make mistakes. Double-check important details such as times, addresses and prices.
+**Check important details.** Speech recognition can confuse words that sound alike, especially in short directions. Check names, times, addresses and prices against the original. A successful model check does not establish accuracy in every language.
 
 <details>
 <summary>Supported languages: 72 with Tencent Hy-MT3, 51 with Mozilla</summary>
@@ -72,7 +72,7 @@ The language picker lists the languages available with the selected translator. 
 - **Appearance** follows the phone by default. In **Settings → App theme**, choose **Light**, **Dark** (lavender) or **System default**. Changes apply immediately and persist across restarts.
 - **Speech output** uses installed offline voices from Android’s default text-to-speech engine. If a voice is unavailable, install it in Android or turn off the speaker in Conversation to continue with text on screen. [Speech output details](docs/EXTENSIBILITY.md#selected-speech-output-and-truthful-timing).
 
-Translation models and speech output voices are not bundled in the APK. Opening the app, changing providers and translating never start model downloads.
+Translation models and speech output voices are not bundled in the APK. Opening the app, changing translators and translating do not start model downloads.
 
 </details>
 
@@ -114,16 +114,20 @@ Install `app/build/outputs/apk/debug/app-debug.apk` on an Android 14+ device or 
 
 To test alongside a release installation, add `-PqaInstall=true` to `:app:assembleDebug`. This build uses `io.github.ngoroth.offlinetranslator.qa` with separate settings and models. Release builds are unaffected.
 
+## Help and feedback
+
+Use **Help → Report a problem on GitHub** or [open an issue](https://github.com/Ngoroth/offline-translator-android/issues/new). The link opens a blank form. If you submit a report, the report is public. Include the app version, Android version, translation languages and steps to reproduce with invented examples. Do not post recordings, private text or raw logs. Use [private reporting](SECURITY.md) for security issues.
+
 ## Project documentation
 
 - [Product vision](docs/APP_VISION.md) · [Architecture and extension guide](docs/EXTENSIBILITY.md)
 - [Contributing](CONTRIBUTING.md) · [Device verification](docs/testing/verify-translator.md) · [Changelog](docs/CHANGELOG.md)
 - [Privacy policy](docs/privacy-policy.md) · [Security reporting](SECURITY.md)
 
-Translation runs on the device and the app does not save a transcript history. Optional Android text-to-speech services have their own privacy terms. Do not post private recordings or raw logs.
+Translation runs on the device and the app does not save a transcript history. Optional Android text-to-speech services have their own privacy terms.
 
 ## License and attribution
 
 Original project materials are licensed under **[Apache-2.0](LICENSE)**. Copyright 2026 **[Daniil Sterkhov · Ngoroth](https://github.com/Ngoroth)** and contributors. Created with AI-agent assistance in research, implementation, review and verification; product direction and decisions remain human-led.
 
-Third-party runtimes, models, recordings, voices and branding retain their own terms. Before redistribution, read the [third-party notices](THIRD_PARTY_NOTICES.md), [TinyASR distribution notice](engine-tinyasr/THIRD_PARTY.md) and [Silero VAD license](LICENSES/silero-vad-MIT.txt).
+Third-party runtimes, models, recordings, voices and branding retain their own terms. For distribution requirements and corresponding source, see the [release checklist](docs/release-1.0.0.md), [third-party notices](THIRD_PARTY_NOTICES.md), [TinyASR distribution notice](engine-tinyasr/THIRD_PARTY.md) and [Silero VAD license](LICENSES/silero-vad-MIT.txt).

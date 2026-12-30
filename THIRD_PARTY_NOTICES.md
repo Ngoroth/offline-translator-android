@@ -4,6 +4,13 @@ Original project materials are licensed under [Apache-2.0](LICENSE). Third-party
 code, audio, models, data and trademarks retain their own terms. This inventory
 is not a complete APK dependency inventory or redistribution clearance.
 
+The Android app links TinyASR. The Apache grant for original files does not
+replace GPL obligations for the combined distribution. Supply the exact
+[corresponding source](https://github.com/Ngoroth/offline-translator-android/releases)
+with each binary release, including the app, build scripts, native sources,
+patches and the model sources required by their licenses. The TinyASR app-store
+permission does not waive these obligations.
+
 ## Speech capture
 
 Conversation and Listening use [Silero VAD 6.2.2](https://github.com/snakers4/silero-vad/tree/60b7ffa243625ebdc1070275a29f18c87843786a)
@@ -38,7 +45,7 @@ Exact source, patches, toolchain, notices and corresponding-source preparation
 are described in [Mozilla provenance](engine-mozilla/THIRD_PARTY.md).
 
 Mozilla translation weights, vocabularies and shortlists are separately
-downloaded under the upstream MPL-2.0 distribution terms, using the pinned
+downloaded under the [upstream MPL-2.0 distribution terms](https://github.com/mozilla/translations/blob/8eada038fd45bbf6fa58a412b22f80c79887fabc/README.md), using the pinned
 provider catalog. They are not included in Git, the native AAR or the APK.
 Source-language splitter prefix files retain their LGPL-2.1 terms as data;
 they are not compiled into the native library. Preserve their source and
@@ -47,18 +54,25 @@ licensing does not relicense these materials; Mozilla branding is not endorsemen
 
 ## Libraries resolved at build time
 
-Gradle resolves Maven libraries and transitive dependencies; versions and
-coordinates are in [the version catalog](gradle/libs.versions.toml).
+The release runtime Maven dependencies declare Apache-2.0, including
+AndroidX/Compose/DataStore, Kotlin, coroutines, serialization, Okio, Guava
+ListenableFuture, JetBrains annotations, JSpecify and Apache Commons. See the
+[license text](LICENSE) and the Apache Software Foundation notices:
 
-- **Apache Commons Compress 1.28.0**, `org.apache.commons:commons-compress`:
-  Apache-2.0; the full upstream [NOTICE](LICENSES/commons-compress-NOTICE.txt)
-  is preserved from the [release source](https://github.com/apache/commons-compress/blob/rel/commons-compress-1.28.0/NOTICE.txt).
-- AndroidX/Compose/DataStore, Kotlin coroutines, `org.json:json`, JUnit and Android
-  test libraries retain their artifact licenses and applicable transitive notices.
+- Apache Commons Codec 1.19.0: [NOTICE](LICENSES/commons-codec-NOTICE.txt)
+- Apache Commons Compress 1.28.0: [NOTICE](LICENSES/commons-compress-NOTICE.txt)
+- Apache Commons IO 2.20.0: [NOTICE](LICENSES/commons-io-NOTICE.txt)
+- Apache Commons Lang 3.18.0: [NOTICE](LICENSES/commons-lang3-NOTICE.txt)
+
+JUnit, JVM JSON and Android test dependencies are separate from the release runtime.
 
 ## TinyASR speech recognition
 
 See the [TinyASR module notice](engine-tinyasr/THIRD_PARTY.md) for TinyASR, TinyLID, internal Silero VAD, models, license and additional permission. Distribution still requires corresponding source.
+
+TinyASR links the Rust 1.92.0 standard library, copyright The Rust Project
+Developers. Its default terms are Apache-2.0 or MIT. See the [Rust release](https://github.com/rust-lang/rust/tree/1.92.0/library)
+and [Unicode data license](LICENSES/Rust-Unicode-3.0.txt) for the Unicode tables.
 
 ## Included audio fixtures
 

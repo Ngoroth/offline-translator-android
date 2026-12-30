@@ -24,13 +24,17 @@ The first release supports 72 languages with Hy-MT3 and 51 with Mozilla. Languag
 - Help links directly to a new public GitHub issue instead of displaying a personal email address. No conversation or diagnostic data is prefilled.
 - Both speech modes keep the page, bottom panel and status text colors unchanged. The microphone icon turns green while recording and amber while waiting. Conversation adds a matching frame during the session, with a wider inset border in the light theme.
 - Advanced settings show speech recognition packs and their storage use, including decoded caches. Check, restore or remove downloaded packs. The app lists affected languages before removal and protects the built-in languages.
-- Help includes the English and Russian privacy policy, version, contact, source link and offline license notices. The adaptive launcher icon uses the store artwork.
+- Help includes the English and Russian privacy policy, app version, source link and offline license notices. The adaptive launcher icon uses the store artwork.
 
 ### Compatibility and storage
 
 - The app can reuse one compatible TinyASR model across modes.
 - You can cancel a restore without waiting for a transfer to finish. Installation reuses verified downloads and avoids copying raw recognition packs twice.
 - The first public settings format stores only the selected translator, pairs, voice speed, speaker choice, pause and setup state. Development builds are not migrated.
+
+### Known limitation
+
+TinyASR can recognize “aisle seven” as “Isle 7” in spoken directions. Check ambiguous words and numbers against the original.
 
 ## 0.3.0 — Closed testing (versionCode 10)
 

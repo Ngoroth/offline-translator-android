@@ -141,7 +141,11 @@ class TranslatorHelpTest {
         expectText("Original project materials")
         close()
         for ((file, content) in listOf(
+            "commons-codec-NOTICE.txt" to "Apache Commons Codec",
             "commons-compress-NOTICE.txt" to "Apache Commons Compress",
+            "commons-io-NOTICE.txt" to "Apache Commons IO",
+            "commons-lang3-NOTICE.txt" to "Apache Commons Lang",
+            "Rust-Unicode-3.0.txt" to "UNICODE LICENSE V3",
             "Mozilla / CLI__LICENSE" to "University of Cincinnati",
             "Tencent / LICENSE" to "The ggml authors",
             "Tencent / vendor/hash/sha256/LICENSE" to "Igor Pavlov",

@@ -11,6 +11,14 @@ set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 set(CMAKE_C_VISIBILITY_PRESET hidden)
 set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
 add_compile_options(-fexceptions -ffunction-sections -fdata-sections)
+# Keep __FILE__ diagnostics and debug paths relative to the source distribution.
+# Apply to C and C++ before creating any dependency targets.
+add_compile_options(
+  "-ffile-prefix-map=${CMAKE_CURRENT_SOURCE_DIR}=build/engine-mozilla/src/main/cpp"
+  "-ffile-prefix-map=${MOZILLA_SOURCE}=source"
+  "-ffile-prefix-map=${MOZILLA_PCRE_SOURCE}=pcre2-10.49"
+  "-ffile-prefix-map=${CMAKE_CURRENT_BINARY_DIR}=generated"
+  "-ffile-prefix-map=${CMAKE_ANDROID_NDK}=ndk")
 add_compile_definitions(EIGEN_MPL2_ONLY)
 include_directories("${CMAKE_CURRENT_SOURCE_DIR}")
 set(GIT_SUBMODULE OFF CACHE BOOL "" FORCE)

@@ -3,7 +3,8 @@ from __future__ import annotations
 
 from contextlib import chdir
 import importlib.util
-import io
+import json
+import os
 from pathlib import Path
 import shutil
 import struct
@@ -54,7 +55,8 @@ class MozillaNativePreparationTest(unittest.TestCase):
             "assets/mozilla-native/licenses/LGPL-2.1": b"fixture notice",
             "assets/mozilla-native/THIRD_PARTY.md": b"fixture notice",
         }
-        for code in ("en", "es", "it", "zh", "de", "pl", "pt", "ru", "fr", "nl"):
+        manifest = json.loads((self.root / "tools/android/mozilla-native-tools.json").read_text())
+        for code in manifest["prefixes"]:
             self.members[f"assets/mozilla/prefixes/{code}.txt"] = b"fixture data"
         self.symbol_members = ["arm64-v8a/libmozilla_jni.so", "x86_64/libmozilla_jni.so"]
         self.publish()
@@ -91,6 +93,12 @@ class MozillaNativePreparationTest(unittest.TestCase):
     def reject(self, message: str) -> None:
         with self.assertRaisesRegex(RuntimeError, message):
             preparation.verify(self.root)
+
+    def test_local_paths_rejected_but_source_archive_paths_preserved(self) -> None:
+        data = elf(183) + b"\0source/inference/file.cpp\0"
+        preparation.check_build_paths(data, self.root)
+        with self.assertRaisesRegex(ValueError, "Local build path"):
+            preparation.check_build_paths(data + os.fsencode(self.root) + b"/source/file.cpp\0", self.root)
 
     def test_valid_prepared_distribution_is_offline_verifiable(self) -> None:
         saved = preparation.verify(self.root)

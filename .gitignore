@@ -56,3 +56,6 @@ __pycache__/
 /docs/backlog/
 /docs/workflow/
 .worktrees/
+
+# Local Google Play Console worksheets and store listings
+/docs/google-play-*

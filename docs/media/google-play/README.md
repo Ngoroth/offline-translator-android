@@ -15,8 +15,26 @@ Requirements checked against Google's [Play icon specifications](https://develop
 
 ## English phone screenshots
 
-`en-US/` contains 1080 × 1920 RGB screenshots from 1.0.0 (11), captured on the API 37 x86-64 emulator. The screenshots and video predate the final lavender dark palette and microphone indicators. The English bus stop question and the speech examples are invented. The QA build uses application ID `io.github.ngoroth.offlinetranslator.qa` (APK SHA-256 `065b3e3e2cc156d01a72e5c9b8bc2913ab15e833ed46223361e68b790800bdd4`). Models were prepared before capture. No network was active during the test. This is not verification of a Play-signed installation.
+[English (en-US)](en-US/) · [Russian (ru-RU)](ru-RU/). Each locale contains eight 1080 × 1920, 24-bit RGB screenshots, in upload order. The first two images show opposite directions of the same conversation, not two separate recognizers.
 
-[Offline conversation](offline-conversation.mp4) is a historical development recording, not current Android speech output. It shows two turns. Joe and Denis (Piper) supplied fixed input at the speech segment boundary, not through a microphone. The app performed TinyASR recognition, TinyLID direction selection, Tencent Hy-MT3 translation and Piper playback. The test did not inject text results. The soundtrack is translated speech, not the input. The capture excludes physical microphone behavior and speech segmentation; it is not latency or translation-quality evidence. The historical Hy-MT2 media in `../tencent/` is not used to demonstrate this release.
+| Screen | English | Russian |
+|---|---|---|
+| Conversation: a traveler asks where the train station is | [01](./en-US/01-conversation.png) | [01](./ru-RU/01-conversation.png) |
+| Conversation: the other person gives directions while the translation is spoken | [02](./en-US/02-reply.png) | [02](./ru-RU/02-reply.png) |
+| Listening: three translated parts of a museum tour | [03](./en-US/03-listening.png) | [03](./ru-RU/03-listening.png) |
+| Text: a question about a bus stop | [04](./en-US/04-text.png) | [04](./ru-RU/04-text.png) |
+| Choosing a target language | [05](./en-US/05-languages.png) | [05](./ru-RU/05-languages.png) |
+| Translator and appearance settings | [06](./en-US/06-settings.png) | [06](./ru-RU/06-settings.png) |
+| Built-in and downloaded recognition packages | [07](./en-US/07-packages.png) | [07](./ru-RU/07-packages.png) |
+| Changing the interface language | [08](./en-US/08-interface.png) | [08](./ru-RU/08-interface.png) |
 
-The 20.6 s H.264/AAC clip preserves elapsed time. The emulator's quiet output was raised by 29 dB. There is no added voice, music or overlay. FFmpeg decoded both streams, with translated speech around 3.9–6.6 s and 10.3–11.7 s. The keyboard was dismissed before the Text screenshot. These are local demonstration materials; Play preview video requires separate hosting.
+## How the screenshots were made
+
+- Application code `18cace2`, version 1.0.0 (11). QA package `io.github.ngoroth.offlinetranslator.qa`, SHA-256 `b1b49778a2d73976f415c8ced79dfeae999ab7e344d2d2831cb3b8cb9808db9e`. Android API 37, x86-64 emulator, 1080 × 1920, 400 dpi. These are not Play-installed screenshots.
+- The store harness launched the production Compose screens with selected language and theme. Only invented examples were used. English and Russian speech came from local Windows SAPI voices (David and Irina) supplied as 16 kHz mono PCM at the segment boundary. TinyASR, TinyLID in Conversation, Tencent Hy-MT3 and Android speech output ran locally. No transcript or translation was supplied as an expected answer. This does not test the physical microphone or end-of-speech detection.
+- Translation and recognition models were prepared before capture. No active network was available during capture. Screenshots retain the actual screen pixels, without marketing overlays. Removing the opaque alpha channel and lossless PNG compression do not change RGB values. No input recordings or private transcripts are distributed with these pictures.
+- Verify the final store preview on a phone before publication.
+
+## Historical media — do not upload
+
+The existing [development video](offline-conversation.mp4) used Piper for synthesized inputs and playback. It predates the current Android output, themes and microphone indicators. The older files outside this store directory, including the Hy-MT2 examples in `../tencent/`, are historical references only. No video is included in the 1.0.0 store kit.
