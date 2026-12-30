@@ -2,12 +2,10 @@ package io.github.ngoroth.offlinetranslator.modelsmoke
 
 import android.os.SystemClock
 import io.github.ngoroth.offlinetranslator.testkit.*
-import io.github.ngoroth.offlinetranslator.core.LanguageId
-import io.github.ngoroth.offlinetranslator.core.SpeechModelRole
-import io.github.ngoroth.offlinetranslator.sherpa.SherpaSpeechModelAdapter
-import io.github.ngoroth.offlinetranslator.speechmodels.SpeechModelDefinition
-import io.github.ngoroth.offlinetranslator.speechmodels.SpeechModelRef
-import io.github.ngoroth.offlinetranslator.sherpa.SherpaModelFactories
+import com.k2fsa.sherpa.onnx.OfflineTts
+import com.k2fsa.sherpa.onnx.OfflineTtsConfig
+import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
+import com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig
 import org.json.JSONObject
 import java.io.File
 
@@ -24,16 +22,28 @@ class EvaluationVoice(language: String) : AutoCloseable {
     }
     private val root = File(EvaluationSession.root, "models/${model.id}")
     private val parameters = model.json.getJSONObject("parameters")
-    private fun ref(path: String) = SpeechModelRef(model.id, path)
-    private val definition = SpeechModelDefinition(model.id, model.id, SpeechModelRole.TTS, setOf(LanguageId(language)),
-        model.json.getInt("sampleRateHz"), SherpaSpeechModelAdapter.PiperVits(
-            ref(model.files.single { it.path.endsWith(".onnx") }.path), ref("tokens.txt"),
-            parameters.getDouble("noiseScale").toFloat(), parameters.getDouble("noiseScaleW").toFloat(),
-            parameters.getDouble("lengthScale").toFloat(), parameters.getInt("numThreads")), model.files.map { ref(it.path) })
-    private val voice = SherpaModelFactories.createPiperVoice(
-        EvaluationSession.context, definition, speedPercent = (parameters.getDouble("speed") * 100).toInt(),
-    ) { ref ->
-        File(root, ref.path).absolutePath
+    private val voice = run {
+        val config = OfflineTtsConfig(
+            model = OfflineTtsModelConfig(
+                vits = OfflineTtsVitsModelConfig(
+                    model = File(root, model.files.single { it.path.endsWith(".onnx") }.path).absolutePath,
+                    tokens = File(root, "tokens.txt").absolutePath,
+                    noiseScale = parameters.getDouble("noiseScale").toFloat(),
+                    noiseScaleW = parameters.getDouble("noiseScaleW").toFloat(),
+                    lengthScale = parameters.getDouble("lengthScale").toFloat(),
+                ), numThreads = parameters.getInt("numThreads"), provider = "cpu", debug = false,
+            ), maxNumSentences = 1, ruleFsts = "", ruleFars = "",
+        )
+        val speed = (parameters.getDouble("speed") * 100).toInt()
+        require(speed in 75..125)
+        PiperPhonemizer.initialize(EvaluationSession.context)
+        val native = OfflineTts(config = config)
+        try {
+            EvaluationSynthesizer(native, speed / 100f)
+        } catch (failure: Throwable) {
+            native.release()
+            throw failure
+        }
     }
 
     fun synthesize(text: String, destination: File, warmup: Boolean = false): JSONObject {

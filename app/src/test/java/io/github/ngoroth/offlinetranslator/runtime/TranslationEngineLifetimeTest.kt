@@ -12,7 +12,7 @@ import org.junit.Test
 
 class TranslationEngineLifetimeTest {
     private val pair = LanguagePair(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH)
-    private val previous = TencentTranslationEngine.descriptor.copy(displayName = "Tencent Hy-MT2", attribution = "Hy-MT2 by Tencent")
+    private val previous = TencentTranslationEngine.descriptor.copy(displayName = "Previous provider", attribution = "Previous attribution")
 
     private class Provider(
         update: (suspend (MutableStateFlow<TranslationArtifactUpdateState>) -> Unit)? = null,
@@ -678,12 +678,12 @@ class TranslationEngineLifetimeTest {
         val conversation = controller.replace {
             ConversationRuntimeOwner(
                 ConversationSessionConfig(listOf(pair.source, pair.target), "tencent",
-                    "vad", 500, 100, SpeechOutputBackend.SYSTEM_OFFLINE),
+                    "vad", 500, 100),
                 object : ConversationModelRepository {
                     override val models = MutableStateFlow(emptyList<SpeechModelStatus>())
                     override val downloadPackages = MutableStateFlow(emptyList<SpeechModelStatus>())
-                    override suspend fun install(speechOutputRequired: Boolean) = Unit
-                    override suspend fun isConversationReady(speechOutputRequired: Boolean) = true
+                    override suspend fun install() = Unit
+                    override suspend fun isConversationReady() = true
                     override fun close() = Unit
                 },
                 object : SpeechCaptureEngine {

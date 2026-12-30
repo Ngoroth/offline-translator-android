@@ -27,14 +27,13 @@ import io.github.ngoroth.offlinetranslator.core.*
 import io.github.ngoroth.offlinetranslator.runtime.appendReleaseFailure
 import io.github.ngoroth.offlinetranslator.runtime.requireNoNetworks
 import io.github.ngoroth.offlinetranslator.sherpa.*
+import io.github.ngoroth.offlinetranslator.speech.*
 import io.github.ngoroth.offlinetranslator.speechmodels.SelectedSpeechResources
 import io.github.ngoroth.offlinetranslator.speechmodels.SpeechModelStore
 import io.github.ngoroth.offlinetranslator.tencent.TencentArtifactPreparation
 import io.github.ngoroth.offlinetranslator.tencent.TencentTranslationEngine
 import java.io.File
 import java.io.FileOutputStream
-import java.lang.reflect.InvocationTargetException
-import java.lang.reflect.Proxy
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.file.Files
@@ -53,7 +52,7 @@ import org.junit.Test
 import org.junit.rules.ExternalResource
 import org.junit.rules.RuleChain
 
-/** Fixed PCM only. The reader, Silero, TinyASR, local MT, Piper, AudioTrack and screen are production code. */
+/** Fixed PCM only. The reader, Silero, TinyASR, local MT, Android TTS and screen are production code. */
 class ConversationSpeechContinuityTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
@@ -165,7 +164,7 @@ class ConversationSpeechContinuityTest {
     private val config = ConversationSessionConfig(
         languages = listOf(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH), engineId = "tencent",
         vadModelId = "vad-silero-6.2.2",
-        vadMinSilenceMs = 700, ttsSpeedPercent = 100, speechOutputBackend = SpeechOutputBackend.PIPER,
+        vadMinSilenceMs = 700, ttsSpeedPercent = 100,
     )
     private val root by lazy { File(context.filesDir, "conversation-proof/continuity") }
     private lateinit var out: File
@@ -186,7 +185,11 @@ class ConversationSpeechContinuityTest {
     private val translation by owned(TencentTranslationEngine::closeAndJoin) {
         TencentTranslationEngine(config.pairs, TencentArtifactPreparation(context))
     }
-    private val piper by owned(SherpaConversationSpeechOutput::closeAndJoin) { SherpaConversationSpeechOutput(context, store, config) }
+    private val speech by owned(SystemConversationSpeechOutput::closeAndJoin) {
+        SystemConversationSpeechOutput(config.languages, config.ttsSpeedPercent,
+            { initialized -> AndroidTtsClient(context, initialized, synthesis) },
+            AndroidTtsAudioFocus(context), AndroidTtsThread(), Dispatchers.Main.immediate)
+    }
     private val reader by owned(SherpaSpeechCaptureEngine::closeAndJoin) {
         SherpaSpeechCaptureEngine(context, store, config.vadModelId, config.vadMinSilenceMs, openPcm = ::openPcm)
     }
@@ -239,7 +242,7 @@ class ConversationSpeechContinuityTest {
             record("begin", "selector" to method, "cases" to JSONArray(cases.map { it.id }),
                 "fingerprint" to Build.FINGERPRINT, "vad" to config.vadModelId, "silenceMs" to config.vadMinSilenceMs,
                 "speed" to config.ttsSpeedPercent, "backend" to "TINY_ASR",
-                "engine" to config.engineId, "output" to config.speechOutputBackend.name, "microphone" to false)
+                "engine" to config.engineId, "output" to "system-offline", "microphone" to false)
             readInputs(method == "humanControls")
             if (cases.any { it.kind == Kind.LECTURE || it.stress }) {
                 val (lecture, windows) = ConversationProofFixtures.readLecture(File(root, "lecture"))
@@ -256,7 +259,7 @@ class ConversationSpeechContinuityTest {
                 } else inputs["en300"] = lecture
             }
             requireOffline()
-            check(models.isConversationReady(speechOutputRequired = true))
+            check(models.isConversationReady())
             check(tinyAsr.readiness() == SpeechRecognitionReadiness.READY)
             check(translation.prepareLocal() == ModelAvailability.READY)
             pipeline = ConversationPipeline(capture, recognition, models, translator, output, scope,
@@ -967,70 +970,44 @@ class ConversationSpeechContinuityTest {
         }
     } }
 
-    private class Clip(val text: String) {
+    private class Clip {
         @Volatile var presentation: SpeechPlaybackStart? = null
-        val pcm: ByteBuffer = ByteBuffer.allocate(RATE * 60 * 2).order(ByteOrder.LITTLE_ENDIAN)
+        var id: String? = null
+        var rate = 0
+        val pcm: ByteBuffer = ByteBuffer.allocate(48_000 * 60 * 2).order(ByteOrder.LITTLE_ENDIAN)
         var blocks = 0
         var peak = 0
-        var overflow = false
-        var requests = 0
+        var invalid = false
     }
 
-    /** JNI requires an explicit invoke(float[]) returning boxed Integer. Copy only accepted blocks. */
-    private class Tap(private val original: (FloatArray) -> Int, private val clip: Clip) : (FloatArray) -> Int {
-        override fun invoke(block: FloatArray): Int {
-            val accepted = original(block)
-            if (accepted == 1) {
-                if (block.size > clip.pcm.remaining() / 2) {
-                    clip.overflow = true
-                    return 0
+    // Only the fixture run observes synthesized audio, never microphone input or a real user session.
+    private val synthesis = object : TtsSynthesisObserver {
+        override fun onBeginSynthesis(id: String, sampleRate: Int, audioFormat: Int, channels: Int) {
+            val clip = trial?.clip ?: return
+            synchronized(clip) {
+                clip.invalid = clip.id != null || sampleRate !in 8_000..48_000 || channels != 1 ||
+                    audioFormat != android.media.AudioFormat.ENCODING_PCM_16BIT
+                clip.id = id
+                clip.rate = sampleRate
+            }
+        }
+
+        override fun onAudioAvailable(id: String, audio: ByteArray) {
+            val clip = trial?.clip ?: return
+            synchronized(clip) {
+                if (clip.id != id || audio.size % 2 != 0 || audio.size > clip.pcm.remaining()) {
+                    clip.invalid = true
+                    return
                 }
-                for (value in block) {
-                    val sample = (value * if (value < 0f) 32_768f else 32_767f).roundToInt()
-                    clip.peak = maxOf(clip.peak, abs(sample))
-                    clip.pcm.putShort(sample.toShort())
-                }
+                val data = ByteBuffer.wrap(audio).order(ByteOrder.LITTLE_ENDIAN)
+                while (data.hasRemaining()) clip.peak = maxOf(clip.peak, abs(data.short.toInt()))
+                clip.pcm.put(audio)
                 clip.blocks++
             }
-            return accepted
         }
     }
 
-    @Suppress("UNCHECKED_CAST")
-    private fun observeVoices() {
-        val field = piper.javaClass.getDeclaredField("voices").apply { isAccessible = true }
-        val voices = field.get(piper) as MutableMap<LanguageId, Any>
-        check(voices.keys == config.languages.toSet())
-        val type = Class.forName("io.github.ngoroth.offlinetranslator.sherpa.ConversationVoice")
-        for (entry in voices.entries) {
-            val native = entry.value
-            val language = entry.key
-            entry.setValue(Proxy.newProxyInstance(type.classLoader, arrayOf(type)) { _, method, args ->
-                try {
-                    if (method.name == "generate") {
-                        val current = checkNotNull(trial)
-                        val clip = checkNotNull(current.clip)
-                        clip.requests++
-                        val arguments = checkNotNull(args)
-                        expect(language == config.pairFor(current.case.language).target &&
-                            arguments[0] == clip.text, "piper-request")
-                        method.invoke(native, arguments[0], Tap(arguments[1] as (FloatArray) -> Int, clip))
-                    } else method.invoke(native, *(args ?: emptyArray()))
-                } catch (error: InvocationTargetException) { throw error.targetException }
-            })
-        }
-        record("tap", "voices" to voices.size)
-    }
-
-    private val output by lazy { object : ConversationSpeechOutput by piper {
-        private var observed = false
-        override suspend fun prepare() {
-            piper.prepare()
-            if (!observed) {
-                observeVoices()
-                observed = true
-            }
-        }
+    private val output by lazy { object : ConversationSpeechOutput by speech {
         override suspend fun speak(language: LanguageId, text: String, onPlaybackStarted: (SpeechPlaybackStart) -> Unit) {
             val current = checkNotNull(trial)
             val ordinal = current.clips.length()
@@ -1038,10 +1015,10 @@ class ConversationSpeechContinuityTest {
             val end = start + text.length
             val target = checkNotNull(pipeline.state.value.transcripts.last().translation)
             val started = System.nanoTime()
-            val clip = Clip(text)
+            val clip = Clip()
             record("speak", "ordinal" to ordinal, "start" to start, "end" to end, "text" to text,
                 "lang" to language.value, "capture" to pipeline.state.value.captureActive)
-            expect(observed && opening == null && !pipeline.state.value.captureActive && current.clip == null &&
+            expect(opening == null && !pipeline.state.value.captureActive && current.clip == null &&
                 (ordinal == 0 || current.drained in 1..started) && current.translatedAt in 1..started &&
                 language == config.pairFor(current.case.language).target && text.length in 1..256 &&
                 text.any(Char::isLetterOrDigit) && target.startsWith(text, start) &&
@@ -1049,9 +1026,9 @@ class ConversationSpeechContinuityTest {
             current.clip = clip
             var drained = 0L
             try {
-                piper.speak(language, text) { startEvent ->
+                speech.speak(language, text) { startEvent ->
                     val time = startEvent.presentationTimeNanos
-                    expect(clip.presentation == null && time != null && time in started..System.nanoTime() &&
+                    expect(clip.presentation == null && time == null && !startEvent.measured &&
                         opening == null && !pipeline.state.value.captureActive, "single-presentation-without-capture")
                     clip.presentation = startEvent
                     if (ordinal == 0) current.presentation = startEvent
@@ -1059,27 +1036,29 @@ class ConversationSpeechContinuityTest {
                     onPlaybackStarted(startEvent)
                     current.presented.complete(true)
                 }
-                piper.throwIfReleaseFailed()
+                speech.throwIfReleaseFailed()
                 drained = System.nanoTime()
                 current.drained = drained
                 current.speechCursor = end
                 record("drained", "ordinal" to ordinal, "finished" to drained, "elapsedNs" to drained - started)
-                expect(clip.requests == 1 && clip.blocks > 0 && clip.peak > 0 && !clip.overflow &&
-                    clip.presentation?.presentationTimeNanos?.let { it <= drained } == true && opening == null &&
-                    !pipeline.state.value.captureActive, "drained-piper-blocks")
+                expect(synchronized(clip) { clip.blocks > 0 && clip.peak > 0 && !clip.invalid } &&
+                    clip.presentation != null && opening == null &&
+                    !pipeline.state.value.captureActive, "completed-system-synthesis")
             } finally {
                 current.clip = null
-                // The JNI tap is done. Retain even a failed partial clip, never mark it drained.
                 withContext(NonCancellable + Dispatchers.IO) {
                     val file = File(out, "${current.case.id}-$ordinal.wav")
-                    ConversationProofFixtures.writeClip(file, RATE, clip.pcm)
+                    synchronized(clip) {
+                        if (clip.invalid || clip.rate == 0) return@withContext
+                        ConversationProofFixtures.writeClip(file, clip.rate, clip.pcm)
+                    }
                     val hash = ConversationProofFixtures.sha256(file)
                     val frames = clip.pcm.position() / 2
                     current.clips.put(JSONObject().put("ordinal", ordinal).put("start", start).put("end", end)
-                        .put("file", file.name).put("sha", hash).put("frames", frames).put("rate", RATE)
+                        .put("file", file.name).put("sha", hash).put("frames", frames).put("rate", clip.rate)
                         .put("presentationNs", clip.presentation?.presentationTimeNanos ?: JSONObject.NULL)
                         .put("drainedNs", drained).put("text", text))
-                    record("audio", "ordinal" to ordinal, "file" to file.name, "rate" to RATE, "frames" to frames,
+                    record("audio", "ordinal" to ordinal, "file" to file.name, "rate" to clip.rate, "frames" to frames,
                         "peak" to clip.peak, "blocks" to clip.blocks, "sha" to hash, "drained" to (drained > 0))
                 }
             }
@@ -1447,10 +1426,10 @@ class ConversationSpeechContinuityTest {
             expect(case.rolling || current.translationAttempts == 1, "single-run6-mt")
             expect(row.latencyMillis == null && !row.latencyMeasured, "no-invented-input-clock")
             if (case.spoken && case.kind != Kind.MUTE) {
-                val presentation = current.presentation?.presentationTimeNanos
+                val presentation = current.presentation
                 expect(current.speechCursor == target.length && current.clips.length() > 0 &&
                     (case.rolling || current.clips.length() == 1) && presentation != null &&
-                    presentation <= current.drained && current.drained <= next.opened, "complete-drained-output-before-reopen")
+                    current.drained > 0 && current.drained <= next.opened, "complete-drained-output-before-reopen")
             } else {
                 expect(current.clips.length() == 0 && current.clip == null && current.presentation == null &&
                     current.drained == 0L && current.translatedAt in 1..next.opened, "silent-reopen")
@@ -1637,7 +1616,6 @@ class ConversationSpeechContinuityTest {
         const val FRAME = 512
         const val SAMPLE_NS = 62_500L
         const val ROLL = 6_400
-        const val RATE = 22_050
         const val QUEUE_BYTES = 16_777_216L
         val LONG = listOf("ru13", "en13", "ru14", "en14", "ru15", "en15", "ru18", "en18", "rupause", "enpause")
         val SHORT = listOf("one", "two", "one1", "two1", "one2", "two2", "one3", "two3")

@@ -14,7 +14,7 @@ import org.junit.Test
 import java.io.File
 
 class SherpaSpeechModelCatalogTest {
-    @Test fun oneSharedWhisperSelectionCoversCurrentPairsWithoutOldIdentifierOrPerLanguagePackages() {
+    @Test fun oneSharedWhisperSelectionCoversHistoricalPairsWithoutOldIdentifierOrPerLanguagePackages() {
         val catalog = parse(document())
         val modelId = WhisperConversationRecognitionEngine.MODEL_ID
         val dependencies = catalog.requiredPackages(setOf(modelId))
@@ -26,9 +26,8 @@ class SherpaSpeechModelCatalogTest {
             val selected = WhisperConversationRecognitionEngine.selectedDefinition(catalog, pair)
             assertEquals(dependencies, catalog.requiredPackages(setOf(selected.id)))
         }
-        assertEquals(LanguageCatalog.entries.mapTo(linkedSetOf()) { it.id }, catalog.model(modelId).languages)
-        assertEquals(setOf(LanguageId("en"), LanguageId("ru")),
-            catalog.models.filter { it.role == SpeechModelRole.TTS }.flatMap { it.languages }.toSet())
+        assertEquals(17, catalog.model(modelId).languages.size)
+        assertTrue(catalog.model(modelId).languages.all { LanguageCatalog.find(it) != null })
     }
 
     @Test fun multilingualWhisperRejectsForcedLanguageWrongRoleAndUnboundedNativeParameters() {
@@ -118,7 +117,7 @@ class SherpaSpeechModelCatalogTest {
         assertEquals(setOf("language-whisper-tiny-encoder", "language-whisper-tiny-decoder", "whisper-tiny-tokens"), alternate)
         assertFalse("en-whisper-tiny.en-offline" in alternate)
         val selected = catalog.requiredPackages(setOf("vad-silero-6.2.2", "asr-ru-gigaam-v1",
-            "asr-en-whisper-tiny.en", "tts-ru-piper-denis-medium", "tts-en-piper-joe-medium"))
+            "asr-en-whisper-tiny.en"))
         assertFalse("whisper-tiny-tokens" in selected)
         assertFalse("language-whisper-tiny-encoder" in selected)
         assertFalse("language-whisper-tiny-decoder" in selected)
@@ -200,10 +199,6 @@ class SherpaSpeechModelCatalogTest {
         val adapter = model(aliased, "asr-en-whisper-tiny.en").getJSONObject("adapter")
         adapter.put("decoder", adapter.getJSONObject("encoder"))
         rejects(aliased)
-        val invalidDirectory = document()
-        model(invalidDirectory, "tts-ru-piper-denis-medium").getJSONObject("adapter")
-            .put("dataDir", JSONObject().put("path", "espeak-ng"))
-        rejects(invalidDirectory)
     }
 
     @Test fun rejectsNativeParametersOutsideBoundedCompiledFamilyContracts() {
@@ -217,11 +212,6 @@ class SherpaSpeechModelCatalogTest {
         model(reversedDurations, "vad-silero-6.2.2").getJSONObject("adapter")
             .put("minSpeechDuration", 5).put("maxSpeechDuration", 1)
         rejects(reversedDurations)
-        for ((field, value) in listOf("noiseScale" to -1, "noiseScaleW" to "0.8", "lengthScale" to 0)) {
-            val invalid = document()
-            model(invalid, "tts-ru-piper-denis-medium").getJSONObject("adapter").put(field, value)
-            rejects(invalid)
-        }
     }
 
     private fun whisper(document: JSONObject): JSONObject {

@@ -1,11 +1,12 @@
-<h1 align="center">Offline Conversation Translator</h1>
+<h1 align="center">Offline Translator</h1>
 
 <p align="center">
   <strong>Talk face to face, follow a tour guide, or translate a typed phrase.</strong><br>
-  One Android phone does the translating. Download your languages before you go offline.
+  Translate between up to 72 languages on one Android phone. Prepare your languages over Wi-Fi, then translate offline.
 </p>
 
 <p align="center">
+  <a href="docs/CHANGELOG.md#release-100">Release 1.0.0</a> ·
   <a href="#three-ways-to-translate">Modes</a> ·
   <a href="#see-it-working">Demo</a> ·
   <a href="#first-run">First run</a> ·
@@ -35,44 +36,42 @@
 
 [Screenshots, including package management and dark mode](docs/media/google-play/README.md#english-phone-screenshots) show version 1.0.0. The speech examples use synthetic speech on an offline emulator.
 
-**[Watch an offline conversation with sound](docs/media/google-play/offline-conversation.mp4)**
-
-TinyASR recognizes prepared English and Russian utterances, Tencent Hy-MT3 translates them and Piper reads out the translations. This is not a microphone recording or a phone performance benchmark. [Capture details](docs/media/google-play/README.md#english-phone-screenshots).
-
 ## First run
 
-On **Android 14 or later**, [build and install the debug APK](#build-and-run). For a first translation, you don't need the microphone:
+**Offline Translator 1.0.0** requires **Android 14 or later**. Once installed, try a text translation without granting microphone access. To build the app yourself, see [Build and run](#build-and-run).
 
 1. Choose **Mozilla** or **Tencent Hy-MT3** on first launch. In **Text**, select **English → Russian**.
-2. On Wi-Fi, prepare the translation model when prompted. Wait for preparation to finish.
+2. On Wi-Fi, tap **Prepare offline translation** if prompted. Wait until the model is ready.
 3. Disconnect, type **Where is the train station?**, and tap **Translate**. The Russian translation appears below the input.
 
 For speech, open **Conversation** or **Listening** and prepare the missing speech resources while you still have Wi-Fi. Grant microphone access when you start. Listening never needs a voice pack; Conversation can also work silently with the speaker off.
 
-<details>
-<summary>Changing or downgrading an existing installation</summary>
+In both speech modes, **green** means the microphone is recording, **amber** means wait and **neutral** means the microphone is off. The icon and text tell you the same thing without relying on color. In Conversation, wait for **You can speak** before taking the next turn.
 
-You can change the translator in Settings without downloading models automatically. If you plan to return to an older build, back up its settings before opening Listening for the first time: older builds cannot read the saved Listening pair.
-
-</details>
+Recognition and translation can make mistakes. Double-check important details such as times, addresses and prices.
 
 <details>
-<summary>Supported languages</summary>
+<summary>Supported languages: 72 with Tencent Hy-MT3, 51 with Mozilla</summary>
 
-Chinese (Mainland Simplified Mandarin), Dutch, English, French, German, Hindi, Indonesian, Italian, Japanese, Korean, Polish, Portuguese, Russian, Spanish, Thai, Turkish and Vietnamese. Android voice availability depends on the device and installed services.
+**Both translators (51):** Afrikaans, Albanian, Arabic, Azerbaijani, Bangla, Belarusian, Bulgarian, Chinese (Simplified), Croatian, Czech, Danish, Dutch, English, Estonian, Finnish, French, German, Greek, Gujarati, Hebrew, Hindi, Hungarian, Icelandic, Indonesian, Italian, Japanese, Kannada, Korean, Latvian, Lithuanian, Malay, Malayalam, Marathi, Norwegian Bokmål, Persian, Polish, Portuguese, Romanian, Russian, Serbian, Slovak, Slovenian, Spanish, Swedish, Tamil, Telugu, Thai, Turkish, Ukrainian, Urdu, Vietnamese.
+
+**Additional languages with Hy-MT3 (21):** Amharic, Armenian, Assamese, Bashkir, Burmese, Central Kurdish (Sorani), Georgian, Kazakh, Khmer, Kurdish (Kurmanji), Kyrgyz, Lao, Macedonian, Mongolian, Odia, Punjabi, Sinhala, Tajik, Tatar, Turkmen, Uzbek.
+
+The language picker lists the languages available with the selected translator. Switching translators keeps supported pairs and warns before replacing incompatible ones. The shared pair defaults to Russian and English if it must be replaced; an incompatible Listening pair follows the shared pair. All 72 interface languages remain available with either translator. Speech recognition, translation quality and installed Android voice coverage vary by language and device.
 
 </details>
 
 <details>
 <summary>Model sizes and speech options</summary>
 
-- **Tencent Hy-MT3** uses one multilingual model (**1.35 GB** over Wi-Fi). Conversation with Tencent targets **8 GiB RAM or more**. An installed, working Hy-MT2 remains usable until an explicit **Update model** succeeds. [Model identity and terms](engine-tencent/THIRD_PARTY.md) · [Update and verification details](docs/testing/verify-translator.md#tencent-specific-preparation-and-native-checks).
+- **Tencent Hy-MT3** uses one multilingual model (**1.35 GB** over Wi-Fi). Conversation with Tencent targets **8 GiB RAM or more**. [Model identity and terms](engine-tencent/THIRD_PARTY.md) · [Preparation and verification](docs/testing/verify-translator.md#tencent-specific-preparation-and-native-checks).
 - **Mozilla** downloads what it needs for the selected pair. It translates directly when English is one of the languages and through English otherwise. [Model provenance and terms](engine-mozilla/THIRD_PARTY.md).
-- **TinyASR** recognizes Russian and English with the included language pack. For other languages, prepare shared packs over Wi-Fi. Open Settings → Advanced settings → Speech recognition packages to check, restore or remove a downloaded pack. The size includes its decoded cache if present. Restore verifies the files and downloads a replacement over Wi-Fi only if needed. Removing a shared pack affects all listed languages; the two built-in languages cannot be removed. Conversation uses TinyLID to select one of the two languages. Listening recognizes the chosen source language incrementally and checks the complete segment before committing it. [Recognition and routing](docs/EXTENSIBILITY.md#selected-recognition-and-request-local-routing).
-- **Appearance** follows the phone by default. Choose Light, Dark or the system setting in Settings. It applies immediately and persists independently of translation settings.
-- **Speech output** uses installed offline voices from Android's default text-to-speech engine, or optional Piper voices for Russian (Denis) and US English (Joe). If you used Irina and Lessac in 0.3.0, prepare the new pair over Wi-Fi before going offline (126.4 MB). Keep enough free space for both pairs during the update. Speech output is independent of recognition. [Speech output details](docs/EXTENSIBILITY.md#selected-speech-output-and-truthful-timing).
+- **TinyASR** recognizes Russian, English and Ukrainian with the included language pack. For other languages, prepare shared packs over Wi-Fi. Open Settings → Advanced settings → Speech recognition packages to check, restore or remove a downloaded pack. The size includes its decoded cache if present. Restore verifies the files and downloads a replacement over Wi-Fi only if needed. Removing a shared pack affects all listed languages; the three built-in languages cannot be removed. Conversation uses TinyLID to select one of the two languages. Listening recognizes the chosen source language incrementally and checks the complete segment before committing it. [Recognition and routing](docs/EXTENSIBILITY.md#selected-recognition-and-request-local-routing).
+- **Interface language** is independent of the two translation languages. Choose **Settings → Interface language** to change it immediately. Android remembers the selection. All 72 UI language packs are installed with the app, so changing the interface does not require a network connection or a speech model. The additional translations are machine-assisted; wording may need review by native speakers.
+- **Appearance** follows the phone by default. In **Settings → App theme**, choose **Light**, **Dark** (lavender) or **System default**. Changes apply immediately and persist across restarts.
+- **Speech output** uses installed offline voices from Android’s default text-to-speech engine. If a voice is unavailable, install it in Android or turn off the speaker in Conversation to continue with text on screen. [Speech output details](docs/EXTENSIBILITY.md#selected-speech-output-and-truthful-timing).
 
-Translation models and Piper voices are not bundled in the APK. Opening the app, changing providers and translating never start model downloads.
+Translation models and speech output voices are not bundled in the APK. Opening the app, changing providers and translating never start model downloads.
 
 </details>
 
@@ -114,7 +113,7 @@ bash ./gradlew :app:assembleDebug
 
 Install `app/build/outputs/apk/debug/app-debug.apk` on an Android 14+ device or emulator (`arm64-v8a` or `x86_64`). This build uses `io.github.ngoroth.offlinetranslator` and installs separately from older `com.example.offlinetranslator` builds; their settings and models are not migrated.
 
-To test alongside the Google Play installation, add `-PqaInstall=true` to `:app:assembleDebug`. This build uses `io.github.ngoroth.offlinetranslator.qa` with separate settings and models. Release builds are unaffected.
+To test alongside a release installation, add `-PqaInstall=true` to `:app:assembleDebug`. This build uses `io.github.ngoroth.offlinetranslator.qa` with separate settings and models. Release builds are unaffected.
 
 ## Project documentation
 
@@ -128,4 +127,4 @@ Translation runs on the device and the app does not save a transcript history. O
 
 Original project materials are licensed under **[Apache-2.0](LICENSE)**. Copyright 2026 **[Daniil Sterkhov · Ngoroth](https://github.com/Ngoroth)** and contributors. Created with AI-agent assistance in research, implementation, review and verification; product direction and decisions remain human-led.
 
-Third-party runtimes, models, recordings, voices and branding retain their own terms. Before redistribution, read the [third-party notices](THIRD_PARTY_NOTICES.md) and the [TinyASR distribution notice](engine-tinyasr/THIRD_PARTY.md) and the [conditions for redistributing the speech runtime or an APK containing it](engine-sherpa/THIRD_PARTY.md#conditions-before-redistributing-this-aar-or-an-apk-containing-it).
+Third-party runtimes, models, recordings, voices and branding retain their own terms. Before redistribution, read the [third-party notices](THIRD_PARTY_NOTICES.md), [TinyASR distribution notice](engine-tinyasr/THIRD_PARTY.md) and [Sherpa runtime notices](engine-sherpa/THIRD_PARTY.md).

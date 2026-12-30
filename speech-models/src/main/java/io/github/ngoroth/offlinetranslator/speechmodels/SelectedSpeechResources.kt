@@ -7,15 +7,12 @@ import io.github.ngoroth.offlinetranslator.core.LanguagePair
 import io.github.ngoroth.offlinetranslator.core.SpeechModelInstallState
 import io.github.ngoroth.offlinetranslator.core.SpeechModelRepository
 import io.github.ngoroth.offlinetranslator.core.SpeechModelRole
-import io.github.ngoroth.offlinetranslator.core.SpeechOutputBackend
 import io.github.ngoroth.offlinetranslator.core.SpeechModelStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.map
@@ -45,7 +42,7 @@ object SelectedSpeechResources {
             (recognitionModels.flatMap { it.languages } + bundledRecognitionLanguages).containsAll(config.languages)) {
             "Selected recognition models do not cover the conversation languages"
         }
-        return ConversationResources(store, selections, config)
+        return CaptureResources(store, selections, config.vadModelId, rolling = false)
     }
 
     /** Only the rolling PCM reader owns ASR installation; segmented sessions have a separate recognizer. */
@@ -63,7 +60,7 @@ object SelectedSpeechResources {
             requireModel(store, recognitionModelId, SpeechModelRole.ASR, languages)
             selections += recognitionModelId
         } else require(!rolling) { "Rolling recognition requires an ASR model" }
-        return ListeningResources(store, selections, vadModelId, rolling)
+        return CaptureResources(store, selections, vadModelId, rolling)
     }
 
     fun forRecognition(
@@ -93,24 +90,15 @@ object SelectedSpeechResources {
         protected val store: SpeechModelStore,
         modelIds: Set<String>,
     ) : AutoCloseable {
-        private val selected = MutableStateFlow(modelIds.map(store.catalog::model))
-        private var selectedIds = modelIds
+        private val selected = modelIds.map(store.catalog::model)
         protected val packageIds = store.catalog.requiredPackages(modelIds)
-        protected fun selectModels(modelIds: Set<String>) = synchronized(selected) {
-            if (selectedIds != modelIds) {
-                selectedIds = modelIds
-                selected.value = modelIds.map(store.catalog::model)
-            }
-        }
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         private val closed = AtomicBoolean(false)
-        val models: StateFlow<List<SpeechModelStatus>> = combine(store.packages, selected, ::project)
-            .stateIn(scope, SharingStarted.Eagerly, project(store.packages.value, selected.value))
-        val downloadPackages: StateFlow<List<SpeechModelStatus>> = combine(
-            store.packages,
-            selected.map { models -> models.flatMap { it.requiredRefs }.mapTo(linkedSetOf()) { it.packageId } },
-        ) { packages, ids -> packages.filter { it.id in ids } }
-            .stateIn(scope, SharingStarted.Eagerly, store.packages.value.filter { it.id in packageIds })
+        val models: StateFlow<List<SpeechModelStatus>> = store.packages.map { project(it, selected) }
+            .stateIn(scope, SharingStarted.Eagerly, project(store.packages.value, selected))
+        val downloadPackages: StateFlow<List<SpeechModelStatus>> = store.packages.map { packages ->
+            packages.filter { it.id in packageIds }
+        }.stateIn(scope, SharingStarted.Eagerly, store.packages.value.filter { it.id in packageIds })
 
         private fun project(packages: List<SpeechModelStatus>, selected: List<SpeechModelDefinition>): List<SpeechModelStatus> {
             val byId = packages.associateBy { it.id }
@@ -143,44 +131,17 @@ object SelectedSpeechResources {
         override fun close() { if (closed.compareAndSet(false, true)) scope.cancel() }
     }
 
-    private class ConversationResources(
-        store: SpeechModelStore,
-        private val selections: Set<String>,
-        private val config: ConversationSessionConfig,
-    ) : Resources(store, selections), ConversationModelRepository {
-        private val basePackages = store.catalog.requiredPackages(setOf(config.vadModelId))
-        private val outputModels: Set<String> by lazy {
-            if (config.speechOutputBackend == SpeechOutputBackend.PIPER) {
-                config.languages.map { language ->
-                    config.ttsModelIds.getValue(language).also {
-                        requireModel(store, it, SpeechModelRole.TTS, setOf(language))
-                    }
-                }.toSet()
-            } else emptySet()
-        }
-        private val outputSelections by lazy { selections + outputModels }
-        private val outputPackages by lazy { basePackages + store.catalog.requiredPackages(outputModels) }
-        private fun requiredPackages(speechOutputRequired: Boolean): Set<String> {
-            ensureOpen()
-            selectModels(if (speechOutputRequired) outputSelections else selections)
-            return if (speechOutputRequired) outputPackages else basePackages
-        }
-        override suspend fun install(speechOutputRequired: Boolean) = store.install(requiredPackages(speechOutputRequired))
-        override suspend fun isConversationReady(speechOutputRequired: Boolean): Boolean =
-            store.availability(requiredPackages(speechOutputRequired))
-    }
-
-    private class ListeningResources(
+    private class CaptureResources(
         store: SpeechModelStore, selections: Set<String>, vadModelId: String, rolling: Boolean,
     ) : Resources(store, selections), ConversationModelRepository {
         private val capturePackages = if (rolling) packageIds else store.catalog.requiredPackages(setOf(vadModelId))
 
-        override suspend fun install(speechOutputRequired: Boolean) {
+        override suspend fun install() {
             ensureOpen()
             store.install(capturePackages)
         }
 
-        override suspend fun isConversationReady(speechOutputRequired: Boolean): Boolean {
+        override suspend fun isConversationReady(): Boolean {
             ensureOpen()
             return store.availability(capturePackages)
         }

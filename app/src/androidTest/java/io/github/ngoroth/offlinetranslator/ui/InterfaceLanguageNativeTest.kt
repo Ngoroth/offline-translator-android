@@ -3,6 +3,8 @@ package io.github.ngoroth.offlinetranslator.ui
 import android.app.LocaleManager
 import android.content.res.Configuration
 import android.os.LocaleList
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -48,7 +50,6 @@ class InterfaceLanguageNativeTest {
             languagePair = pair,
             translationEngineId = "tencent",
             translationSetupComplete = true,
-            speechOutputBackend = SpeechOutputBackend.SYSTEM_OFFLINE,
         ))
         val engine = runtime.registry.create("tencent", setOf(pair))
         try {
@@ -231,11 +232,63 @@ class InterfaceLanguageNativeTest {
             launchActivity()
             awaitLocale(LanguageCatalog.ENGLISH)
             assertLightBars(false)
+            assertDarkContrast(compose.onNodeWithTag("settings_button"), "Conversation settings icon")
+            val title = compose.onNodeWithText(activityString(R.string.conversation_empty_title))
+            assertDarkContrast(title.performScrollTo(), "Conversation hint")
+            compose.onNodeWithText(activityString(R.string.mode_listening)).performClick()
+            val tab = compose.onNode(hasText(activityString(R.string.mode_conversation)) and
+                hasAnyAncestor(hasTestTag("home_controls")))
+            assertDarkContrast(tab, "Listening mode bar")
+            tab.performClick()
             compose.onNodeWithTag("settings_button").performClick()
             compose.onNodeWithTag(SettingsTestTags.THEME).performScrollTo().assertTextContains("Dark")
             choose(SettingsTestTags.THEME, "system")
             assertLightBars(!context.resources.configuration.isNightModeActive)
         } finally { original.save(context) }
+    }
+
+    private fun assertDarkContrast(node: SemanticsNodeInteraction, label: String) {
+        val pixels = node.assertIsDisplayed().captureToImage().toPixelMap()
+        val background = pixels[0, 0].luminance()
+        assertTrue("$label needs a dark background, got $background", background < 0.15f)
+        var readable = 0
+        for (y in 0 until pixels.height) for (x in 0 until pixels.width) {
+            val contrast = (pixels[x, y].luminance() + 0.05f) / (background + 0.05f)
+            if (contrast >= 4.5f) readable++
+        }
+        assertTrue("$label needs visible ink with at least 4.5:1 contrast", readable >= 10)
+    }
+
+    @Test fun everyLanguageDeliversItsOwnAndroidResources() {
+        val english = context.createConfigurationContext(Configuration(context.resources.configuration).apply {
+            setLocales(LocaleList.forLanguageTags("en"))
+        }).getString(R.string.conversation_draining)
+        for ((language, _) in InterfaceLanguage.choices) {
+            val tag = InterfaceLanguage.localeTag(language)
+            val config = Configuration(context.resources.configuration).apply { setLocales(LocaleList.forLanguageTags(tag)) }
+            val localized = context.createConfigurationContext(config)
+            val active = localized.resources.configuration
+            assertTrue(tag, InterfaceLanguage.matches(language, active.locales[0]))
+            if (language != LanguageCatalog.ENGLISH) {
+                assertNotEquals(tag, english, localized.getString(R.string.conversation_draining))
+            }
+            val rtl = language.value in setOf("ar", "he", "ckb", "fa", "ur")
+            assertEquals(tag, rtl, active.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL)
+            assertTrue(tag, localized.getString(R.string.recognition_remove_confirm, "XYZ").contains("XYZ"))
+        }
+    }
+
+    @Test fun rightToLeftChangeAndReturnSurviveRelaunch() {
+        launchActivity()
+        for (code in listOf("he", "ar", "uk")) {
+            val language = LanguageId(code)
+            instrumentation.runOnMainSync { InterfaceLanguage.apply(context, language) }
+            awaitLocale(language)
+            compose.onNodeWithText(activityString(R.string.mode_text)).assertIsDisplayed()
+            requireNotNull(scenario).close()
+            launchActivity()
+            awaitLocale(language)
+        }
     }
 
     @Test fun selectingSimplifiedChineseUsesTheAppTagAndDeliversItsPack() {
@@ -294,7 +347,7 @@ class InterfaceLanguageNativeTest {
         compose.waitUntil(30_000) {
             var matching = false
             requireNotNull(scenario).onActivity {
-                matching = it.resources.configuration.locales[0].language == language.value &&
+                matching = InterfaceLanguage.matches(language, it.resources.configuration.locales[0]) &&
                     InterfaceLanguage.current(it) == language
             }
             matching

@@ -1,6 +1,7 @@
 package io.github.ngoroth.offlinetranslator.conversation
 
 import io.github.ngoroth.offlinetranslator.tinyasr.TinyAsr
+import io.github.ngoroth.offlinetranslator.speech.SystemConversationSpeechOutput
 import io.github.ngoroth.offlinetranslator.runtime.speechModelCatalog
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -10,7 +11,6 @@ import io.github.ngoroth.offlinetranslator.core.*
 import io.github.ngoroth.offlinetranslator.tencent.TencentArtifactPreparation
 import io.github.ngoroth.offlinetranslator.tencent.TencentTranslationEngine
 import io.github.ngoroth.offlinetranslator.speechmodels.SelectedSpeechResources
-import io.github.ngoroth.offlinetranslator.sherpa.SherpaConversationSpeechOutput
 import io.github.ngoroth.offlinetranslator.speechmodels.SpeechModelStore
 import io.github.ngoroth.offlinetranslator.runtime.appendReleaseFailure
 import kotlinx.coroutines.*
@@ -23,7 +23,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 
-/** Opt-in real model/VAD/MT/Piper/AudioTrack checks; fixture PCM is paced, not microphone evidence. */
+/** Opt-in real model/VAD/MT/Android TTS checks; fixture PCM is paced, not microphone evidence. */
 @RunWith(AndroidJUnit4::class)
 class ConversationProductionIntegrationTest {
     private val defaultConfig = ConversationSessionConfig(
@@ -32,7 +32,6 @@ class ConversationProductionIntegrationTest {
         vadModelId = "vad-silero-6.2.2",
         vadMinSilenceMs = 700,
         ttsSpeedPercent = 100,
-        speechOutputBackend = SpeechOutputBackend.PIPER,
     )
 
     @Test fun prepareLanguagesThroughProductionInstaller() = runBlocking<Unit> {
@@ -45,11 +44,11 @@ class ConversationProductionIntegrationTest {
         val recognition = TinyAsr.createEngine(context, store, defaultConfig.pairFor(defaultConfig.languages.first()), listening = false)
         try {
             withTimeout(1_200_000) {
-                models.install(speechOutputRequired = true)
+                models.install()
                 recognition.install()
             }
             assertEquals(ModelAvailability.READY, translation.prepare())
-            assertTrue("Selected native VAD/Piper resources must be verified", models.isConversationReady(speechOutputRequired = true))
+            assertTrue("Selected native VAD resources must be verified", models.isConversationReady())
             assertEquals("Selected joint TinyASR recognition must also be installed", SpeechRecognitionReadiness.READY, recognition.readiness())
         } finally {
             try { recognition.closeAndJoin() } finally {
@@ -84,7 +83,7 @@ class ConversationProductionIntegrationTest {
         val store = SpeechModelStore(context, speechModelCatalog(context))
         val translation = TencentTranslationEngine(defaultConfig.pairs, TencentArtifactPreparation(context))
         val recognition = TinyAsr.createEngine(context, store, defaultConfig.pairFor(defaultConfig.languages.first()), listening = false)
-        val output = SherpaConversationSpeechOutput(context, store, defaultConfig)
+        val output = SystemConversationSpeechOutput(context, defaultConfig)
         val models = SelectedSpeechResources.forConversation(store, defaultConfig,
                 TinyAsr.modelIds(store.catalog, defaultConfig.languages), TinyAsr.bundledLanguages)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -124,7 +123,7 @@ class ConversationProductionIntegrationTest {
             }
         }
         val report = JSONObject().put("input", "live-paced committed fixture PCM through production VAD")
-            .put("playback", "production Piper and AudioTrack")
+            .put("playback", "production Android TTS")
             .put("microphoneEvidence", false).put("stress", stress)
         val rows = JSONArray()
         report.put("rows", rows)
@@ -134,7 +133,7 @@ class ConversationProductionIntegrationTest {
         val scenario = ActivityScenario.launch(MainActivity::class.java)
         var terminalFailure: Throwable? = null
         try {
-            assertTrue("Prepare models online before the offline invocation", models.isConversationReady(speechOutputRequired = true))
+            assertTrue("Prepare models online before the offline invocation", models.isConversationReady())
             assertEquals(ModelAvailability.READY, translation.prepareLocal())
             assertEquals("Wi-Fi must be disabled for offline proof", 0, android.provider.Settings.Global.getInt(context.contentResolver, "wifi_on"))
             assertEquals("Airplane mode must be enabled for offline proof", 1, android.provider.Settings.Global.getInt(context.contentResolver, "airplane_mode_on"))

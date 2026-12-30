@@ -23,7 +23,6 @@ class RuntimeSettingsNativeTest {
         runtime = AppRuntime.get(context)
         original = runtime.settings.current()
         val config = AppSettings(
-            speechOutputBackend = SpeechOutputBackend.PIPER,
             translationEngineId = "tencent",
         )
         commitNativeSettings(runtime, config)
@@ -101,23 +100,15 @@ class RuntimeSettingsNativeTest {
         }
     }
 
-    @Test fun obsoleteRecognitionSettingsDoNotReplaceTinyAsrOrOpenStaleCapture() = runBlocking {
+    @Test fun currentSettingsPreserveOwnerAndStaleCaptureCannotOpen() = runBlocking {
         val originalSettings = runtime.settings.current()
-        val serializer = io.github.ngoroth.offlinetranslator.settings.AppSettingsSerializer()
-        val bytes = java.io.ByteArrayOutputStream()
-        serializer.writeTo(originalSettings, bytes)
-        val legacy = org.json.JSONObject(bytes.toString("UTF-8"))
-            .put("speechRecognitionBackend", "system-offline")
-            .put("speechRecognitionService", "missing.provider/.RecognitionService")
-        val obsolete = serializer.readFrom(legacy.toString().byteInputStream())
-        assertEquals(originalSettings, obsolete)
-        val owner = runtime.createConversationOwner(obsolete.conversationConfig())
+        val owner = runtime.createConversationOwner(originalSettings.conversationConfig())
         try {
-            assertTrue(runtime.applySettings(obsolete))
+            assertTrue(runtime.applySettings(originalSettings))
             assertEquals(originalSettings, runtime.settings.current())
             assertTrue(runtime.owners.isCurrent(owner))
         } finally { runtime.release(owner) }
-        val stale = obsolete.copy(vadMinSilenceMs = if (obsolete.vadMinSilenceMs == 700) 800 else 700)
+        val stale = originalSettings.copy(vadMinSilenceMs = if (originalSettings.vadMinSilenceMs == 700) 800 else 700)
         assertNull(runtime.createConversationOwnerIfUnowned(stale.conversationConfig()) { _, _ ->
             error("Stale capture must not open")
         })

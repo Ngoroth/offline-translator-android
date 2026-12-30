@@ -1,22 +1,34 @@
 # Changelog
 
-Notable capability, behavior and developer-facing compatibility changes. Entries describe development changes, not qualified releases.
+Notable changes to features, behavior and compatibility.
 
-## 1.0.0 — Release candidate
+## Release 1.0.0
 
-- Prepare Android 1.0.0 (versionCode 11). Use the store artwork for the adaptive launcher icon.
-- Replace the shared Whisper download with TinyASR. Russian and English recognition are included; other languages use shared packs. Conversation selects between the two languages with TinyLID. Listening streams drafts and rechecks final segments.
-- Manage shared recognition packs in Advanced settings. See installed and cached bytes, confirm removal, or check and restore a damaged pack over Wi-Fi. Keep bundled resources intact.
-- Reuse one compatible TinyASR model while foregrounded. Retry short blank utterances in the detected language before switching direction.
-- Separate the TinyASR module and catalog from Sherpa. Remove the Android recognition service, installer, obsolete UI and session selection. System speech output remains available.
-- Read old schema 7 recognition selections as TinyASR without reactivating an Android recognition service or clearing unrelated preferences. Speech output is independent.
-- Recover the local Mozilla runtime when a token or length limit invalidates a request, including an interrupted Listening draft. Do not retry or publish the rejected translation.
-- Retry blank recognition of non-silent segments up to two seconds with bounded silence padding. Never replace an already recognized phrase.
-- Follow the system theme by default. Light and Dark overrides apply immediately and survive relaunch.
-- Replace the optional Russian and English Piper voices with retrained Denis and Joe. Existing Piper users need to prepare the new downloads over Wi-Fi. After both replacements pass verification, remove recognized 0.3.0 voice packages. System voices are unchanged.
-- Help includes the offline privacy policy in English and Russian, version, contact, a source link and offline notices including Mozilla and Tencent native licenses.
-- Listening stops capture and finishes accepted speech before opening Settings. Cancel the transition to keep reading the translations.
+**Offline Translator for Android** · `versionCode 11` · Android 14 or later
+
+The first release supports 72 languages with Hy-MT3 and 51 with Mozilla. Language menus show only the selected translator’s supported languages, sorted by localized name. Prepare the languages you need over Wi-Fi, then use Conversation, Listening or Text offline. Choose Mozilla or Tencent Hy-MT3 on first launch.
+
+### Speech and translation
+
+- TinyASR replaces Whisper and Android speech recognition. Russian, English and Ukrainian recognition are built in. The app selects shared recognition packs for other languages.
+- In Conversation, TinyLID identifies which of the two selected languages was spoken. TinyASR retries short, non-silent utterances only when the first result is empty.
+- Conversation uses installed Android offline voices. Disable the speaker to continue without voices.
+- Listening updates drafts from new audio and checks each complete segment before showing the final translation. A rejected Mozilla draft no longer interrupts the session. Opening Settings stops recording and finishes accepted speech first.
 - Text accepts edits during preparation. Rejecting an oversized edit no longer blocks translation of the previous text.
+
+### Appearance and settings
+
+- The interface is available in all 72 languages with either translator. All UI translations ship together for offline use, including right-to-left Arabic, Hebrew, Persian, Sorani and Urdu. The additional localizations are machine-assisted and have not all had native-speaker review.
+- Follow the system theme or choose Light or Dark. The lavender dark theme keeps the mode bar consistent and improves text and icon contrast. Theme changes apply immediately and survive a restart.
+- Both speech modes use green for active recording, amber for waiting and a neutral background when the microphone is off. The microphone icon and label also show the state.
+- Advanced settings show speech recognition packs and their storage use, including decoded caches. Check, restore or remove downloaded packs. The app lists affected languages before removal and protects the built-in languages.
+- Help includes the English and Russian privacy policy, version, contact, source link and offline license notices. The adaptive launcher icon uses the store artwork.
+
+### Compatibility and storage
+
+- The app can reuse one compatible TinyASR model across modes.
+- You can cancel a restore without waiting for a transfer to finish. Installation reuses verified downloads and avoids copying raw recognition packs twice.
+- The first public settings format stores only the selected translator, pairs, voice speed, speaker choice, pause and setup state. Development builds are not migrated.
 
 ## 0.3.0 — Closed testing (versionCode 10)
 

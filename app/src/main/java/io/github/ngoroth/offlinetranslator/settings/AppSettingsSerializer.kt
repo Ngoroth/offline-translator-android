@@ -5,7 +5,6 @@ import androidx.datastore.core.Serializer
 import io.github.ngoroth.offlinetranslator.core.AppSettings
 import io.github.ngoroth.offlinetranslator.core.LanguageId
 import io.github.ngoroth.offlinetranslator.core.LanguagePair
-import io.github.ngoroth.offlinetranslator.core.SpeechOutputBackend
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
@@ -29,29 +28,12 @@ class AppSettingsSerializer : Serializer<AppSettings> {
         }
         try {
             val root = JSONObject(raw.toString(Charsets.UTF_8))
-            require(integer(root, "schemaVersion") == 7) { "Unsupported settings schema" }
+            require(integer(root, "schemaVersion") == 1) { "Unsupported settings schema" }
             require(root.keys().asSequence().all { it in FIELDS }) { "Unknown settings field" }
-            val backendId = identifier(root, "speechOutputBackend")
-            val backend = SpeechOutputBackend.entries.firstOrNull { it.persistedId == backendId }
-                ?: throw IllegalArgumentException("Unknown speech output backend")
-            val recognitionId = identifier(root, "speechRecognitionBackend")
-            // Schema 7 also shipped with Whisper and Android recognition. Validate the
-            // old fields, but never activate a saved service or discard unrelated settings.
-            require(recognitionId == "tinyasr" ||
-                recognitionId == "whisper" || recognitionId == "system-offline") {
-                "Unknown speech recognition backend"
-            }
-            val service = root.get("speechRecognitionService")
-            require(service === JSONObject.NULL || service is String && validRecognitionService(service)) {
-                "Invalid recognition service component"
-            }
             return AppSettings(
                 languagePair = languagePair(root, "languagePair"),
                 listeningLanguagePair = if (root.has("listeningLanguagePair")) languagePair(root, "listeningLanguagePair") else null,
-                speechOutputBackend = backend,
-                speechOutputEnabled = if (root.has("speechOutputEnabled")) {
-                    root.get("speechOutputEnabled").let { require(it is Boolean); it }
-                } else true,
+                speechOutputEnabled = root.get("speechOutputEnabled").let { require(it is Boolean); it },
                 translationEngineId = identifier(root, "translationEngineId"),
                 translationSetupComplete = root.get("translationSetupComplete").let { require(it is Boolean); it },
                 vadModelId = identifier(root, "vadModelId"),
@@ -67,12 +49,9 @@ class AppSettingsSerializer : Serializer<AppSettings> {
 
     override suspend fun writeTo(t: AppSettings, output: OutputStream) {
         val root = JSONObject()
-            .put("schemaVersion", 7)
+            .put("schemaVersion", 1)
             .put("languagePair", JSONObject().put("source", t.languagePair.source.value).put("target", t.languagePair.target.value))
-            .put("speechOutputBackend", t.speechOutputBackend.persistedId)
             .put("speechOutputEnabled", t.speechOutputEnabled)
-            .put("speechRecognitionBackend", "tinyasr")
-            .put("speechRecognitionService", JSONObject.NULL)
             .put("translationEngineId", t.translationEngineId)
             .put("translationSetupComplete", t.translationSetupComplete)
             .put("vadModelId", t.vadModelId)
@@ -94,9 +73,6 @@ class AppSettingsSerializer : Serializer<AppSettings> {
         return LanguagePair(LanguageId(string(pair, "source")), LanguageId(string(pair, "target")))
     }
 
-    private fun validRecognitionService(value: String): Boolean =
-        value.length <= 512 && COMPONENT.matches(value)
-
     private fun identifier(root: JSONObject, key: String): String = string(root, key).also { require(ID.matches(it)) }
     private fun string(root: JSONObject, key: String): String = root.get(key).let { require(it is String); it }
     private fun integer(root: JSONObject, key: String): Int {
@@ -110,11 +86,10 @@ class AppSettingsSerializer : Serializer<AppSettings> {
     companion object {
         const val MAX_BYTES = 64 * 1024
         private val FIELDS = setOf(
-            "schemaVersion", "languagePair", "speechOutputBackend", "speechOutputEnabled", "speechRecognitionBackend",
-            "speechRecognitionService", "translationEngineId", "translationSetupComplete",
+            "schemaVersion", "languagePair", "speechOutputEnabled",
+            "translationEngineId", "translationSetupComplete",
             "vadModelId", "vadMinSilenceMs", "ttsSpeedPercent", "listeningLanguagePair",
         )
-        private val COMPONENT = Regex("[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)*/\\.?[A-Za-z_\\$][A-Za-z0-9_\\$]*(?:\\.[A-Za-z_\\$][A-Za-z0-9_\\$]*)*")
         private val ID = Regex("[a-z0-9][a-z0-9._-]{0,127}")
     }
 }

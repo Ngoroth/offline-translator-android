@@ -34,6 +34,7 @@ class WhisperConversationRecognitionEngine private constructor(
         installSelected = { store.install(packages) },
         createRecognizer = { SherpaModelFactories.createWhisperRecognizer(store, definition, pair, listening, overlapListeningStages) },
         listening = listening,
+        trailingSilence = { count -> if (count <= 40_000) 6_400 else 0 },
     ))
 
     override suspend fun recognize(segment: SpeechSegment) = delegate.recognize(segment)

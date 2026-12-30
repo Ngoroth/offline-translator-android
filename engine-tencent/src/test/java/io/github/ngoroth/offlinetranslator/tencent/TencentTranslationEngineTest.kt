@@ -129,9 +129,8 @@ class TencentTranslationEngineTest {
     }
 
     @Test fun directTranslationCoversEveryDirectedPairInTheTencentInventory() {
-        val languages = listOf(
-            "en", "vi", "es", "id", "it", "zh", "ko", "de", "pl", "pt", "ru", "th", "tr", "fr", "hi", "ja", "nl",
-        ).map { LanguageId(it) }
+        val languages = LanguageCatalog.entries.map { it.id }
+        assertEquals(72, languages.size)
         for (source in languages) for (target in languages) {
             if (source == target) continue
             val direction = LanguagePair(source, target)
@@ -168,141 +167,31 @@ class TencentTranslationEngineTest {
         } finally { engine.closeAndJoin() }
     }
 
-    @Test fun healthyPreviousModelPreparesOfflineAndFailedUpdateKeepsItUsable() = runBlocking {
-        val fixture = MigrationFixture(wifi = false)
+    @Test fun onlyPinnedFileIsEligibleForLocalPreparation() = runBlocking {
+        val fixture = PublicationFixture(wifi = false)
         val engine = fixture.engine()
         try {
-            assertEquals(ModelAvailability.READY, engine.prepare())
-            assertEquals(fixture.previous.descriptor, engine.artifactUpdate.state.value.activeProvider)
-            assertTrue(engine.artifactUpdate.state.value.offerAvailable)
-            engine.artifactUpdate.update()
-            assertTrue(engine.artifactUpdate.state.value.preparation?.lastFailure is PreparationFailure.WifiRequired)
-            assertEquals(fixture.previous.descriptor, engine.artifactUpdate.state.value.activeProvider)
-            assertTrue(engine.artifactUpdate.state.value.offerAvailable)
-            assertEquals(TranslationPreparationPhase.READY, engine.preparation.value.phase)
-            assertEquals("old translation", engine.translate(pair, "Здравствуйте"))
+            assertNull(engine.artifactUpdate)
+            assertEquals(ModelAvailability.MISSING, engine.prepareLocal())
+            assertTrue(fixture.events.isEmpty())
             assertEquals(0, fixture.requests)
-            assertFalse(fixture.currentFile.exists())
             assertArrayEquals(fixture.previousBytes, fixture.previousFile.readBytes())
         } finally { engine.closeAndJoin() }
     }
 
-    @Test fun rejectedCandidateClosesBeforeReopeningVerifiedPreviousModelAndCanRetry() = runBlocking {
-        val fixture = MigrationFixture()
-        var rejectCandidate = true
-        val engine = fixture.engine(probe = { file ->
-            if (file == "model.part" && rejectCandidate) throw TencentNativeException("model_corrupt")
-        })
-        try {
-            assertEquals(ModelAvailability.READY, engine.prepareLocal())
-            engine.artifactUpdate.update()
-            assertEquals(listOf("load old", "close old", "load stage", "close stage", "load old"), fixture.events)
-            assertTrue(engine.artifactUpdate.state.value.preparation?.lastFailure is TranslationFailure.ArtifactCorrupt)
-            assertEquals("old translation", engine.translate(pair, "Добрый день"))
-            assertFalse(fixture.currentFile.exists())
-            assertFalse(fixture.stage.exists())
-            assertArrayEquals(fixture.previousBytes, fixture.previousFile.readBytes())
-            rejectCandidate = false
-            engine.artifactUpdate.update()
-            assertEquals(fixture.current.descriptor, engine.artifactUpdate.state.value.activeProvider)
-            assertFalse(engine.artifactUpdate.state.value.offerAvailable)
-            assertNull(engine.artifactUpdate.state.value.preparation)
-            assertEquals("stage translation", engine.translate(pair, "Добрый день"))
-            assertFalse(fixture.previousFile.exists())
-            assertArrayEquals(fixture.currentBytes, fixture.currentFile.readBytes())
-        } finally { engine.closeAndJoin() }
-    }
-
-    @Test fun unusablePreviousModelNeverDownloadsLocallyButExplicitPrepareRecoversAfterRecreation() = runBlocking {
-        val fixture = MigrationFixture()
-        val rejectPrevious: (String) -> Unit = {
-            if (it == fixture.previous.fileName) throw TencentNativeException("model_corrupt")
-        }
-        val first = fixture.engine(probe = rejectPrevious)
-        try {
-            assertTrue(runCatching { first.prepareLocal() }.exceptionOrNull() is TranslationFailure.ArtifactCorrupt)
-            assertEquals(TranslationArtifactUpdateState(), first.artifactUpdate.state.value)
-            assertEquals(0, fixture.requests)
-            assertArrayEquals(fixture.previousBytes, fixture.previousFile.readBytes())
-        } finally { first.closeAndJoin() }
-        val recreated = fixture.engine(probe = rejectPrevious)
-        try {
-            assertEquals(ModelAvailability.READY, recreated.prepare())
-            assertEquals(listOf("load old", "close old", "load old", "close old", "load stage"), fixture.events)
-            assertEquals(1, fixture.requests)
-            assertEquals(fixture.current.descriptor, recreated.artifactUpdate.state.value.activeProvider)
-            assertFalse(fixture.previousFile.exists())
-        } finally { recreated.closeAndJoin() }
-    }
-
-    @Test fun failedNativeReleaseAfterUnusablePreviousProbePreventsAnySecondLoadOrDownload() = runBlocking {
-        val fixture = MigrationFixture()
-        val releaseFailure = IllegalStateException("Fixture release failure")
-        val engine = fixture.engine(probe = { throw TencentNativeException("model_corrupt") }, close = { throw releaseFailure })
-        try {
-            assertTrue(runCatching { engine.prepare() }.exceptionOrNull() is TranslationFailure.RuntimeLoad)
-            assertEquals(listOf("load old", "close old"), fixture.events)
-            assertEquals(0, fixture.requests)
-            assertFalse(fixture.currentFile.exists())
-            assertArrayEquals(fixture.previousBytes, fixture.previousFile.readBytes())
-            assertEquals(TranslationArtifactUpdateState(), engine.artifactUpdate.state.value)
-        } finally {
-            assertSame(releaseFailure, runCatching { engine.closeAndJoin() }.exceptionOrNull())
-        }
-    }
-
-    @Test fun cancellationDuringCandidateProbeJoinsBeforeCleanupAndAllowsOfflinePreviousModelReentry() = runBlocking {
-        val fixture = MigrationFixture()
-        val probing = CountDownLatch(1)
-        val cancelling = CountDownLatch(1)
-        val finish = CountDownLatch(1)
-        val engine = fixture.engine(probe = {
-            if (it == "model.part") {
-                probing.countDown()
-                check(finish.await(5, TimeUnit.SECONDS))
-            }
-        }, cancel = cancelling::countDown)
-        val updating = launch(start = CoroutineStart.LAZY) { engine.artifactUpdate.update() }
-        try {
-            assertEquals(ModelAvailability.READY, engine.prepareLocal())
-            updating.start()
-            withContext(Dispatchers.IO) { assertTrue(probing.await(5, TimeUnit.SECONDS)) }
-            updating.cancel()
-            withContext(Dispatchers.IO) { assertTrue(cancelling.await(5, TimeUnit.SECONDS)) }
-            assertFalse(updating.isCompleted)
-            assertTrue(fixture.stage.exists())
-            assertFalse(fixture.currentFile.exists())
-            finish.countDown()
-            updating.join()
-            assertFalse(fixture.stage.exists())
-            assertFalse(fixture.currentFile.exists())
-            assertArrayEquals(fixture.previousBytes, fixture.previousFile.readBytes())
-            assertNull(engine.artifactUpdate.state.value.activeProvider)
-            fixture.wifi = false
-            assertEquals(ModelAvailability.READY, engine.prepareLocal())
-            assertEquals(listOf("load old", "close old", "load stage", "close stage", "load old"), fixture.events)
-            assertEquals("old translation", engine.translate(pair, "Привет"))
-        } finally {
-            finish.countDown()
-            updating.cancelAndJoin()
-            engine.closeAndJoin()
-        }
-    }
-
-    @Test fun cancellationImmediatelyAfterRenameKeepsCommittedIdentityAndColdLoadRetiresOnlyPreviousFile() = runBlocking {
+    @Test fun cancellationImmediatelyAfterRenameKeepsCommittedIdentityAndAllowsColdLoad() = runBlocking {
         lateinit var updating: Job
-        val fixture = MigrationFixture(afterPublish = { updating.cancel() })
+        val fixture = PublicationFixture(afterPublish = { updating.cancel() })
         val unrelated = File(fixture.previousFile.parentFile, "unrelated.gguf").apply { writeText("leave intact") }
         val engine = fixture.engine()
         try {
-            assertEquals(ModelAvailability.READY, engine.prepareLocal())
-            updating = launch(start = CoroutineStart.LAZY) { engine.artifactUpdate.update() }
+            assertEquals(ModelAvailability.MISSING, engine.prepareLocal())
+            updating = launch(start = CoroutineStart.LAZY) { engine.prepare() }
             updating.start()
             updating.join()
             assertTrue(updating.isCancelled)
             assertArrayEquals(fixture.currentBytes, fixture.currentFile.readBytes())
             assertTrue(fixture.previousFile.exists())
-            assertEquals(fixture.current.descriptor, engine.artifactUpdate.state.value.activeProvider)
             assertEquals("stage translation", engine.translate(pair, "Привет"))
         } finally { engine.closeAndJoin() }
         fixture.wifi = false
@@ -310,25 +199,24 @@ class TencentTranslationEngineTest {
         try {
             assertEquals(ModelAvailability.READY, restarted.prepareLocal())
             assertEquals("current translation", restarted.translate(pair, "Привет"))
-            assertFalse(fixture.previousFile.exists())
+            assertTrue(fixture.previousFile.exists())
             assertEquals("leave intact", unrelated.readText())
             assertEquals(1, fixture.requests)
         } finally { restarted.closeAndJoin() }
     }
 
     @Test fun corruptCommittedModelNeverFallsBackToPreviousEvenWhenBothFilesExist() = runBlocking {
-        val fixture = MigrationFixture(wifi = false)
+        val fixture = PublicationFixture(wifi = false)
         fixture.currentFile.writeBytes(fixture.previousBytes)
         val engine = fixture.engine()
         try {
             assertTrue(runCatching { engine.prepareLocal() }.exceptionOrNull() is TranslationFailure.ArtifactCorrupt)
-            assertEquals(TranslationArtifactUpdateState(), engine.artifactUpdate.state.value)
             assertTrue(fixture.events.isEmpty())
             assertTrue(fixture.previousFile.exists())
         } finally { engine.closeAndJoin() }
     }
 
-    private inner class MigrationFixture(
+    private inner class PublicationFixture(
         @Volatile var wifi: Boolean = true,
         private val afterPublish: () -> Unit = {},
     ) {
@@ -336,9 +224,8 @@ class TencentTranslationEngineTest {
         private val directory = File(root, "tencent-translation").apply { check(mkdir()) }
         val previousBytes = "previous fixture weights".toByteArray()
         val currentBytes = "current fixture weights".toByteArray()
-        val previous = pin(TencentTranslationArtifact.RETIRED, previousBytes)
         val current = pin(TencentTranslationArtifact.CURRENT, currentBytes)
-        val previousFile = File(directory, previous.fileName).apply { writeBytes(previousBytes) }
+        val previousFile = File(directory, "other.gguf").apply { writeBytes(previousBytes) }
         val currentFile = File(directory, current.fileName)
         val stage = File(directory, "model.part")
         val events = mutableListOf<String>()
@@ -348,7 +235,7 @@ class TencentTranslationEngineTest {
         private val artifacts = newStore()
 
         fun newStore() = TencentArtifactPreparation(root, current, { wifi }, ::connect,
-            retired = previous, afterPublish = afterPublish)
+            afterPublish = afterPublish)
 
         private fun connect(url: URL): HttpURLConnection {
             assertEquals(current.url, url.toString())
@@ -373,7 +260,6 @@ class TencentTranslationEngineTest {
             object : TencentInference {
                 private lateinit var fileName: String
                 private val name: String get() = when (fileName) {
-                    previous.fileName -> "old"
                     current.fileName -> "current"
                     "model.part" -> "stage"
                     else -> error("Unexpected artifact: $fileName")
@@ -381,7 +267,7 @@ class TencentTranslationEngineTest {
                 override fun load(modelPath: String) {
                     fileName = File(modelPath).name
                     events += "load $name"
-                    assertArrayEquals(if (name == "old") previousBytes else currentBytes, File(modelPath).readBytes())
+                    assertArrayEquals(currentBytes, File(modelPath).readBytes())
                 }
                 override fun translate(target: String, text: String, onPrefix: ((String) -> Unit)?): String {
                     if (text == "1") probe(fileName)

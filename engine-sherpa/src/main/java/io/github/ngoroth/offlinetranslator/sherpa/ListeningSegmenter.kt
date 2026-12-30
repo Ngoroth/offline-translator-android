@@ -34,7 +34,7 @@ class ListeningSegmenter internal constructor(
     private var generation = 0L
     private var previewOffered = false
     internal var incrementalDrafts = false
-    private var cut = Any()
+    private var lastDraft: ListeningDraftSnapshot? = null
     var acceptedSampleCount = 0L
         private set
     /** Absolute scheduled boundary of the current active interval (diagnostic, not an emission). */
@@ -101,7 +101,10 @@ class ListeningSegmenter internal constructor(
         } else if (incrementalDrafts && onListeningDraft != null && active && positive && !flushed &&
             size >= 50 * FRAME && size % (25 * FRAME) == 0) {
             // Supply an immutable prefix. The consumer can skip stale snapshots without losing audio.
-            onListeningDraft(ListeningDraftSnapshot.fromPcm(generation, acceptedSampleCount, pcm, 0, size, cut))
+            val snapshot = lastDraft?.append(acceptedSampleCount, pcm, size)
+                ?: ListeningDraftSnapshot.fromPcm(generation, acceptedSampleCount, pcm, 0, size)
+            lastDraft = snapshot
+            onListeningDraft(snapshot)
         } else if (!incrementalDrafts && onListeningDraft != null && !previewOffered && !flushed && active && generation == 0L &&
             (size == INITIAL_PREVIEW || size == EARLY_PREVIEW && earlyBoundaries && canSplit?.invoke() == true)) {
             previewOffered = true
@@ -161,7 +164,7 @@ class ListeningSegmenter internal constructor(
             forced = checkpoint
             pendingSilenceSamples = boundarySilence
             generation++
-            cut = Any()
+            lastDraft = null
             onSegment(SpeechSegment.fromPcm(pcm, sampleCount = length))
         }
         size = 0
@@ -195,6 +198,7 @@ class ListeningSegmenter internal constructor(
     override fun close() {
         if (closed) return
         closed = true
+        lastDraft = null
         pcm.fill(0); frame.fill(0); window.fill(0f)
         release()
     }

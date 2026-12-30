@@ -3127,8 +3127,8 @@ class ConversationPipelineTest {
         var ready = true
         override val models = MutableStateFlow<List<SpeechModelStatus>>(emptyList())
         override val downloadPackages = MutableStateFlow<List<SpeechModelStatus>>(emptyList())
-        override suspend fun install(speechOutputRequired: Boolean) { ready = true; recognition.install() }
-        override suspend fun isConversationReady(speechOutputRequired: Boolean) = ready && recognition.readiness() == SpeechRecognitionReadiness.READY
+        override suspend fun install() { ready = true; recognition.install() }
+        override suspend fun isConversationReady() = ready && recognition.readiness() == SpeechRecognitionReadiness.READY
         override fun close() = Unit
     }
 

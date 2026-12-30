@@ -41,7 +41,6 @@ object SettingsTestTags {
     const val SETUP = "translation_setup"
     const val SILENCE = "settings_silence"
     const val SPEED = "settings_speed"
-    const val OUTPUT_BACKEND = "settings_output_backend"
     const val RECOGNITION_BACKEND = "settings_recognition_backend"
     const val RECOGNITION_SERVICE = "settings_recognition_service"
     const val THEME = "settings_theme"
@@ -64,6 +63,7 @@ fun SettingsSheet(
     appTheme: AppTheme = AppTheme.SYSTEM,
     onAppThemeSelected: (AppTheme) -> Unit = {},
     recognitionModels: @Composable (enabled: Boolean) -> Unit = {},
+    replacesPair: Boolean = false,
 ) {
     val draft = state.draft
     val enabled = state.editable && !state.loading && !state.saving && !state.loadError && !state.teardownError
@@ -93,6 +93,8 @@ fun SettingsSheet(
                             TranslationEngineChoice(draft.translationEngineId, providers, enabled) {
                                 onDraftChanged(draft.copy(translationEngineId = it))
                             }
+                            if (replacesPair) Text(stringResource(R.string.settings_pair_replaced),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Choice(stringResource(R.string.settings_interface_language), interfaceLanguage.value,
                                 interfaceLanguageChoices, true, SettingsTestTags.INTERFACE_LANGUAGE) {
                                 onInterfaceLanguageSelected(LanguageId(it))
@@ -113,12 +115,6 @@ fun SettingsSheet(
                                     .semantics { stateDescription = expansionDescription },
                             ) { Text(stringResource(R.string.settings_advanced)) }
                             if (advancedExpanded) {
-                                Choice(stringResource(R.string.settings_output_backend), draft.speechOutputBackend.persistedId, listOf(
-                                    SpeechOutputBackend.SYSTEM_OFFLINE.persistedId to stringResource(R.string.settings_output_system),
-                                    SpeechOutputBackend.PIPER.persistedId to stringResource(R.string.settings_output_piper),
-                                ), enabled, SettingsTestTags.OUTPUT_BACKEND) { selected ->
-                                    onDraftChanged(draft.copy(speechOutputBackend = SpeechOutputBackend.entries.first { it.persistedId == selected }))
-                                }
                                 Choice(stringResource(R.string.settings_silence), draft.vadMinSilenceMs.toString(), (VAD_MIN_SILENCE_MS_RANGE step 100).map {
                                     it.toString() to stringResource(R.string.settings_milliseconds, it)
                                 }, enabled, SettingsTestTags.SILENCE) { onDraftChanged(draft.copy(vadMinSilenceMs = it.toInt())) }

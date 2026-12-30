@@ -54,7 +54,7 @@ class ListeningRuntimeTest {
     private lateinit var original: AppSettings
     private val enRu = LanguagePair(LanguageCatalog.ENGLISH, LanguageCatalog.RUSSIAN)
     private val enDe = LanguagePair(LanguageCatalog.ENGLISH, LanguageCatalog.GERMAN)
-    private val selected = AppSettings(translationSetupComplete = true, speechOutputBackend = SpeechOutputBackend.PIPER,
+    private val selected = AppSettings(translationSetupComplete = true,
         speechOutputEnabled = true, languagePair = enRu.reverse(), listeningLanguagePair = enRu)
     private val whisper = WhisperConversationRecognitionEngine.MODEL_ID
     private val captures = CopyOnWriteArrayList<Capture>()
@@ -122,7 +122,7 @@ class ListeningRuntimeTest {
     }
 
     private suspend fun rejectRolling(settings: AppSettings, pair: LanguagePair, modelId: String) {
-        val request = ListeningCaptureRequest.Rolling(pair, modelId, null) { store, config -> capture(store, config) }
+        val request = RollingListeningCaptureRequest(pair, modelId, null) { store, config -> capture(store, config) }
         val version = runtime.owners.ownershipVersion.value
         val failure = runCatching { runtime.createListeningOwner(settings, request, { true }) }.exceptionOrNull()
         assertTrue("Expected rejection before allocation, got $failure", failure is IllegalArgumentException)
@@ -131,7 +131,6 @@ class ListeningRuntimeTest {
     }
 
     @Test fun segmentedTinyAsrStopsWithFinalAudioWithoutTargetVoiceCoverage() {
-        assertNull(RecommendedConversationVoices.modelId(enDe.target))
         silentStop(selected.copy(listeningLanguagePair = enDe, ttsSpeedPercent = 75), rolling = false)
     }
 
@@ -142,20 +141,12 @@ class ListeningRuntimeTest {
     private fun silentStop(settings: AppSettings, rolling: Boolean) {
         val pair = checkNotNull(settings.listeningLanguagePair)
         val pcm = aislePcm()
-        val voicePackages = setOf("ru-piper-denis-medium", "en-piper-joe-medium")
-        fun voiceStates() = runBlocking {
-            runtime.speechModels.availability(voicePackages)
-            runtime.speechModels.packages.value.filter { it.id in voicePackages }.associate { it.id to it.state }
-        }
-        val voices = voiceStates()
-        assertEquals(voicePackages, voices.keys)
-        android.util.Log.i("ListeningRuntimeTest", "Piper before local Listening: $voices")
         runBlocking { commitNativeSettings(runtime, settings) }
         val requiredTranslations = AtomicInteger()
         val observer = ListeningStreamObserver { event, fields ->
             if (event == "mtEnqueue" && fields["required"] == true) requiredTranslations.incrementAndGet()
         }
-        val request = if (rolling) ListeningCaptureRequest.Rolling(pair, whisper, observer) { store, config ->
+        val request = if (rolling) RollingListeningCaptureRequest(pair, whisper, observer) { store, config ->
             capture(store, config, pcm)
         } else ListeningCaptureRequest.Segmented { store, config -> capture(store, config, pcm) }
         val recognitionBuilds = AtomicInteger()
@@ -231,7 +222,6 @@ class ListeningRuntimeTest {
                 compose.waitUntil(30_000) { !runtime.owners.isCurrent(owner) && capture.closed.isCompleted }
                 assertEquals(1, capture.input.opens.get())
                 assertEquals(1, capture.input.releases.get())
-                assertEquals(voices, voiceStates())
                 instrumentation.waitForIdleSync()
                 assertEquals(0, playback.get())
                 assertEquals(0, recording.get())

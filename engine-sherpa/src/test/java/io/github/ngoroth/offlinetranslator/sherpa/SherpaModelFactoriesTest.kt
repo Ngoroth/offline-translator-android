@@ -90,39 +90,12 @@ class SherpaModelFactoriesTest {
         assertThrows(IllegalArgumentException::class.java) { SherpaModelFactories.vadConfig(definition, ::path, 1501) }
     }
 
-    @Test fun selectedPiperVoicesPreserveSynthesisAndOutputBoundsWithNormalizedSpeed() {
-        for (id in listOf("tts-ru-piper-denis-medium", "tts-en-piper-joe-medium")) {
-            val definition = catalog().model(id)
-            val adapter = definition.adapter as SherpaSpeechModelAdapter.PiperVits
-            val config = SherpaModelFactories.ttsConfig(definition, ::path)
-            assertEquals(path(adapter.model), config.model.vits.model)
-            assertEquals(path(adapter.tokens), config.model.vits.tokens)
-            assertEquals("", config.model.vits.dataDir) // Sherpa no longer provides the Piper text front end.
-            assertEquals("", config.model.vits.lexicon)
-            assertEquals(.5f, config.model.vits.noiseScale, 0f)
-            assertEquals(.333f, config.model.vits.noiseScaleW, 0f)
-            assertEquals(1f, config.model.vits.lengthScale, 0f)
-            assertEquals(2, config.model.numThreads)
-            assertEquals("cpu", config.model.provider)
-            assertEquals(1, config.maxNumSentences)
-            assertEquals("", config.ruleFsts)
-            assertEquals("", config.ruleFars)
-        }
-        assertEquals(.75f, SherpaModelFactories.synthesisSpeed(75), 0f)
-        assertEquals(1f, SherpaModelFactories.synthesisSpeed(100), 0f)
-        assertEquals(1.03f, SherpaModelFactories.synthesisSpeed(103), 0f)
-        assertEquals(1.25f, SherpaModelFactories.synthesisSpeed(125), 0f)
-        assertThrows(IllegalArgumentException::class.java) { SherpaModelFactories.synthesisSpeed(74) }
-        assertThrows(IllegalArgumentException::class.java) { SherpaModelFactories.synthesisSpeed(126) }
-    }
-
     @Test fun incompatibleRoleFailsBeforeAnyFileResolutionOrNativeConstruction() {
         val vad = catalog().model("vad-silero-6.2.2")
         var reads = 0
         val paths: (SpeechModelRef) -> String = { reads++; path(it) }
         assertThrows(IllegalArgumentException::class.java) { SherpaModelFactories.offlineConfig(vad, paths) }
         assertThrows(IllegalArgumentException::class.java) { SherpaModelFactories.onlineConfig(vad, paths) }
-        assertThrows(IllegalArgumentException::class.java) { SherpaModelFactories.ttsConfig(vad, paths) }
         assertEquals(0, reads)
     }
 }

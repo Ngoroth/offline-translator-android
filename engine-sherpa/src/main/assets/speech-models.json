@@ -138,64 +138,6 @@
       ]
     },
     {
-      "id": "ru-piper-denis-medium",
-      "displayName": "Piper Denis Russian medium",
-      "source": "https://huggingface.co/rhasspy/piper-voices/blob/b35e8d70c72a6e090b48d2886a80bce91d8a9593/ru/ru_RU/denis/medium/MODEL_CARD",
-      "license": "Training recordings: CC0 (rdh base and voice); see model card for provenance",
-      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/b35e8d70c72a6e090b48d2886a80bce91d8a9593/ru/ru_RU/denis/medium/ru_RU-denis-medium.onnx",
-      "allowedRedirectHosts": [
-        "huggingface.co",
-        "us.aws.cdn.hf.co"
-      ],
-      "format": "rawWithMetadata",
-      "archiveBytes": 63221984,
-      "archiveSha256": "879bc365cb14d1380e3f5ed6044162ccf54c99f6161871569b7f830aec3ce841",
-      "maxUnpackedBytes": 63223149,
-      "suffixHex": "72120a0a6d6f64656c5f7479706512047669747372100a07636f6d6d656e741205706970657272130a086c616e677561676512075275737369616e720b0a05766f69636512027275720c0a0776657273696f6e120131720f0a0a6861735f65737065616b120131720d0a086861735f67327077120130720f0a0a6e5f737065616b65727312013172140a0b73616d706c655f7261746512053232303530",
-      "sidecarText": "_ 0\n^ 1\n$ 2\n  3\n! 4\n' 5\n( 6\n) 7\n, 8\n- 9\n. 10\n: 11\n; 12\n? 13\na 14\nb 15\nc 16\nd 17\ne 18\nf 19\nh 20\ni 21\nj 22\nk 23\nl 24\nm 25\nn 26\no 27\np 28\nq 29\nr 30\ns 31\nt 32\nu 33\nv 34\nw 35\nx 36\ny 37\nz 38\næ 39\nç 40\nð 41\nø 42\nħ 43\nŋ 44\nœ 45\nǀ 46\nǁ 47\nǂ 48\nǃ 49\nɐ 50\nɑ 51\nɒ 52\nɓ 53\nɔ 54\nɕ 55\nɖ 56\nɗ 57\nɘ 58\nə 59\nɚ 60\nɛ 61\nɜ 62\nɞ 63\nɟ 64\nɠ 65\nɡ 66\nɢ 67\nɣ 68\nɤ 69\nɥ 70\nɦ 71\nɧ 72\nɨ 73\nɪ 74\nɫ 75\nɬ 76\nɭ 77\nɮ 78\nɯ 79\nɰ 80\nɱ 81\nɲ 82\nɳ 83\nɴ 84\nɵ 85\nɶ 86\nɸ 87\nɹ 88\nɺ 89\nɻ 90\nɽ 91\nɾ 92\nʀ 93\nʁ 94\nʂ 95\nʃ 96\nʄ 97\nʈ 98\nʉ 99\nʊ 100\nʋ 101\nʌ 102\nʍ 103\nʎ 104\nʏ 105\nʐ 106\nʑ 107\nʒ 108\nʔ 109\nʕ 110\nʘ 111\nʙ 112\nʛ 113\nʜ 114\nʝ 115\nʟ 116\nʡ 117\nʢ 118\nʲ 119\nˈ 120\nˌ 121\nː 122\nˑ 123\n˞ 124\nβ 125\nθ 126\nχ 127\nᵻ 128\nⱱ 129\n0 130\n1 131\n2 132\n3 133\n4 134\n5 135\n6 136\n7 137\n8 138\n9 139\ņ 140\ñ 141\n̪ 142\n̯ 143\n̩ 144\nʰ 145\nˤ 146\nε 147\n↓ 148\n# 149\n\" 150\n↑ 151\n̺ 152\n̻ 153\ng 154\nʦ 155\nX 156\n̝ 157\n̊ 158\nɝ 159\nʷ 160\n 161\n 162\n 163\n 164\n 165\n",
-      "files": [
-        {
-          "path": "ru_RU-denis-medium.onnx",
-          "bytes": 63222141,
-          "sha256": "4834628dc805fb73b0456c4b42a9ffbd6c9c05f64d868ef5627f9911a8b7069f"
-        },
-        {
-          "path": "tokens.txt",
-          "bytes": 1008,
-          "sha256": "d9cda511aa50e7bdfb83258ff24c58df701ca1ad339db1e1ab0e614d52e26fec"
-        }
-      ]
-    },
-    {
-      "id": "en-piper-joe-medium",
-      "displayName": "Piper Joe English medium",
-      "source": "https://huggingface.co/rhasspy/piper-voices/blob/b35e8d70c72a6e090b48d2886a80bce91d8a9593/en/en_US/joe/medium/MODEL_CARD",
-      "license": "Training recordings: CC0 (rdh base and voice); see model card for provenance",
-      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/b35e8d70c72a6e090b48d2886a80bce91d8a9593/en/en_US/joe/medium/en_US-joe-medium.onnx",
-      "allowedRedirectHosts": [
-        "huggingface.co",
-        "us.aws.cdn.hf.co"
-      ],
-      "format": "rawWithMetadata",
-      "archiveBytes": 63221984,
-      "archiveSha256": "abf4b998e34045cbd00eaf050de2de620f81ded6eb8b85a24b022a1c2b3f08d2",
-      "maxUnpackedBytes": 63223152,
-      "suffixHex": "72120a0a6d6f64656c5f7479706512047669747372100a07636f6d6d656e741205706970657272130a086c616e67756167651207456e676c697368720e0a05766f6963651205656e2d7573720c0a0776657273696f6e120131720f0a0a6861735f65737065616b120131720d0a086861735f67327077120130720f0a0a6e5f737065616b65727312013172140a0b73616d706c655f7261746512053232303530",
-      "sidecarText": "_ 0\n^ 1\n$ 2\n  3\n! 4\n' 5\n( 6\n) 7\n, 8\n- 9\n. 10\n: 11\n; 12\n? 13\na 14\nb 15\nc 16\nd 17\ne 18\nf 19\nh 20\ni 21\nj 22\nk 23\nl 24\nm 25\nn 26\no 27\np 28\nq 29\nr 30\ns 31\nt 32\nu 33\nv 34\nw 35\nx 36\ny 37\nz 38\næ 39\nç 40\nð 41\nø 42\nħ 43\nŋ 44\nœ 45\nǀ 46\nǁ 47\nǂ 48\nǃ 49\nɐ 50\nɑ 51\nɒ 52\nɓ 53\nɔ 54\nɕ 55\nɖ 56\nɗ 57\nɘ 58\nə 59\nɚ 60\nɛ 61\nɜ 62\nɞ 63\nɟ 64\nɠ 65\nɡ 66\nɢ 67\nɣ 68\nɤ 69\nɥ 70\nɦ 71\nɧ 72\nɨ 73\nɪ 74\nɫ 75\nɬ 76\nɭ 77\nɮ 78\nɯ 79\nɰ 80\nɱ 81\nɲ 82\nɳ 83\nɴ 84\nɵ 85\nɶ 86\nɸ 87\nɹ 88\nɺ 89\nɻ 90\nɽ 91\nɾ 92\nʀ 93\nʁ 94\nʂ 95\nʃ 96\nʄ 97\nʈ 98\nʉ 99\nʊ 100\nʋ 101\nʌ 102\nʍ 103\nʎ 104\nʏ 105\nʐ 106\nʑ 107\nʒ 108\nʔ 109\nʕ 110\nʘ 111\nʙ 112\nʛ 113\nʜ 114\nʝ 115\nʟ 116\nʡ 117\nʢ 118\nʲ 119\nˈ 120\nˌ 121\nː 122\nˑ 123\n˞ 124\nβ 125\nθ 126\nχ 127\nᵻ 128\nⱱ 129\n0 130\n1 131\n2 132\n3 133\n4 134\n5 135\n6 136\n7 137\n8 138\n9 139\ņ 140\ñ 141\n̪ 142\n̯ 143\n̩ 144\nʰ 145\nˤ 146\nε 147\n↓ 148\n# 149\n\" 150\n↑ 151\n̺ 152\n̻ 153\ng 154\nʦ 155\nX 156\n̝ 157\n̊ 158\nɝ 159\nʷ 160\n 161\n 162\n 163\n 164\n 165\n",
-      "files": [
-        {
-          "path": "en_US-joe-medium.onnx",
-          "bytes": 63222144,
-          "sha256": "e9d36aaef565223103eac636b8edc39283cdb75b24505ff63e2f3e72c37884f6"
-        },
-        {
-          "path": "tokens.txt",
-          "bytes": 1008,
-          "sha256": "d9cda511aa50e7bdfb83258ff24c58df701ca1ad339db1e1ab0e614d52e26fec"
-        }
-      ]
-    },
-    {
       "id": "whisper-tiny-tokens",
       "displayName": "Whisper tiny multilingual tokens",
       "source": "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-tiny/resolve/65176e2deb88badc814a94058666cadccc29b61c/tiny-tokens.txt",
@@ -355,54 +297,6 @@
         "tailPaddings": 1000,
         "numThreads": 2,
         "featureDim": 80
-      }
-    },
-    {
-      "id": "tts-ru-piper-denis-medium",
-      "displayName": "Piper Denis Russian medium",
-      "role": "TTS",
-      "languages": [
-        "ru"
-      ],
-      "sampleRateHz": 22050,
-      "adapter": {
-        "family": "piperVits",
-        "model": {
-          "packageId": "ru-piper-denis-medium",
-          "path": "ru_RU-denis-medium.onnx"
-        },
-        "tokens": {
-          "packageId": "ru-piper-denis-medium",
-          "path": "tokens.txt"
-        },
-        "noiseScale": 0.5,
-        "noiseScaleW": 0.333,
-        "lengthScale": 1,
-        "numThreads": 2
-      }
-    },
-    {
-      "id": "tts-en-piper-joe-medium",
-      "displayName": "Piper Joe English medium",
-      "role": "TTS",
-      "languages": [
-        "en"
-      ],
-      "sampleRateHz": 22050,
-      "adapter": {
-        "family": "piperVits",
-        "model": {
-          "packageId": "en-piper-joe-medium",
-          "path": "en_US-joe-medium.onnx"
-        },
-        "tokens": {
-          "packageId": "en-piper-joe-medium",
-          "path": "tokens.txt"
-        },
-        "noiseScale": 0.5,
-        "noiseScaleW": 0.333,
-        "lengthScale": 1,
-        "numThreads": 2
       }
     },
     {

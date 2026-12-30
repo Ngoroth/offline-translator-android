@@ -84,9 +84,9 @@ class TranslationScreenTest {
 
     @Test fun tencentArtifactUpdateCardShowsProgressAndRetryWithoutReplacingTranslate() {
         val offered = TencentTranslationEngine.descriptor
-        val oldTerms = "https://huggingface.co/tencent/Hy-MT2-1.8B-GGUF/blob/a0c709d9fac510f2c807aa3af52872340dc37a4a/LICENSE.txt"
+        val oldTerms = "https://example.org/previous-terms"
         val newTerms = "https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF/blob/4c4370b31f13ccac4ac71133e3a0967c88cc792c/LICENSE.txt"
-        val previous = offered.copy(displayName = "Tencent Hy-MT2", attribution = "Hy-MT2 by Tencent", termsUrl = oldTerms)
+        val previous = offered.copy(displayName = "Previous provider", attribution = "Previous attribution", termsUrl = oldTerms)
         val opened = mutableListOf<String>()
         val update = mutableStateOf(TranslationArtifactUpdateState(previous, offerAvailable = true))
         val updating = mutableStateOf(false)
@@ -438,7 +438,7 @@ class TranslationScreenTest {
             } }
         }
         assertPreparationRange(0.5f)
-        compose.onNodeWithTag(TranslationTestTags.INPUT).performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag(TranslationTestTags.INPUT).performScrollTo().assertIsDisplayed().assertIsEnabled()
         compose.runOnIdle { state.value = state.value.copy(isPreparing = false, preparation =
             TranslationPreparationState(TranslationPreparationPhase.FAILED, lastFailure = TranslationFailure.Storage())) }
         compose.onNodeWithTag(TranslationPreparationTestTags.PROGRESS).assertDoesNotExist()

@@ -92,7 +92,7 @@ class NativeConversationRecognitionEngineTest {
             val first = engine.recognize(segment())
             assertEquals(pair, first.direction)
             assertEquals("  Go! Go!  ", first.text)
-            val expected = FloatArray(3 + 6_400)
+            val expected = FloatArray(3)
             expected[0] = -1f
             expected[2] = 32767f / 32768
             assertArrayEquals(expected, native.samples, 0f)
@@ -109,7 +109,8 @@ class NativeConversationRecognitionEngineTest {
 
     @Test fun standalonePaddingUsesCapturedSampleCountWithoutMillisecondRounding(): Unit = runBlocking {
         val native = Recognizer()
-        val engine = NativeConversationRecognitionEngine(pair, { true }, {}, { native })
+        val engine = NativeConversationRecognitionEngine(pair, { true }, {}, { native },
+            trailingSilence = { if (it <= 40_000) 6_400 else 0 })
         try {
             engine.prepare()
             native.result = NativeConversationRecognitionResult("One", "en")

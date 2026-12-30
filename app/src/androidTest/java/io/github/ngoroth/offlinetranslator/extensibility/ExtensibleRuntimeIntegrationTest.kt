@@ -207,7 +207,6 @@ class ExtensibleRuntimeIntegrationTest {
         val original = runtime.settings.current()
         val extensionDraft = original.copy(
             languagePair = LanguagePair(LanguageCatalog.ENGLISH, LanguageCatalog.GERMAN),
-            speechOutputBackend = SpeechOutputBackend.PIPER,
             translationEngineId = "tencent",
             vadModelId = "vad-silero-6.2.2",
             vadMinSilenceMs = 900,
@@ -226,7 +225,7 @@ class ExtensibleRuntimeIntegrationTest {
                 runtime.release(textOwner)
             }
 
-            // The native conversation scenario explicitly selects RU/EN and Piper.
+            // The native conversation scenario explicitly selects RU/EN and Android TTS.
             selectPair(runtime, LanguagePair(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH))
             val convOwner = runtime.createConversationOwner(runtime.settings.current().conversationConfig())
             try {
@@ -327,7 +326,7 @@ class ExtensibleRuntimeIntegrationTest {
         val original = runtime.settings.current()
         try {
         selectPair(runtime, LanguagePair(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH))
-        assertTrue(runtime.applySettings(AppSettings(speechOutputBackend = SpeechOutputBackend.PIPER)))
+        assertTrue(runtime.applySettings(AppSettings()))
         val current = runtime.settings.current()
         val config = current.conversationConfig()
         val fixturesDir = File(context.filesDir, "conversation-proof/fixtures")

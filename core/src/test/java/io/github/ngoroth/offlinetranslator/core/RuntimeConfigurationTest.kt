@@ -6,14 +6,11 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class RuntimeConfigurationTest {
-    @Test fun silentPiperPairBuildsRecognitionConfigurationWithoutResolvingUnsupportedVoices() {
-        val settings = AppSettings(languagePair = LanguagePair(LanguageCatalog.DUTCH, LanguageCatalog.ENGLISH),
-            speechOutputBackend = SpeechOutputBackend.PIPER, speechOutputEnabled = false)
+    @Test fun silentPairBuildsRecognitionConfigurationWithoutResolvingUnsupportedVoices() {
+        val settings = AppSettings(languagePair = LanguagePair(LanguageCatalog.DUTCH, LanguageCatalog.ENGLISH), speechOutputEnabled = false)
         val config = settings.conversationConfig()
         assertEquals(settings.languagePair, config.pairFor(LanguageCatalog.DUTCH))
         assertEquals(settings.languagePair.reverse(), config.pairFor(LanguageCatalog.ENGLISH))
-        val unavailable = assertThrows(InvalidConfigurationException::class.java) { config.ttsModelIds }
-        assertEquals(ConfigurationProblem.UNSUPPORTED_VOICE, unavailable.problem)
         assertThrows(IllegalArgumentException::class.java) {
             settings.copy(ttsSpeedPercent = 126).conversationConfig()
         }
@@ -55,9 +52,7 @@ class RuntimeConfigurationTest {
     }
 
     @Test fun snapshotOwnsCollectionsAndRoutesIdentifiedSourceWithoutDefaulting() {
-        val settings = AppSettings(
-            speechOutputBackend = SpeechOutputBackend.PIPER,
-        )
+        val settings = AppSettings()
         val languages = listOf(settings.languagePair.source, settings.languagePair.target).toMutableList()
         val snapshot = ConversationSessionConfig(
             languages = languages,
@@ -65,7 +60,6 @@ class RuntimeConfigurationTest {
             vadModelId = settings.vadModelId,
             vadMinSilenceMs = 900,
             ttsSpeedPercent = 110,
-            speechOutputBackend = SpeechOutputBackend.PIPER,
         )
         languages.clear()
         assertEquals(2, snapshot.languages.size)
@@ -79,7 +73,6 @@ class RuntimeConfigurationTest {
         )
         val system = settings.conversationConfig()
         assertEquals(listOf(LanguageCatalog.ENGLISH, LanguageCatalog.GERMAN), system.languages)
-        assertEquals(null, RecommendedConversationVoices.modelId(LanguageCatalog.GERMAN))
     }
 
     @Test fun sharedPairKeepsRecognitionAndOutputSelectionsIndependent() {
@@ -87,12 +80,7 @@ class RuntimeConfigurationTest {
         assertEquals(settings.languagePair, settings.textConfig().pair)
         val system = settings.conversationConfig()
         assertEquals(listOf(settings.languagePair.source, settings.languagePair.target), system.languages)
-        assertEquals(SpeechOutputBackend.SYSTEM_OFFLINE, system.speechOutputBackend)
-        assertEquals(emptyMap<LanguageId, String>(), system.ttsModelIds)
 
-        val piper = settings.copy(speechOutputBackend = SpeechOutputBackend.PIPER).conversationConfig()
-        assertEquals("tts-en-piper-joe-medium", piper.ttsModelIds[LanguageCatalog.ENGLISH])
-        assertEquals("tts-ru-piper-denis-medium", piper.ttsModelIds[LanguageCatalog.RUSSIAN])
     }
 
     @Test fun routesEitherParticipantIndependentlyOfSpeechOutput() {
@@ -100,14 +88,9 @@ class RuntimeConfigurationTest {
             languagePair = LanguagePair(LanguageCatalog.DUTCH, LanguageCatalog.RUSSIAN),
         )
         val config = settings.conversationConfig()
-        assertEquals(emptyMap<LanguageId, String>(), config.ttsModelIds)
         assertEquals(settings.languagePair, config.pairFor(LanguageCatalog.DUTCH))
         assertEquals(settings.languagePair.reverse(), config.pairFor(LanguageCatalog.RUSSIAN))
         assertThrows(UnsupportedSpeechLanguageException::class.java) { config.pairFor(LanguageCatalog.ENGLISH) }
-        val piper = settings.copy(languagePair = LanguagePair(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH),
-            speechOutputBackend = SpeechOutputBackend.PIPER).conversationConfig()
-        assertEquals(mapOf(LanguageCatalog.RUSSIAN to "tts-ru-piper-denis-medium",
-            LanguageCatalog.ENGLISH to "tts-en-piper-joe-medium"), piper.ttsModelIds)
     }
 
     @Test fun unknownSelectionsRemainPersistableButInvalidNumericSnapshotCannotRun() {

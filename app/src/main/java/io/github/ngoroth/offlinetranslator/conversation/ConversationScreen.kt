@@ -48,8 +48,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -69,6 +67,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.ngoroth.offlinetranslator.R
+import io.github.ngoroth.offlinetranslator.ui.mainActionColors
 import io.github.ngoroth.offlinetranslator.core.ConversationFailure
 import io.github.ngoroth.offlinetranslator.core.ConversationPhase
 import io.github.ngoroth.offlinetranslator.core.ConversationState
@@ -79,7 +78,9 @@ import io.github.ngoroth.offlinetranslator.core.LanguageId
 import io.github.ngoroth.offlinetranslator.core.ConfigurationProblem
 import io.github.ngoroth.offlinetranslator.core.LanguagePair
 import io.github.ngoroth.offlinetranslator.core.SpeechOutputReadiness
+import io.github.ngoroth.offlinetranslator.ui.CaptureIndicator
 import io.github.ngoroth.offlinetranslator.ui.CaptureStatus
+import io.github.ngoroth.offlinetranslator.ui.captureIndicator
 import io.github.ngoroth.offlinetranslator.ui.LanguagePairControls
 import io.github.ngoroth.offlinetranslator.core.TranslationArtifactUpdateState
 import io.github.ngoroth.offlinetranslator.core.TranslationProviderDescriptor
@@ -141,13 +142,11 @@ fun ConversationScreen(
     provider: TranslationProviderDescriptor? = null,
     configurationProblem: ConfigurationProblem? = null,
     pair: LanguagePair = LanguagePair(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH),
-    conversationCoverage: Set<LanguageId> = emptySet(),
     languageSelectionEnabled: Boolean = true,
     languageChanging: Boolean = false,
     languageChangeError: ConversationLanguageChangeError? = null,
     onPairSelected: (LanguagePair) -> Unit = {},
     onOpenText: () -> Unit = {},
-    systemOutput: Boolean = false,
     outputReadiness: SpeechOutputReadiness? = null,
     canInstallVoiceData: Boolean = false,
     installError: Boolean = false,
@@ -189,11 +188,9 @@ fun ConversationScreen(
             io.github.ngoroth.offlinetranslator.core.TranslationPreparationPhase.FAILED)
     val confirmedMissing = ownerAvailable && preparation == ConversationPreparation.IDLE && !ready
     val outputRecoveryVisible = speechOutputEnabled || speechOutputUnavailable
-    val preparingSpeechOutput = !systemOutput && outputRecoveryVisible && speechOutputProblem == null &&
-        outputReadiness != null && outputReadiness != SpeechOutputReadiness.READY
     val preparationRecoveryVisible = confirmedMissing || preparation == ConversationPreparation.ERROR ||
         visibleTranslationPreparation || preparationFailure != null || translationPreparation?.lastFailure != null ||
-        preparation == ConversationPreparation.INSTALLING || preparingSpeechOutput
+        preparation == ConversationPreparation.INSTALLING
     val recoveryVisible = preparationRecoveryVisible || artifactUpdate?.offerAvailable == true || artifactUpdating ||
         configurationProblem != null || permissionDenied ||
         languageChangeError != null || (outputRecoveryVisible && installError) || state.failure != null ||
@@ -229,14 +226,7 @@ fun ConversationScreen(
             }
         else -> R.string.conversation_capture_paused
     }
-    val darkSurface = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val (backdrop, footer) = when (captureStatus) {
-        R.string.conversation_capture_active -> if (darkSurface) Color(0xFF152419) to Color(0xFF243B2A)
-            else Color(0xFFF1F6EE) to Color(0xFFDCE9D6)
-        R.string.conversation_capture_wait -> if (darkSurface) Color(0xFF282114) to Color(0xFF413419)
-            else Color(0xFFFAF5EA) to Color(0xFFF1E3C6)
-        else -> MaterialTheme.colorScheme.surface.let { it to it }
-    }
+    val indicator = captureIndicator(captureStatus)
 
     val outputState = stringResource(if (speechOutputEnabled) R.string.conversation_output_on else R.string.conversation_output_off)
     val outputAction = stringResource(if (speechOutputEnabled) R.string.conversation_output_disable else R.string.conversation_output_enable)
@@ -248,14 +238,14 @@ fun ConversationScreen(
 
     val compactHeightThreshold = 480.dp
     val insetPadding = if (homeControls != null) Modifier.statusBarsPadding() else Modifier
-    BoxWithConstraints(Modifier.fillMaxSize().background(backdrop).then(insetPadding)) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).then(insetPadding)) {
         // Share the scroll viewport with Home controls rather than squeezing the body to zero.
         val scrollHomeControls = maxHeight < compactHeightThreshold
         Column(Modifier.fillMaxSize()) {
             if (!scrollHomeControls && homeControls != null) {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { homeControls() }
             }
-            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().background(indicator.backdrop)) {
                 // On short screens only the short status is pinned; the reason can scroll with the content.
                 val compactHeight = maxHeight < compactHeightThreshold
     Column(Modifier.fillMaxSize()) {
@@ -266,7 +256,11 @@ fun ConversationScreen(
                 modifier = Modifier.fillMaxWidth().verticalScroll(scroll).testTag(ConversationTestTags.CONTENT),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-            if (scrollHomeControls) homeControls?.invoke()
+            if (scrollHomeControls && homeControls != null) {
+                Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface), contentAlignment = Alignment.Center) {
+                    homeControls()
+                }
+            }
             Column(
                 modifier = Modifier.widthIn(max = 680.dp).fillMaxWidth().padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -278,7 +272,6 @@ fun ConversationScreen(
                     secondLabel = stringResource(R.string.language_participant_second),
                     firstTag = ConversationTestTags.LANGUAGE_FIRST, secondTag = ConversationTestTags.LANGUAGE_SECOND,
                     swapTag = ConversationTestTags.LANGUAGE_SWAP, onPairSelected = onPairSelected,
-                    conversationCoverage = conversationCoverage,
                 )
                 TranslatorHelp(conversation = true, provider = provider, activeProvider = activeProvider)
                 if (languageChanging) {
@@ -323,9 +316,7 @@ fun ConversationScreen(
                         }
                         if (configurationProblem != null) {
                             Text(
-                                if (pair.source !in conversationCoverage || pair.target !in conversationCoverage)
-                                    stringResource(R.string.conversation_pair_unavailable)
-                                else configurationProblemMessage(configurationProblem),
+                                configurationProblemMessage(configurationProblem),
                                 color = MaterialTheme.colorScheme.error,
                                 textAlign = TextAlign.Center,
                             )
@@ -343,25 +334,20 @@ fun ConversationScreen(
                             }
                         }
                         if (outputRecoveryVisible && outputReadiness != null && outputReadiness != SpeechOutputReadiness.READY) {
-                            Text(stringResource(if (systemOutput) when (outputReadiness) {
+                            Text(stringResource(when (outputReadiness) {
                                 SpeechOutputReadiness.MISSING_LOCAL_VOICE -> R.string.system_voice_missing
                                 SpeechOutputReadiness.ENGINE_UNAVAILABLE -> R.string.system_engine_unavailable
                                 SpeechOutputReadiness.INITIALIZATION_FAILED -> R.string.system_engine_initialization_failed
                                 SpeechOutputReadiness.READY -> R.string.conversation_resource_ready
-                            } else when (outputReadiness) {
-                                SpeechOutputReadiness.MISSING_LOCAL_VOICE -> R.string.conversation_failure_models
-                                else -> R.string.conversation_failure_preparation
                             }), modifier = Modifier.testTag(ConversationTestTags.OUTPUT_READINESS), textAlign = TextAlign.Center)
-                            if (systemOutput) {
-                                if (canInstallVoiceData) TextButton(onInstallVoiceData,
-                                    enabled = ownerAvailable && !preparing && !languageChanging && !controlsBlocked && !state.sessionActive,
-                                    modifier = Modifier.heightIn(min = 48.dp).testTag(ConversationTestTags.INSTALL_VOICES)) {
-                                    Text(stringResource(R.string.system_install_voices))
-                                }
-                                TextButton(onRecheck, enabled = ownerAvailable && !preparing && !languageChanging && !languageBlocked && !state.sessionActive,
-                                    modifier = Modifier.heightIn(min = 48.dp).testTag(ConversationTestTags.RECHECK)) {
-                                    Text(stringResource(R.string.system_recheck))
-                                }
+                            if (canInstallVoiceData) TextButton(onInstallVoiceData,
+                                enabled = ownerAvailable && !preparing && !languageChanging && !controlsBlocked && !state.sessionActive,
+                                modifier = Modifier.heightIn(min = 48.dp).testTag(ConversationTestTags.INSTALL_VOICES)) {
+                                Text(stringResource(R.string.system_install_voices))
+                            }
+                            TextButton(onRecheck, enabled = ownerAvailable && !preparing && !languageChanging && !languageBlocked && !state.sessionActive,
+                                modifier = Modifier.heightIn(min = 48.dp).testTag(ConversationTestTags.RECHECK)) {
+                                Text(stringResource(R.string.system_recheck))
                             }
                         }
                         if (speechOutputUnavailable && !speechOutputEnabled && state.sessionActive) {
@@ -468,7 +454,7 @@ fun ConversationScreen(
             }
         }
         }
-        Surface(color = footer, tonalElevation = if (footer == backdrop) 3.dp else 0.dp) {
+        Surface(color = indicator.panel, contentColor = MaterialTheme.colorScheme.onSurface) {
             Column(Modifier.fillMaxWidth().navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Column(
                     Modifier.widthIn(max = 680.dp).fillMaxWidth()
@@ -476,7 +462,7 @@ fun ConversationScreen(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    ConversationCaptureStatus(captureStatus, captureReason.takeUnless { compactHeight }, compactHeight)
+                    ConversationCaptureStatus(indicator, captureReason.takeUnless { compactHeight }, compactHeight)
                     Row(Modifier.widthIn(max = 372.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         TooltipBox(
@@ -504,6 +490,7 @@ fun ConversationScreen(
                         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                             Button(
                                 onClick = onSessionAction,
+                                colors = mainActionColors(),
                                 contentPadding = if (compactHeight) PaddingValues(horizontal = 4.dp, vertical = 8.dp)
                                     else androidx.compose.material3.ButtonDefaults.ContentPadding,
                                 enabled = state.sessionActive || (ownerAvailable && configurationProblem == null && ready && !preparing &&
@@ -537,14 +524,13 @@ fun ConversationScreen(
 }
 
 @Composable
-private fun ConversationCaptureStatus(captureStatus: Int, captureReason: Int?, compact: Boolean) {
-    val captureActive = captureStatus == R.string.conversation_capture_active
+private fun ConversationCaptureStatus(indicator: CaptureIndicator, captureReason: Int?, compact: Boolean) {
     Column(
         Modifier.fillMaxWidth().testTag(ConversationTestTags.CAPTURE_STATUS)
             .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        CaptureStatus(captureActive, captureStatus,
+        CaptureStatus(indicator,
             textStyle = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.titleLarge)
         if (captureReason != null) ConversationCaptureReason(captureReason)
     }

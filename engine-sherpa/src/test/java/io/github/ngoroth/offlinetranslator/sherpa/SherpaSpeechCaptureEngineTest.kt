@@ -1509,8 +1509,8 @@ class SherpaSpeechCaptureEngineTest {
         val models = object : ConversationModelRepository {
             override val models = MutableStateFlow(emptyList<SpeechModelStatus>())
             override val downloadPackages = models
-            override suspend fun isConversationReady(speechOutputRequired: Boolean) = true
-            override suspend fun install(speechOutputRequired: Boolean) = Unit
+            override suspend fun isConversationReady() = true
+            override suspend fun install() = Unit
             override fun close() = Unit
         }
         val translation = object : TranslationEngine {

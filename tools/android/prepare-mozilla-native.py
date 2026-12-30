@@ -355,6 +355,7 @@ def prepare(args: argparse.Namespace) -> None:
                            ("exported-source-version.patch", source),
                            ("partial-graph-disposal.patch", source),
                            ("shortlist-empty-row.patch", source),
+                           ("short-sentence-budget.patch", source),
                            ("sentencepiece-clang20.patch", source / "inference/marian-fork/src/3rd_party/sentencepiece"),
                            ("ruy-allocation.patch", source / "inference/marian-fork/src/3rd_party/ruy")):
             run(["git", "-C", str(cwd), "apply", "--recount", str(patches / patch)])

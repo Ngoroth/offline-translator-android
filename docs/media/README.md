@@ -2,7 +2,7 @@
 
 ## Current phone screenshots
 
-Use the [five English screenshots and capture notes](google-play/README.md#english-phone-screenshots) for the 0.3.1 candidate. They show Mozilla translation on a Pixel 10a emulator. The banner is artwork, not a capture.
+The [seven English screenshots](google-play/README.md#english-phone-screenshots) and [offline conversation video](google-play/offline-conversation.mp4) demonstrate Offline Translator 1.0.0 on an Android emulator. The video uses the previous test synthesizer, not the current Android voices. The captures predate the final lavender palette and microphone color adjustments. The banner is artwork, not a capture.
 
 ## Historical ML Kit and Hy-MT2 examples
 
@@ -30,7 +30,7 @@ Observed result: **“Turn to the right” → “Поверни на право
 
 Airplane mode was enabled, Wi-Fi/mobile data were off and the saved connectivity dump reported no active default network. Resources were prepared before capture. This demonstrates one offline functional turn, not cold language installation, natural microphone acoustics or the product's latency target.
 
-The MP4 is approximately12.2 seconds at540×1212 with H.264/AAC. It retains video intervals0–4 and18–26.2 seconds from the original device recording, removing idle operator waiting before fixture injection. There is **no speed-up** of recognition, translation or output and no change of frame order. The GIF is a smaller silent preview of the same edited clip.
+The MP4 is approximately 12.2 seconds at 540×1212 with H.264/AAC. It retains video intervals 0–4 and 18–26.2 seconds from the original device recording, removing idle operator waiting before fixture injection. There is **no speed-up** of recognition, translation or output and no change of frame order. The GIF is a smaller silent preview of the same edited clip.
 
 Output audio is from the emulator's real `streamAudio` receiver, aligned using host packet-receive times; gaps have silence rather than invented speech. This is not sample-accurate audio/video presentation measurement. The input clip itself is not mixed into the output track.
 

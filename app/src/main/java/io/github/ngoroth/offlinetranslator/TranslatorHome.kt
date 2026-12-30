@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import io.github.ngoroth.offlinetranslator.ui.AppTheme
 import io.github.ngoroth.offlinetranslator.ui.InterfaceLanguage
+import io.github.ngoroth.offlinetranslator.ui.LocalTranslationLanguages
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -49,7 +50,11 @@ internal fun TranslatorHome(
         SettingsViewModel(
             repository = runtime.settings,
             canEdit = runtime.editable,
-            validate = runtime::validationProblems,
+            validate = { draft ->
+                val latest = runtime.loadedSettings()
+                val selected = latest?.let { runtime.registry.selectTranslator(it, draft.translationEngineId) }
+                runtime.validationProblems(draft.copy(languagePair = selected?.languagePair ?: draft.languagePair))
+            },
             completeSetup = runtime::completeTranslationSetup,
             persist = runtime::applySettings,
             persistReset = runtime::resetSettings,
@@ -83,88 +88,96 @@ internal fun TranslatorHome(
         onComplete = settingsVm::completeTranslationSetup,
         onRetry = settingsVm::retry,
     ) {
-    TranslatorHomeLayout(
-        mode = mode,
-        onModeChanged = {
-            if (canChangeSurface() && !settingsOpen && mode != it) {
-                surfaceVersion++
-                mode = it
-            }
-        },
-        onOpenSettings = {
-            if (mode == HomeMode.Listening && canChangeSurface()) listeningSettingsRequested = true
-            else openSettings(advanced = false)
-        },
-        conversationContent = { homeControls ->
-            ConversationRoute(
-                captureFactory, onLanguageTransitionChanged = { languageChanging = it },
-                homeControls = homeControls,
-                onOpenText = {
-                    if (canChangeSurface() && !settingsOpen) {
+        val saved by runtime.settings.state.collectAsStateWithLifecycle()
+        val current = saved.settings ?: settingsState.draft
+        val languages = remember(runtime, current.translationEngineId) {
+            runtime.registry.languages(current.translationEngineId)
+        }
+        CompositionLocalProvider(LocalTranslationLanguages provides languages) {
+            TranslatorHomeLayout(
+                mode = mode,
+                onModeChanged = {
+                    if (canChangeSurface() && !settingsOpen && mode != it) {
                         surfaceVersion++
-                        mode = HomeMode.Text
+                        mode = it
                     }
                 },
-                screenAwake = screenAwake,
-                isActiveSurface = { mode == HomeMode.Conversation && !settingsOpen },
-                surfaceVersion = { surfaceVersion },
-                onOpenAdvancedSettings = { openSettings(advanced = true) },
-                delegateDecorators = delegateDecorators,
-            )
-        },
-        listeningContent = {
-            io.github.ngoroth.offlinetranslator.listening.ListeningRoute(runtime, listeningCaptureFactory, screenAwake,
-                visible = !settingsOpen, isActiveSurface = { mode == HomeMode.Listening && !settingsOpen },
-                onLanguageTransitionChanged = { languageChanging = it },
-                onOpenSettings = { openSettings(advanced = true) },
-                settingsRequested = listeningSettingsRequested,
-                onCancelSettings = { listeningSettingsRequested = false },
-                onSettingsReady = {
-                    listeningSettingsRequested = false
-                    openSettings(advanced = false)
+                onOpenSettings = {
+                    if (mode == HomeMode.Listening && canChangeSurface()) listeningSettingsRequested = true
+                    else openSettings(advanced = false)
+                },
+                conversationContent = { homeControls ->
+                    ConversationRoute(
+                        captureFactory, onLanguageTransitionChanged = { languageChanging = it },
+                        homeControls = homeControls,
+                        onOpenText = {
+                            if (canChangeSurface() && !settingsOpen) {
+                                surfaceVersion++
+                                mode = HomeMode.Text
+                            }
+                        },
+                        screenAwake = screenAwake,
+                        isActiveSurface = { mode == HomeMode.Conversation && !settingsOpen },
+                        surfaceVersion = { surfaceVersion },
+                        onOpenAdvancedSettings = { openSettings(advanced = true) },
+                        delegateDecorators = delegateDecorators,
+                    )
+                },
+                listeningContent = {
+                    io.github.ngoroth.offlinetranslator.listening.ListeningRoute(runtime, listeningCaptureFactory, screenAwake,
+                        visible = !settingsOpen, isActiveSurface = { mode == HomeMode.Listening && !settingsOpen },
+                        onLanguageTransitionChanged = { languageChanging = it },
+                        onOpenSettings = { openSettings(advanced = true) },
+                        settingsRequested = listeningSettingsRequested,
+                        onCancelSettings = { listeningSettingsRequested = false },
+                        onSettingsReady = {
+                            listeningSettingsRequested = false
+                            openSettings(advanced = false)
+                        },
+                    )
+                },
+                textContent = { homeControls ->
+                    TranslationRoute(homeControls = homeControls, onLanguageTransitionChanged = { languageChanging = it },
+                        screenAwake = screenAwake, isActiveSurface = { mode == HomeMode.Text && !settingsOpen },
+                        surfaceVersion = { surfaceVersion })
                 },
             )
-        },
-        textContent = { homeControls ->
-            TranslationRoute(homeControls = homeControls, onLanguageTransitionChanged = { languageChanging = it },
-                screenAwake = screenAwake, isActiveSurface = { mode == HomeMode.Text && !settingsOpen },
-                surfaceVersion = { surfaceVersion })
-        },
-    )
-
-    if (settingsOpen) {
-        SettingsSheet(
-            state = settingsState.copy(editable = settingsState.editable && !languageChanging),
-            providers = runtime.registry.descriptors,
-            onDraftChanged = settingsVm::updateDraft,
-            onApply = { if (canChangeSurface()) settingsVm.apply() },
-            onReset = { if (canChangeSurface()) settingsVm.reset() },
-            onRetry = { settingsVm.retry() },
-            onClose = {
-                settingsVm.cancelDraft()
-                settingsOpen = false
-            },
-            appTheme = appTheme,
-            onAppThemeSelected = onAppThemeSelected,
-            interfaceLanguage = interfaceLanguage,
-            onInterfaceLanguageSelected = { language ->
-                interfaceLanguageError = try {
-                    InterfaceLanguage.apply(context, language)
-                    false
-                } catch (_: RuntimeException) {
-                    true
-                }
-            },
-            interfaceLanguageError = interfaceLanguageError,
-            recognitionModels = { enabled ->
-                io.github.ngoroth.offlinetranslator.settings.RecognitionModels(
-                    enabled, runtime::recognitionModels, runtime::restoreRecognitionModel,
-                    runtime::removeRecognitionModel,
-                )
-            },
-            initiallyExpanded = advancedSettingsOpen,
-        )
-    }
+        }
+        if (settingsOpen) {
+            val preview = runtime.registry.selectTranslator(current, settingsState.draft.translationEngineId)
+            SettingsSheet(
+                replacesPair = current.languagePair != preview.languagePair || current.listeningLanguagePair != preview.listeningLanguagePair,
+                state = settingsState.copy(editable = settingsState.editable && !languageChanging),
+                providers = runtime.registry.descriptors,
+                onDraftChanged = settingsVm::updateDraft,
+                onApply = { if (canChangeSurface()) settingsVm.apply() },
+                onReset = { if (canChangeSurface()) settingsVm.reset() },
+                onRetry = { settingsVm.retry() },
+                onClose = {
+                    settingsVm.cancelDraft()
+                    settingsOpen = false
+                },
+                appTheme = appTheme,
+                onAppThemeSelected = onAppThemeSelected,
+                interfaceLanguage = interfaceLanguage,
+                onInterfaceLanguageSelected = { language ->
+                    interfaceLanguageError = try {
+                        InterfaceLanguage.apply(context, language)
+                        false
+                    } catch (_: RuntimeException) {
+                        true
+                    }
+                },
+                interfaceLanguageError = interfaceLanguageError,
+                recognitionModels = { enabled ->
+                    io.github.ngoroth.offlinetranslator.settings.RecognitionModels(
+                        enabled, runtime::recognitionModels, runtime::restoreRecognitionModel,
+                        runtime::removeRecognitionModel,
+                    )
+                },
+                initiallyExpanded = advancedSettingsOpen,
+            )
+        }
     }
 }
 

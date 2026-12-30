@@ -297,13 +297,9 @@ class ConversationViewModel(
         }
     }
 
-    /** Explicit recovery may prepare output resources without enabling them or blocking silent Start. */
     fun prepareLanguages() {
         if (disposed || !foreground || !hasCurrentOwner || owners.artifactUpdateReserved.value || preparationJob?.isActive == true ||
             speechOutputChanging.value || state.value.sessionActive || pipeline.releaseFailed) return
-        val recoveringSpeechOutput = config.speechOutputBackend == SpeechOutputBackend.PIPER &&
-            !speechOutputEnabled.value && speechOutputUnavailable.value &&
-            speechOutputConfigurationProblem.value == null
         mutableReady.value = false
         mutablePreparation.value = ConversationPreparation.INSTALLING
         mutablePreparationFailure.value = null
@@ -311,12 +307,8 @@ class ConversationViewModel(
             readinessJob.cancelAndJoin()
             try {
                 val ready = owners.use(owner) { withScreenAwake {
-                    models.install(speechOutputEnabled.value || recoveringSpeechOutput)
+                    models.install()
                     currentCoroutineContext().ensureActive()
-                    if (recoveringSpeechOutput) {
-                        mutableOutputReadiness.value = pipeline.checkSpeechOutputForEnable() ?: mutableOutputReadiness.value
-                        mutableSpeechOutputUnavailable.value = mutableOutputReadiness.value != SpeechOutputReadiness.READY
-                    }
                     mutablePreparation.value = ConversationPreparation.TRANSLATION
                     val translationReady = owner.translation.prepare() == ModelAvailability.READY
                     when (recognitionReadiness.value) {
@@ -334,7 +326,7 @@ class ConversationViewModel(
                 if (disposed || !foreground || !hasCurrentOwner) return@launch
                 if (ready) translationRecovered = state.value.translationRecoveryRequired
                 mutableReady.value = ready
-                mutablePreparation.value = if (ready && (!recoveringSpeechOutput || !speechOutputUnavailable.value))
+                mutablePreparation.value = if (ready)
                     ConversationPreparation.IDLE else ConversationPreparation.ERROR
             } catch (cancelled: CancellationException) {
                 if (!disposed && foreground && hasCurrentOwner && preparationJob === currentCoroutineContext()[Job] &&
@@ -351,16 +343,7 @@ class ConversationViewModel(
                     cleanup()
                     return@launch
                 }
-                mutableReady.value = if (recoveringSpeechOutput && !translationRecoveryRequired) {
-                    try {
-                        owners.use(owner) { resourcesReady() } == true
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (_: Exception) {
-                        if (pipeline.releaseFailed) cleanup()
-                        false
-                    }
-                } else false
+                mutableReady.value = false
                 currentCoroutineContext().ensureActive()
                 if (disposed || !foreground || !hasCurrentOwner) return@launch
                 mutablePreparationFailure.value = failure as? TranslationFailure
@@ -502,7 +485,7 @@ class ConversationViewModel(
         if (required == stillRequired) {
             mutableOutputReadiness.value = if (required || speechOutputUnavailable.value) output ?: mutableOutputReadiness.value else null
         }
-        val speechReady = owner.models.isConversationReady(stillRequired) &&
+        val speechReady = owner.models.isConversationReady() &&
             (!stillRequired || output == SpeechOutputReadiness.READY)
         if (localTranslation != null) return localTranslation.getOrThrow() && speechReady
         if (!speechReady) return false

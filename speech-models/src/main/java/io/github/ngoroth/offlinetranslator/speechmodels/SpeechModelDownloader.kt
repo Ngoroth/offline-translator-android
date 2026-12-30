@@ -5,9 +5,6 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import io.github.ngoroth.offlinetranslator.core.PreparationFailure
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -15,9 +12,18 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.SocketException
 import java.net.URL
-import java.security.MessageDigest
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
+import java.security.MessageDigest
+import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 
 /** Downloads a pinned package into private staging; inference never calls this class. */
 class SpeechModelDownloader internal constructor(
@@ -26,7 +32,12 @@ class SpeechModelDownloader internal constructor(
 ) {
     internal constructor(openConnection: (URL) -> HttpURLConnection) : this({}, openConnection)
 
-    suspend fun download(pkg: SpeechModelPackage, staging: File, progress: (Long) -> Unit): File {
+    suspend fun download(
+        pkg: SpeechModelPackage,
+        staging: File,
+        checkSpace: (remainingBytes: Long) -> Unit = {},
+        progress: (Long) -> Unit,
+    ): File {
         require(staging.isDirectory && staging.canonicalFile == staging.absoluteFile &&
             !Files.isSymbolicLink(staging.toPath())) { "Missing or unsafe private staging directory" }
         val partial = File(staging, "archive.part")
@@ -42,13 +53,28 @@ class SpeechModelDownloader internal constructor(
         requireSafeStagingFile(validatorFile)
         requireSafeStagingFile(completed)
         if (completed.exists()) {
-            if (completed.length() == pkg.archiveBytes && sha256(completed) == pkg.archiveSha256) return completed
+            if (completed.length() == pkg.archiveBytes && sha256(completed) == pkg.archiveSha256) {
+                checkSpace(0L)
+                return completed
+            }
             completed.delete()
         }
         // A complete verified archive needs no network. Never fall back to the
         // default connection, including on redirects and resumed transfers.
         try {
-            return transfer(pkg, partial, validatorFile, completed, progress)
+            return coroutineScope {
+                // A blocking HTTP read may not reach the next ensureActive until the socket times out.
+                // Disconnect on an IO worker, not on the thread dismissing the dialog.
+                val active = AtomicReference<HttpURLConnection?>()
+                val onCancel = launch(Dispatchers.IO, start = CoroutineStart.UNDISPATCHED) {
+                    try { awaitCancellation() } finally { active.getAndSet(null)?.disconnect() }
+                }
+                try {
+                    transfer(pkg, partial, validatorFile, completed, checkSpace, progress, active)
+                } finally {
+                    onCancel.cancel()
+                }
+            }
         } catch (failure: IOException) {
             currentCoroutineContext().ensureActive()
             requireWifi()
@@ -65,7 +91,9 @@ class SpeechModelDownloader internal constructor(
     }
 
     private suspend fun transfer(
-        pkg: SpeechModelPackage, partial: File, validatorFile: File, completed: File, progress: (Long) -> Unit,
+        pkg: SpeechModelPackage, partial: File, validatorFile: File, completed: File,
+        checkSpace: (Long) -> Unit, progress: (Long) -> Unit,
+        active: AtomicReference<HttpURLConnection?>,
     ): File {
         var validator = readValidator(validatorFile)
         if (validator == null || partial.length() !in 1 until pkg.archiveBytes) {
@@ -79,7 +107,9 @@ class SpeechModelDownloader internal constructor(
                 partial.delete()
                 validatorFile.delete()
             }
-            val connection = connect(pkg, offset, validator)
+            currentCoroutineContext().ensureActive()
+            checkSpace(pkg.archiveBytes - offset)
+            val connection = connect(pkg, offset, validator, active)
             try {
                 val response = connection.responseCode
                 if (offset > 0 && !validPartialResponse(connection, pkg, offset, validator!!)) {
@@ -117,6 +147,7 @@ class SpeechModelDownloader internal constructor(
                         output.fd.sync()
                     }
                 }
+                currentCoroutineContext().ensureActive()
                 requireWifi()
                 require(received == pkg.archiveBytes) { "Truncated model download" }
                 require(sha256(partial) == pkg.archiveSha256) { "Model archive digest mismatch" }
@@ -130,20 +161,25 @@ class SpeechModelDownloader internal constructor(
                 }
                 throw failure
             } finally {
-                connection.disconnect()
+                if (active.compareAndSet(connection, null)) connection.disconnect()
             }
         }
         error("Model server did not honor safe resume")
     }
 
-    private fun connect(pkg: SpeechModelPackage, offset: Long, validator: String?): HttpURLConnection {
+    private suspend fun connect(
+        pkg: SpeechModelPackage, offset: Long, validator: String?, active: AtomicReference<HttpURLConnection?>,
+    ): HttpURLConnection {
         var url = URL(pkg.url)
         repeat(6) { hop ->
+            currentCoroutineContext().ensureActive()
             require(url.protocol == "https" && url.host.lowercase() in pkg.allowedRedirectHosts &&
                 url.userInfo == null && (url.port == -1 || url.port == 443)) { "Unsafe model URL" }
             requireWifi()
             val connection = openConnection(url)
+            active.set(connection)
             try {
+                currentCoroutineContext().ensureActive()
                 connection.instanceFollowRedirects = false
                 connection.connectTimeout = 15_000
                 connection.readTimeout = 30_000
@@ -157,10 +193,10 @@ class SpeechModelDownloader internal constructor(
                 require(hop < 5 && !location.isNullOrBlank()) { "Invalid model redirect" }
                 url = URL(url, location)
             } catch (failure: Throwable) {
-                connection.disconnect()
+                if (active.compareAndSet(connection, null)) connection.disconnect()
                 throw failure
             }
-            connection.disconnect()
+            if (active.compareAndSet(connection, null)) connection.disconnect()
         }
         error("Too many model redirects")
     }

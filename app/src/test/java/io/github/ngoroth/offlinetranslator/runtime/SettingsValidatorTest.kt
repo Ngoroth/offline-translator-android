@@ -3,7 +3,6 @@ package io.github.ngoroth.offlinetranslator.runtime
 import io.github.ngoroth.offlinetranslator.core.*
 import io.github.ngoroth.offlinetranslator.tencent.TencentTranslationEngine
 import io.github.ngoroth.offlinetranslator.sherpa.SherpaSpeechModelCatalog
-import io.github.ngoroth.offlinetranslator.sherpa.WhisperConversationRecognitionEngine
 import org.json.JSONObject
 import io.github.ngoroth.offlinetranslator.tinyasr.TinyAsrSpeechModelCatalog
 import io.github.ngoroth.offlinetranslator.tinyasr.TinyAsr
@@ -13,31 +12,19 @@ import org.junit.Test
 import java.io.File
 
 class SettingsValidatorTest {
-    @Test fun listeningRejectsInvalidRollingInputsBeforeCaptureOrTranslation() {
-        val pair = AppSettings().languagePair.reverse()
-        val settings = AppSettings(listeningLanguagePair = pair)
-        fun rolling(direction: LanguagePair, model: String) = ListeningCaptureRequest.Rolling(direction, model, null) { _, _ ->
-            error("Unexpected capture")
-        }
-        val model = WhisperConversationRecognitionEngine.MODEL_ID
-        for ((selected, request) in listOf(
-            settings to rolling(pair.reverse(), model),
-            settings to rolling(pair, "other"),
-        )) {
-            assertThrows(IllegalArgumentException::class.java) {
-                ListeningSelection(selected, request) { error("No overlap for rolling") }
-            }
-        }
-        val stream = ListeningSelection(settings, rolling(pair, model)) { error("No overlap for rolling") }
-        assertTrue(stream.rolling)
-        assertFalse(stream.preview || stream.overlap)
-        val segmented = ListeningCaptureRequest.Segmented { _, _ -> error("Unexpected capture") }
-        for (supported in listOf(true, false)) {
-            val selected = ListeningSelection(settings, segmented) { supported }
-            assertTrue(selected.preview)
-            assertEquals(supported, selected.overlap)
-            assertEquals(pair, selected.pair)
-        }
+    @Test fun switchingProviderPreservesSupportedPairsAndReplacesOnlyUnsupportedOnes() {
+        val registry = TranslationEngineRegistry { error("Language selection must not open a translator") }
+        val supported = LanguagePair(LanguageId("uk"), LanguageId("ar"))
+        val unsupported = LanguagePair(LanguageId("am"), LanguageCatalog.ENGLISH)
+        val current = AppSettings(languagePair = supported, listeningLanguagePair = unsupported)
+        assertEquals(72, registry.languages("tencent").size)
+        assertEquals(51, registry.languages("mozilla").size)
+        assertEquals(current.copy(translationEngineId = "mozilla", listeningLanguagePair = supported),
+            registry.selectTranslator(current, "mozilla"))
+        val reversed = current.copy(languagePair = unsupported, listeningLanguagePair = supported)
+        assertEquals(reversed.copy(translationEngineId = "mozilla", languagePair = AppSettings().languagePair),
+            registry.selectTranslator(reversed, "mozilla"))
+        assertEquals(current, registry.selectTranslator(current, "tencent"))
     }
 
     @Test fun metadataChecksOnlyRequestedDirectionsAndOutputNeverQueriesTranslation() {
@@ -63,15 +50,13 @@ class SettingsValidatorTest {
         calls.clear()
         assertNull(validation.speechOutputProblem(muted))
         assertEquals(ConfigurationProblem.UNSUPPORTED_VOICE, validation.speechOutputProblem(muted.copy(
-            languagePair = LanguagePair(LanguageCatalog.ENGLISH, LanguageCatalog.GERMAN),
-            speechOutputBackend = SpeechOutputBackend.PIPER)))
+            languagePair = LanguagePair(LanguageCatalog.ENGLISH, LanguageId("zz")))))
         assertTrue(calls.isEmpty())
     }
 
     @Test fun combinedFailuresPreserveOrderAndDoNotRepeatReverseProblems() {
         val missing = AppSettings(languagePair = LanguagePair(LanguageId("zz"), LanguageCatalog.ENGLISH),
-            translationEngineId = "unknown", vadModelId = "absent", vadMinSilenceMs = 299, ttsSpeedPercent = 126,
-            speechOutputBackend = SpeechOutputBackend.PIPER)
+            translationEngineId = "unknown", vadModelId = "absent", vadMinSilenceMs = 299, ttsSpeedPercent = 126)
         val validation = validator { error("Unknown engine cannot be queried") }
         assertEquals(listOf(ConfigurationProblem.UNKNOWN_LANGUAGE, ConfigurationProblem.UNKNOWN_ENGINE,
             ConfigurationProblem.UNKNOWN_MODEL, ConfigurationProblem.INCOMPATIBLE_MODEL,
@@ -92,8 +77,7 @@ class SettingsValidatorTest {
             { _, direction -> TencentTranslationEngine.capability(direction) }, systemOutput = { it != pair.target })
         assertEquals(listOf(ConfigurationProblem.UNSUPPORTED_VOICE), noOutput.conversationProblems(system))
         assertTrue(noOutput.listeningProblems(system).isEmpty())
-        assertFalse(pair.target in noOutput.conversationLanguageCoverage(system))
-        assertTrue(pair.target in noOutput.conversationLanguageCoverage(system.copy(speechOutputEnabled = false)))
+        assertTrue(noOutput.conversationProblems(system.copy(speechOutputEnabled = false)).isEmpty())
     }
 
     @Test fun silentListeningStillChecksBothInclusiveNumericRanges() {
@@ -111,13 +95,12 @@ class SettingsValidatorTest {
         }
     }
 
-    @Test fun disabledPiperRemovesOnlyVoicePrerequisitesAndCoverageRestrictions() {
+    @Test fun silentConversationStillRequiresValidCaptureAndTranslation() {
         val validation = validator()
         val silent = AppSettings(languagePair = LanguagePair(LanguageCatalog.DUTCH, LanguageCatalog.ENGLISH),
-            translationEngineId = "tencent", speechOutputBackend = SpeechOutputBackend.PIPER, speechOutputEnabled = false)
+            translationEngineId = "tencent", speechOutputEnabled = false)
         assertEquals(emptyList<ConfigurationProblem>(), validation.conversationProblems(silent))
-        assertTrue(LanguageCatalog.DUTCH in validation.conversationLanguageCoverage(silent))
-        assertTrue(ConfigurationProblem.UNSUPPORTED_VOICE in validation.conversationProblems(silent.copy(speechOutputEnabled = true)))
+        assertTrue(validation.conversationProblems(silent.copy(speechOutputEnabled = true)).isEmpty())
         assertTrue(ConfigurationProblem.UNKNOWN_MODEL in validation.conversationProblems(silent.copy(vadModelId = "missing-vad")))
         assertTrue(ConfigurationProblem.INVALID_SPEED in validation.conversationProblems(silent.copy(ttsSpeedPercent = 126)))
         assertTrue(ConfigurationProblem.INVALID_SILENCE in validation.conversationProblems(silent.copy(vadMinSilenceMs = 299)))
@@ -166,30 +149,12 @@ class SettingsValidatorTest {
         assertTrue(validation.problems(settings).isEmpty())
         assertTrue(validation.textProblems(settings).isEmpty())
         assertTrue(validation.conversationProblems(settings).isEmpty())
-        assertEquals(LanguageCatalog.entries.map { it.id }.toSet(), validation.conversationLanguageCoverage(settings))
-        for (native in listOf(settings.copy(speechOutputBackend = SpeechOutputBackend.PIPER))) {
-            assertTrue(validation.textProblems(native).isEmpty())
-            assertTrue(validation.conversationProblems(native).isNotEmpty())
-            assertEquals(setOf(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH), validation.conversationLanguageCoverage(native))
+        for (entry in LanguageCatalog.entries) {
+            if (entry.id != LanguageCatalog.ENGLISH) {
+                val pair = LanguagePair(LanguageCatalog.ENGLISH, entry.id)
+                assertTrue(validation.conversationProblems(settings.copy(languagePair = pair)).isEmpty())
+            }
         }
-    }
-
-    @Test fun systemCoverageDoesNotDependOnPiperMetadataButPiperStillRequiresItsModels() {
-        val document = catalogDocument()
-        val models = document.getJSONArray("models")
-        for (index in models.length() - 1 downTo 0) {
-            if (models.getJSONObject(index).getString("role") == SpeechModelRole.TTS.name) models.remove(index)
-        }
-        val validation = validator(document)
-        val system = AppSettings(speechOutputBackend = SpeechOutputBackend.SYSTEM_OFFLINE,
-            translationEngineId = "tencent")
-        assertTrue(validation.conversationProblems(system).isEmpty())
-        assertEquals(LanguageCatalog.entries.map { it.id }.toSet(), validation.conversationLanguageCoverage(system))
-        val piper = system.copy(speechOutputBackend = SpeechOutputBackend.PIPER)
-        assertTrue(validation.problems(piper).isEmpty())
-        assertTrue(validation.listeningProblems(piper.copy(listeningLanguagePair = piper.languagePair)).isEmpty())
-        assertEquals(ConfigurationProblem.UNKNOWN_MODEL, validation.speechOutputProblem(piper.copy(speechOutputEnabled = false)))
-        assertTrue(ConfigurationProblem.UNKNOWN_MODEL in validation.conversationProblems(piper))
     }
 
     @Test fun wrongModelRoleBlocksAdvancedSettingsWithoutCorruptingTextPair() {
@@ -212,7 +177,6 @@ class SettingsValidatorTest {
         val system = AppSettings(languagePair = LanguagePair(LanguageCatalog.CHINESE, LanguageCatalog.JAPANESE),
             translationEngineId = "tencent")
         assertTrue(validation.conversationProblems(system).isNotEmpty())
-        assertEquals(setOf(LanguageCatalog.ENGLISH, LanguageCatalog.RUSSIAN), validation.conversationLanguageCoverage(system))
     }
 
     @Test fun tinyAsrDutchPairsUseTheCatalogAndKeepOutputIndependent() {
@@ -236,10 +200,6 @@ class SettingsValidatorTest {
         }
         val dutch = AppSettings(languagePair = LanguagePair(LanguageCatalog.DUTCH, LanguageCatalog.ENGLISH),
             translationEngineId = "tencent")
-        assertEquals(LanguageCatalog.entries.map { it.id }.toSet(), validation.conversationLanguageCoverage(dutch))
-        val piper = dutch.copy(speechOutputBackend = SpeechOutputBackend.PIPER)
-        assertTrue(ConfigurationProblem.UNSUPPORTED_VOICE in validation.conversationProblems(piper))
-        assertEquals(setOf(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH), validation.conversationLanguageCoverage(piper))
     }
 
     @Test fun missingOrWrongRoleTinyAsrMetadataBlocksRecognitionButNotIndependentText() {
@@ -258,7 +218,7 @@ class SettingsValidatorTest {
                 val models = document.getJSONArray("models")
                 for (index in 0 until models.length()) {
                     val model = models.getJSONObject(index)
-                    if (model.getString("id") == "tts-ru-piper-denis-medium") {
+                    if (model.getString("id") == "asr-ru-gigaam-v1") {
                         model.put("id", "tinyasr-nl-sv-no-da-is-af")
                     }
                 }
@@ -268,7 +228,6 @@ class SettingsValidatorTest {
             assertEquals(emptyList<ConfigurationProblem>(), validation.textProblems(settings))
             assertTrue(validation.problems(settings).isEmpty())
             assertTrue(expected in validation.conversationProblems(settings))
-            assertEquals(LanguageCatalog.entries.map { it.id }.toSet() - LanguageCatalog.DUTCH, validation.conversationLanguageCoverage(settings))
         }
     }
 
@@ -280,7 +239,7 @@ class SettingsValidatorTest {
             if (model.getString("id") == "tinyasr-nl-sv-no-da-is-af") {
                 val languages = model.getJSONArray("languages")
                 for (language in languages.length() - 1 downTo 0) {
-                    if (languages.getString(language) == LanguageCatalog.DUTCH.value) languages.put(language, "sv")
+                    if (languages.getString(language) == LanguageCatalog.DUTCH.value) languages.put(language, "zz")
                 }
             }
         }
@@ -293,14 +252,11 @@ class SettingsValidatorTest {
             assertTrue(ConfigurationProblem.INCOMPATIBLE_MODEL in
                 validation.conversationProblems(settings.copy(languagePair = pair)))
         }
-        val directed = settings.copy(listeningLanguagePair = settings.languagePair.reverse(),
-            speechOutputBackend = SpeechOutputBackend.PIPER)
+        val directed = settings.copy(listeningLanguagePair = settings.languagePair.reverse())
         assertEquals(emptyList<ConfigurationProblem>(), validation.listeningProblems(directed))
         assertEquals(listOf(ConfigurationProblem.INCOMPATIBLE_MODEL),
             validation.listeningProblems(directed.copy(listeningLanguagePair = settings.languagePair)))
         assertEquals(listOf(ConfigurationProblem.INCOMPATIBLE_MODEL), validation.listeningProblems(directed, rolling = true))
-        assertTrue(LanguageCatalog.ENGLISH in validation.conversationLanguageCoverage(settings))
-        assertFalse(LanguageCatalog.DUTCH in validation.conversationLanguageCoverage(settings))
     }
 
     @Test fun listeningChecksItsTranslationDirectionWithoutRequiringReverseTranslation() {

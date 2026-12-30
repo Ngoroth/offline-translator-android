@@ -28,7 +28,6 @@ import io.github.ngoroth.offlinetranslator.core.TranslationFailure
 import io.github.ngoroth.offlinetranslator.core.ConversationTranscriptStatus
 import io.github.ngoroth.offlinetranslator.core.TranslationPreparationState
 import io.github.ngoroth.offlinetranslator.core.TranslationPreparationPhase
-import io.github.ngoroth.offlinetranslator.core.SpeechOutputBackend
 import io.github.ngoroth.offlinetranslator.core.SpeechOutputReadiness
 import io.github.ngoroth.offlinetranslator.core.SpeechRecognitionReadiness
 import io.github.ngoroth.offlinetranslator.runtime.ConversationRuntimeOwner
@@ -108,7 +107,7 @@ class ConversationViewModelTest {
         }) { fixture ->
             val model = fixture.model
             assertEquals(1, fixture.translation.localPreparations)
-            assertEquals("Tencent Hy-MT2", model.artifactUpdate?.value?.activeProvider?.displayName)
+            assertEquals("Previous provider", model.artifactUpdate?.value?.activeProvider?.displayName)
             assertTrue(model.canUpdateArtifact)
             assertFalse(model.ready.value)
             val speechChecks = fixture.recognition.checks
@@ -282,7 +281,7 @@ class ConversationViewModelTest {
         val owner = controller.replace {
             ConversationRuntimeOwner(
                 config = ConversationSessionConfig(listOf(pair.source, pair.target), "tencent",
-                    "vad", 900, 100, SpeechOutputBackend.SYSTEM_OFFLINE),
+                    "vad", 900, 100),
                 models = models, capture = capture, recognition = recognition,
                 translation = lifetime.lease("tencent", setOf(pair, pair.reverse())), output = FakeOutput(),
                 scope = scope, speechOutputEnabled = false,
@@ -471,96 +470,11 @@ class ConversationViewModelTest {
         }
     }
 
-    @Test fun missingPiperVoiceRecoveryPreparesOnlyAfterStopAndRequiresExplicitEnable() = runTest {
+    @Test fun ordinarySilentPreparationDoesNotRequireVoices() = runTest {
         withModel(
-            speechOutputBackend = SpeechOutputBackend.PIPER,
             speechOutputEnabled = false,
             configure = {
                 it.output.readiness = SpeechOutputReadiness.MISSING_LOCAL_VOICE
-                it.models.output = it.output
-            },
-        ) { fixture ->
-            assertTrue(fixture.model.ready.value)
-            assertTrue(fixture.owner.models.isConversationReady(speechOutputRequired = false))
-            assertFalse(fixture.owner.models.isConversationReady(speechOutputRequired = true))
-            fixture.model.start()
-            runCurrent()
-            fixture.model.toggleSpeechOutput()
-            runCurrent()
-            assertFalse(fixture.model.speechOutputEnabled.value)
-            assertFalse(fixture.preference.saved)
-            assertTrue(fixture.model.speechOutputUnavailable.value)
-            assertEquals(SpeechOutputReadiness.MISSING_LOCAL_VOICE, fixture.model.outputReadiness.value)
-            assertEquals(null, fixture.model.speechOutputConfigurationProblem.value)
-            assertFalse(fixture.model.speechOutputSaveError.value)
-            assertEquals(0, fixture.models.installs)
-
-            fixture.model.prepareLanguages()
-            runCurrent()
-            assertEquals(0, fixture.models.installs)
-            assertEquals(SpeechOutputReadiness.MISSING_LOCAL_VOICE, fixture.output.readiness)
-            assertTrue(fixture.model.state.value.sessionActive)
-            assertTrue(fixture.model.state.value.captureActive)
-            fixture.capture.emit()
-            runCurrent()
-            val silent = fixture.model.state.value.transcripts.single()
-            assertEquals("original", silent.original)
-            assertEquals("translation", silent.translation)
-            assertEquals(ConversationTranscriptStatus.COMPLETE, silent.status)
-            assertTrue(fixture.output.spoken.isEmpty())
-            assertTrue(fixture.model.state.value.captureActive)
-
-            fixture.model.stop()
-            runCurrent()
-            assertFalse(fixture.model.state.value.sessionActive)
-            assertFalse(fixture.model.state.value.captureActive)
-            assertFalse(fixture.controller.busy.value)
-            fixture.model.prepareLanguages()
-            runCurrent()
-            assertFalse(fixture.model.speechOutputEnabled.value)
-            assertFalse(fixture.preference.saved)
-            assertEquals(
-                "Explicit idle recovery must prepare the missing Piper voice, not just silent-session resources",
-                SpeechOutputReadiness.READY,
-                fixture.output.readiness,
-            )
-            assertTrue(fixture.owner.models.isConversationReady(speechOutputRequired = true))
-            assertEquals(ConversationPreparation.IDLE, fixture.model.preparation.value)
-            assertTrue(fixture.model.ready.value)
-            assertTrue(fixture.output.spoken.isEmpty())
-
-            fixture.model.start()
-            runCurrent()
-            fixture.capture.emit()
-            runCurrent()
-            val preparedButSilent = fixture.model.state.value.transcripts.single()
-            assertEquals("translation", preparedButSilent.translation)
-            assertEquals(ConversationTranscriptStatus.COMPLETE, preparedButSilent.status)
-            assertTrue(fixture.output.spoken.isEmpty())
-            fixture.model.toggleSpeechOutput()
-            runCurrent()
-            assertTrue(fixture.model.speechOutputEnabled.value)
-            assertTrue(fixture.preference.saved)
-            assertFalse(fixture.model.speechOutputUnavailable.value)
-            assertEquals(SpeechOutputReadiness.READY, fixture.model.outputReadiness.value)
-            assertEquals(preparedButSilent, fixture.model.state.value.transcripts.single())
-            assertTrue(fixture.output.spoken.isEmpty())
-            fixture.capture.emit()
-            runCurrent()
-            assertEquals(listOf("translation"), fixture.output.spoken)
-            assertEquals(ConversationTranscriptStatus.COMPLETE, fixture.model.state.value.transcripts.last().status)
-            assertTrue(fixture.model.state.value.sessionActive)
-            assertTrue(fixture.model.state.value.captureActive)
-        }
-    }
-
-    @Test fun ordinarySilentPiperPreparationDoesNotInstallMissingVoices() = runTest {
-        withModel(
-            speechOutputBackend = SpeechOutputBackend.PIPER,
-            speechOutputEnabled = false,
-            configure = {
-                it.output.readiness = SpeechOutputReadiness.MISSING_LOCAL_VOICE
-                it.models.output = it.output
             },
         ) { fixture ->
             fixture.model.prepareLanguages()
@@ -568,94 +482,11 @@ class ConversationViewModelTest {
             assertEquals(ConversationPreparation.IDLE, fixture.model.preparation.value)
             assertTrue(fixture.model.ready.value)
             assertEquals(SpeechOutputReadiness.MISSING_LOCAL_VOICE, fixture.output.readiness)
-            assertFalse(fixture.owner.models.isConversationReady(speechOutputRequired = true))
+            assertTrue(fixture.owner.models.isConversationReady())
             assertEquals(null, fixture.model.outputReadiness.value)
             assertFalse(fixture.model.speechOutputUnavailable.value)
             assertFalse(fixture.model.speechOutputEnabled.value)
             assertFalse(fixture.preference.saved)
-            fixture.model.start()
-            runCurrent()
-            fixture.capture.emit()
-            runCurrent()
-            assertEquals("translation", fixture.model.state.value.transcripts.single().translation)
-            assertEquals(ConversationTranscriptStatus.COMPLETE, fixture.model.state.value.transcripts.single().status)
-            assertTrue(fixture.output.spoken.isEmpty())
-            assertTrue(fixture.model.state.value.captureActive)
-        }
-    }
-
-    @Test fun failedPiperRecoveryRetainsMissingVoiceAndSilentStartWithoutSavingEnable() = runTest {
-        withModel(
-            speechOutputBackend = SpeechOutputBackend.PIPER,
-            speechOutputEnabled = false,
-            configure = {
-                it.output.readiness = SpeechOutputReadiness.MISSING_LOCAL_VOICE
-                it.models.output = it.output
-            },
-        ) { fixture ->
-            fixture.model.toggleSpeechOutput()
-            runCurrent()
-            fixture.models.installFailure = true
-            val installationGate = CompletableDeferred<Unit>()
-            fixture.models.installationGate = installationGate
-            fixture.model.prepareLanguages()
-            runCurrent()
-            assertEquals(ConversationPreparation.INSTALLING, fixture.model.preparation.value)
-            fixture.model.toggleSpeechOutput()
-            runCurrent()
-            assertFalse(fixture.model.speechOutputChanging.value)
-            assertFalse(fixture.preference.saved)
-            installationGate.complete(Unit)
-            runCurrent()
-            assertEquals(ConversationPreparation.ERROR, fixture.model.preparation.value)
-            assertEquals(SpeechOutputReadiness.MISSING_LOCAL_VOICE, fixture.model.outputReadiness.value)
-            assertTrue(fixture.model.speechOutputUnavailable.value)
-            assertFalse(fixture.model.speechOutputEnabled.value)
-            assertFalse(fixture.preference.saved)
-            assertFalse(fixture.model.speechOutputSaveError.value)
-            assertTrue(fixture.model.ready.value)
-            assertFalse(fixture.owner.models.isConversationReady(speechOutputRequired = true))
-            fixture.model.start()
-            runCurrent()
-            fixture.capture.emit()
-            runCurrent()
-            assertEquals("translation", fixture.model.state.value.transcripts.single().translation)
-            assertEquals(ConversationTranscriptStatus.COMPLETE, fixture.model.state.value.transcripts.single().status)
-            assertTrue(fixture.output.spoken.isEmpty())
-            assertTrue(fixture.model.state.value.sessionActive)
-            assertTrue(fixture.model.state.value.captureActive)
-        }
-    }
-
-    @Test fun backgroundCancelsPiperRecoveryWithoutEnablingOrBlockingLaterSilentCapture() = runTest {
-        withModel(
-            speechOutputBackend = SpeechOutputBackend.PIPER,
-            speechOutputEnabled = false,
-            configure = {
-                it.output.readiness = SpeechOutputReadiness.MISSING_LOCAL_VOICE
-                it.models.output = it.output
-            },
-        ) { fixture ->
-            fixture.model.toggleSpeechOutput()
-            runCurrent()
-            val installationGate = CompletableDeferred<Unit>()
-            fixture.models.installationGate = installationGate
-            fixture.model.prepareLanguages()
-            runCurrent()
-            assertEquals(ConversationPreparation.INSTALLING, fixture.model.preparation.value)
-            fixture.model.leaveForeground()
-            runCurrent()
-            installationGate.complete(Unit)
-            runCurrent()
-            assertFalse(fixture.model.ready.value)
-            assertFalse(fixture.model.speechOutputEnabled.value)
-            assertFalse(fixture.preference.saved)
-            assertEquals(SpeechOutputReadiness.MISSING_LOCAL_VOICE, fixture.output.readiness)
-            assertFalse(fixture.model.state.value.captureActive)
-            fixture.model.enterForeground()
-            runCurrent()
-            assertTrue(fixture.model.ready.value)
-            assertTrue(fixture.model.speechOutputUnavailable.value)
             fixture.model.start()
             runCurrent()
             fixture.capture.emit()
@@ -2145,7 +1976,6 @@ class ConversationViewModelTest {
 
     private suspend fun TestScope.withModel(
         initiallyReady: Boolean = true,
-        speechOutputBackend: SpeechOutputBackend = SpeechOutputBackend.SYSTEM_OFFLINE,
         speechOutputEnabled: Boolean = true,
         expectedDisposalFailure: Throwable? = null,
         supportsArtifactUpdate: Boolean = false,
@@ -2157,7 +1987,7 @@ class ConversationViewModelTest {
     ) {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
-        val fixture = createFixture(initiallyReady, worker ?: dispatcher, speechOutputBackend, speechOutputEnabled,
+        val fixture = createFixture(initiallyReady, worker ?: dispatcher, speechOutputEnabled,
             supportsArtifactUpdate, translationLifetime, recognition)
         configure(fixture)
         try {
@@ -2191,7 +2021,6 @@ class ConversationViewModelTest {
     private suspend fun createFixture(
         initiallyReady: Boolean,
         dispatcher: CoroutineDispatcher,
-        speechOutputBackend: SpeechOutputBackend,
         speechOutputEnabled: Boolean,
         supportsArtifactUpdate: Boolean,
         translationLifetime: TranslationEngineLifetime?,
@@ -2210,7 +2039,6 @@ class ConversationViewModelTest {
             vadModelId = "vad",
             vadMinSilenceMs = 900,
             ttsSpeedPercent = 100,
-            speechOutputBackend = speechOutputBackend,
         )
         val owner = controller.replace {
             ConversationRuntimeOwner(
@@ -2267,7 +2095,6 @@ class ConversationViewModelTest {
 
     private class FakeModels(var ready: Boolean) : ConversationModelRepository {
         var installs = 0
-        var output: FakeOutput? = null
         var installFailure = false
         var readyAfterInstall = true
         var installationGate: CompletableDeferred<Unit>? = null
@@ -2279,18 +2106,16 @@ class ConversationViewModelTest {
         var readinessFinished = false
         override val models = MutableStateFlow<List<SpeechModelStatus>>(emptyList())
         override val downloadPackages = MutableStateFlow<List<SpeechModelStatus>>(emptyList())
-        override suspend fun install(speechOutputRequired: Boolean) {
+        override suspend fun install() {
             installs++
             installationGate?.await()
             if (installFailure) error("Installation failed")
             ready = readyAfterInstall
-            if (ready && speechOutputRequired) output?.readiness = SpeechOutputReadiness.READY
         }
-        override suspend fun isConversationReady(speechOutputRequired: Boolean): Boolean {
+        override suspend fun isConversationReady(): Boolean {
             try {
                 readinessGate?.await()
-                return ready && (!speechOutputRequired ||
-                    (output?.readiness ?: SpeechOutputReadiness.READY) == SpeechOutputReadiness.READY)
+                return ready
             } finally {
                 readinessExiting.complete(Unit)
                 withContext(NonCancellable) { readinessExitGate?.await() }
@@ -2395,7 +2220,7 @@ class ConversationViewModelTest {
             }
             if (ready) preparation.value = TranslationPreparationState(TranslationPreparationPhase.READY)
             if (ready && artifactUpdate != null) {
-                val previous = TencentTranslationEngine.descriptor.copy(displayName = "Tencent Hy-MT2")
+                val previous = TencentTranslationEngine.descriptor.copy(displayName = "Previous provider")
                 updateState.value = TranslationArtifactUpdateState(previous, offerAvailable = true)
             }
             return modelAvailability()

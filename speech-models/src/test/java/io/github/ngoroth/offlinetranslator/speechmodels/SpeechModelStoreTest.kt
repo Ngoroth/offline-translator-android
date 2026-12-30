@@ -155,6 +155,23 @@ class SpeechModelStoreTest {
         }
     }
 
+    @Test fun completeArchiveUsesOnlyUnpackSpaceAndInvalidArchiveCannotClaimCredit() = runBlocking {
+        val fixture = modelSet("complete", packageIds = listOf("vad"))
+        val pkg = fixture.catalog.packages.single()
+        val root = temporary.newFolder()
+        val stage = File(root, "speech-models/staging/${pkg.id}").apply { mkdirs() }
+        val completed = File(stage, "archive.complete")
+        val selected = store(root, fixture, { error("Unexpected network") },
+            availableBytes = { pkg.maxUnpackedBytes + 32L * 1024 * 1024 })
+        completed.writeBytes(ByteArray(pkg.archiveBytes.toInt()))
+        val failure = runCatching { selected.install(fixture.ids) }.exceptionOrNull()
+        assertTrue(failure is io.github.ngoroth.offlinetranslator.core.PreparationFailure.SpeechStorage)
+        completed.writeBytes(fixture.bytes.getValue(pkg.id))
+        selected.install(fixture.ids)
+        assertInstalled(fixture, root)
+        selected.close()
+    }
+
     @Test fun insufficientSpaceKeepsThePreviouslyActiveVersionIntact() = runBlocking {
         val root = temporary.newFolder("app-private")
         val versionOne = modelSet("v1")
@@ -577,8 +594,6 @@ class SpeechModelStoreTest {
         "en-whisper-tiny.en-offline" to "ENGLISH_ASR",
         "language-whisper-tiny-encoder" to "LANGUAGE_ENCODER",
         "language-whisper-tiny-decoder" to "LANGUAGE_DECODER",
-        "ru-piper-irina-medium" to "RUSSIAN_TTS",
-        "en-piper-lessac-medium" to "ENGLISH_TTS",
     )
 
     private fun newPointer(root: File, pkg: SpeechModelPackage) =

@@ -17,10 +17,8 @@ import java.io.OutputStream
 class AppSettingsSerializerTest {
     private val serializer = AppSettingsSerializer()
 
-    @Test fun schemaSevenWithoutOutputChoicePreservesExistingSettingsAndDefaultsOn() = runBlocking<Unit> {
-        val old = document().apply { remove("speechOutputEnabled") }
-        assertEquals(AppSettingsTestFixtures.selected.copy(speechOutputEnabled = true),
-            serializer.readFrom(old.toString().byteInputStream()))
+    @Test fun outputChoiceRequiresAnExplicitBoolean() = runBlocking<Unit> {
+        assertCorrupt(document().apply { remove("speechOutputEnabled") })
         for (invalid in listOf("false", 0, JSONObject.NULL, JSONObject(), JSONArray())) {
             assertCorrupt(document().put("speechOutputEnabled", invalid))
         }
@@ -62,29 +60,6 @@ class AppSettingsSerializerTest {
     @Test fun currentDocumentAndPairHaveClosedFields() {
         assertCorrupt(document().put("unknown", true))
         assertCorrupt(document().apply { getJSONObject("languagePair").put("unknown", true) })
-    }
-
-    @Test fun outputAndRecognitionRequireExactKnownBackendIds() {
-        for (field in listOf("speechOutputBackend", "speechRecognitionBackend")) {
-            assertCorrupt(document().apply { remove(field) })
-            for (invalid in listOf("SYSTEM_OFFLINE", "unknown", "", "../unsafe", 12, true, JSONObject.NULL)) {
-                assertCorrupt(document().put(field, invalid))
-            }
-        }
-    }
-
-    @Test fun recognitionServiceRequiresNullOrBoundedComponentSyntaxButNotAnInstalledPackage() = runBlocking<Unit> {
-        assertCorrupt(document().apply { remove("speechRecognitionService") })
-        for (invalid in listOf("", "on-device", "provider/", "/Service", "provider//Service",
-            "provider/.Bad..Service", "provider/../../Service", "provider with spaces/.Service",
-            "provider/.${"S".repeat(512)}", 12, true, JSONArray(), JSONObject())) {
-            assertCorrupt(document().put("speechRecognitionService", invalid))
-        }
-        for (component in listOf("missing.provider/.RecognitionService", "missing.provider/missing.provider.RecognitionService",
-            "p/.${"S".repeat(509)}")) {
-            val legacy = document().put("speechRecognitionService", component)
-            assertEquals(serializer.readFrom(document().toString().byteInputStream()), serializer.readFrom(legacy.toString().byteInputStream()))
-        }
     }
 
     @Test fun sharedPairRequiresExactlyTwoValidDistinctLanguages() {
@@ -144,7 +119,7 @@ class AppSettingsSerializerTest {
     }
 
     @Test fun onlyCurrentSchemaIsSupported() {
-        for (version in listOf(0, 1, 2, 3, 4, 5, 6, 8)) assertCorrupt(document().put("schemaVersion", version))
+        for (version in listOf(0, 2, 3, 4, 5, 6, 7, 8)) assertCorrupt(document().put("schemaVersion", version))
     }
 
     @Test fun documentByteLimitIsInclusive() = runBlocking<Unit> {

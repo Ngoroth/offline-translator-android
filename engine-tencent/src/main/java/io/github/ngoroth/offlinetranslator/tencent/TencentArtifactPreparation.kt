@@ -18,8 +18,6 @@ import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.nio.file.attribute.BasicFileAttributes
 import java.security.MessageDigest
-import java.util.logging.Level
-import java.util.logging.Logger
 import kotlin.coroutines.CoroutineContext
 
 /** Process-shared installation/attestation only. Mutable native inference is owned by each engine. */
@@ -29,7 +27,6 @@ class TencentArtifactPreparation internal constructor(
     private val wifiAvailable: () -> Boolean,
     private val openConnection: (URL) -> HttpURLConnection,
     private val availableBytes: () -> Long = { noBackupDirectory.usableSpace },
-    private val retired: TencentTranslationArtifact = TencentTranslationArtifact.RETIRED,
     private val afterPublish: () -> Unit = {},
 ) {
     constructor(context: Context) : this(
@@ -48,43 +45,34 @@ class TencentArtifactPreparation internal constructor(
     )
 
     private lateinit var directory: File
-    private var verifiedArtifact: TencentTranslationArtifact? = null
     private var verifiedIdentity: BasicFileAttributes? = null
-
-    internal data class Installed(val file: File, val artifact: TencentTranslationArtifact, val current: Boolean)
 
     /** Remains readable if dispatch back from the atomic move is cancelled. */
     internal class Commit {
-        @Volatile var installed: Installed? = null
+        @Volatile var installed: File? = null
             private set
 
-        internal fun recordPublication(value: Installed) { installed = value }
+        internal fun recordPublication(value: File) { installed = value }
     }
 
-    internal suspend fun verifiedFile(verifying: () -> Unit = {}): Installed? = storage {
-        // A committed current name is authoritative even when its contents are corrupt.
-        verify(artifact, current = true, verifying) ?: verify(retired, current = false, verifying)
+    internal suspend fun verifiedFile(verifying: () -> Unit = {}): File? = storage {
+        verify(verifying)
     }
 
-    private suspend fun verify(
-        pin: TencentTranslationArtifact,
-        current: Boolean,
-        verifying: () -> Unit,
-    ): Installed? {
-        val file = File(directory, pin.fileName)
+    private suspend fun verify(verifying: () -> Unit): File? {
+        val file = File(directory, artifact.fileName)
         if (!Files.exists(file.toPath(), NOFOLLOW_LINKS)) return null
         safeFile(file)
         val identity = attributes(file)
-        if (verifiedArtifact != pin || !sameIdentity(identity, verifiedIdentity)) {
+        if (!sameIdentity(identity, verifiedIdentity)) {
             verifying()
-            if (identity.size() != pin.bytes || hash(file, currentCoroutineContext()) != pin.sha256) {
+            if (identity.size() != artifact.bytes || hash(file, currentCoroutineContext()) != artifact.sha256) {
                 verifiedIdentity = null
                 throw TranslationFailure.ArtifactCorrupt()
             }
-            verifiedArtifact = pin
             verifiedIdentity = identity
         }
-        return Installed(file, pin, current)
+        return file
     }
 
     /**
@@ -95,16 +83,16 @@ class TencentArtifactPreparation internal constructor(
         commit: Commit,
         progress: (TranslationPreparationState) -> Unit,
         initialize: suspend (File) -> Unit,
-    ): Installed = storage {
+    ): File = storage {
         progress(TranslationPreparationState(TranslationPreparationPhase.CHECKING))
         val existing = try {
-            verify(artifact, current = true) { progress(TranslationPreparationState(TranslationPreparationPhase.VERIFYING)) }
+            verify { progress(TranslationPreparationState(TranslationPreparationPhase.VERIFYING)) }
         } catch (_: TranslationFailure.ArtifactCorrupt) {
             // Explicit preparation may repair corruption; local readiness never falls back.
             null
         }
         if (existing != null) {
-            initialize(existing.file)
+            initialize(existing)
             return@storage existing
         }
         requireWifi()
@@ -121,15 +109,13 @@ class TencentArtifactPreparation internal constructor(
                     true
                 } != true) throw PreparationFailure.PreparationTimedOut()
             val identity = attributes(staging)
-            val published = Installed(installed, artifact, current = true)
             initialize(staging)
             currentCoroutineContext().ensureActive()
             Files.move(staging.toPath(), installed.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
-            commit.recordPublication(published)
-            verifiedArtifact = artifact
+            commit.recordPublication(installed)
             verifiedIdentity = identity
             afterPublish()
-            published
+            installed
         } catch (error: Throwable) {
             failure = error
             throw error
@@ -141,20 +127,6 @@ class TencentArtifactPreparation internal constructor(
                     if (original !== cleanup) original.addSuppressed(cleanup)
                 }
             }
-        }
-    }
-
-    internal suspend fun retirePrevious(): Unit = withContext(NonCancellable) {
-        try {
-            storage<Unit> {
-                val file = File(directory, retired.fileName)
-                safeFile(file)
-                Files.deleteIfExists(file.toPath())
-                if (verifiedArtifact == retired) verifiedIdentity = null
-            }
-        } catch (failure: TranslationFailure.Storage) {
-            // Keep the committed installation. Retry retirement after the next successful load.
-            logger.log(Level.WARNING, "Could not retire the previous Tencent artifact", failure)
         }
     }
 
@@ -218,7 +190,7 @@ class TencentArtifactPreparation internal constructor(
     }
 
     private fun connect(deadline: Long, context: CoroutineContext): HttpURLConnection {
-        var url = URL(requireNotNull(artifact.url))
+        var url = URL(artifact.url)
         repeat(6) { hop ->
             checkActive(context, deadline)
             requireWifi()
@@ -287,7 +259,6 @@ class TencentArtifactPreparation internal constructor(
 
     companion object {
         private val slot = Mutex()
-        private val logger = Logger.getLogger(TencentArtifactPreparation::class.java.name)
         private const val DOWNLOAD_DEADLINE_MILLIS = 30 * 60 * 1000L
         private const val STORAGE_OVERHEAD_BYTES = 16 * 1024 * 1024L
         private fun hex(bytes: ByteArray) = bytes.joinToString("") { "%02x".format(it.toInt() and 255) }

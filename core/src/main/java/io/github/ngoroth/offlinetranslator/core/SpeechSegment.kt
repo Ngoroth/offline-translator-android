@@ -56,11 +56,6 @@ class SpeechSegment private constructor(
             require(!speechEndMeasured || speechEndNanos != null) { "Measured timing needs a timestamp" }
             return SpeechSegment(pcm.copyOf(sampleCount), speechEndNanos, speechEndMeasured)
         }
-
-        internal fun fromPcmWindow(pcm: ShortArray, start: Int, end: Int): SpeechSegment {
-            require(end - start in 1..MAX_SAMPLE_COUNT)
-            return SpeechSegment(pcm.copyOfRange(start, end), null, false)
-        }
     }
 }
 
@@ -68,14 +63,50 @@ class SpeechSegment private constructor(
 class ListeningDraftSnapshot private constructor(
     val generation: Long,
     val endSampleExclusive: Long,
-    val segment: SpeechSegment,
-    /** Identity is local to this open interval, even after a Stop and restart at sample zero. */
+    private val previous: ListeningDraftSnapshot?,
+    private val pcm: ShortArray,
+    /** Local to one open interval, even after a restart at sample zero. */
     val cut: Any,
 ) {
-    val startSample: Long get() = endSampleExclusive - segment.sampleCount
+    val sampleCount: Int = (previous?.sampleCount ?: 0) + pcm.size
+    val startSample: Long get() = endSampleExclusive - sampleCount
+
+    /** Only non-streaming consumers need a contiguous copy of the whole prefix. */
+    val segment: SpeechSegment by lazy {
+        if (previous == null) SpeechSegment.fromPcm(pcm) else {
+            val all = ShortArray(sampleCount)
+            var block: ListeningDraftSnapshot? = this
+            while (block != null) {
+                block.pcm.copyInto(all, block.sampleCount - block.pcm.size)
+                block = block.previous
+            }
+            SpeechSegment.fromPcm(all)
+        }
+    }
+
+    /** The consumer can skip arbitrarily many updates. Never borrow the capture buffer. */
+    fun normalizedAfter(consumed: Int): FloatArray {
+        require(consumed in 0 until sampleCount)
+        val result = FloatArray(sampleCount - consumed)
+        var block: ListeningDraftSnapshot? = this
+        while (block != null && block.sampleCount > consumed) {
+            val offset = block.sampleCount - block.pcm.size - consumed
+            for (i in maxOf(0, -offset) until block.pcm.size) result[offset + i] = block.pcm[i] / 32_768f
+            block = block.previous
+        }
+        return result
+    }
+
+    fun append(endSampleExclusive: Long, source: ShortArray, end: Int): ListeningDraftSnapshot {
+        require(end > sampleCount && end <= minOf(source.size, SpeechSegment.MAX_SAMPLE_COUNT))
+        require(endSampleExclusive - end == startSample)
+        return ListeningDraftSnapshot(generation, endSampleExclusive, this, source.copyOfRange(sampleCount, end), cut)
+    }
 
     companion object {
-        fun fromPcm(generation: Long, endSampleExclusive: Long, pcm: ShortArray, start: Int, end: Int, cut: Any = Any()) =
-            ListeningDraftSnapshot(generation, endSampleExclusive, SpeechSegment.fromPcmWindow(pcm, start, end), cut)
+        fun fromPcm(generation: Long, endSampleExclusive: Long, pcm: ShortArray, start: Int, end: Int, cut: Any = Any()): ListeningDraftSnapshot {
+            require(start >= 0 && end in start..pcm.size && end - start in 1..SpeechSegment.MAX_SAMPLE_COUNT)
+            return ListeningDraftSnapshot(generation, endSampleExclusive, null, pcm.copyOfRange(start, end), cut)
+        }
     }
 }

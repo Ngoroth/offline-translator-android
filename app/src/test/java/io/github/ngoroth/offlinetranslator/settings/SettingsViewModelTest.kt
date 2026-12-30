@@ -104,10 +104,10 @@ class SettingsViewModelTest {
         try {
             runCurrent()
             vm.beginEditing()
-            vm.updateDraft(vm.state.value.draft.copy(speechOutputBackend = SpeechOutputBackend.PIPER, ttsSpeedPercent = 110, translationEngineId = "mozilla"))
+            vm.updateDraft(vm.state.value.draft.copy(ttsSpeedPercent = 110, translationEngineId = "mozilla"))
             repo.save(repo.current().copy(languagePair = frenchSpanish))
             runCurrent()
-            val draft = AppSettings(languagePair = frenchSpanish, speechOutputBackend = SpeechOutputBackend.PIPER, ttsSpeedPercent = 110, translationEngineId = "mozilla")
+            val draft = AppSettings(languagePair = frenchSpanish, ttsSpeedPercent = 110, translationEngineId = "mozilla")
             assertEquals(draft, vm.state.value.draft)
             vm.cancelDraft()
             assertEquals(AppSettings(languagePair = frenchSpanish), vm.state.value.draft)
@@ -121,7 +121,6 @@ class SettingsViewModelTest {
             vm.reset()
             runCurrent()
             assertEquals(AppSettingsTestFixtures.freshInstall.copy(languagePair = frenchSpanish), repo.current())
-            assertEquals(SpeechOutputBackend.SYSTEM_OFFLINE, vm.state.value.draft.speechOutputBackend)
         } finally { repo.closeAndJoin(); Dispatchers.resetMain() }
     }
 
@@ -138,15 +137,14 @@ class SettingsViewModelTest {
         try {
             runCurrent()
             vm.beginEditing()
-            vm.updateDraft(vm.state.value.draft.copy(ttsSpeedPercent = 120, speechOutputBackend = SpeechOutputBackend.PIPER))
+            vm.updateDraft(vm.state.value.draft.copy(ttsSpeedPercent = 120))
             vm.apply()
             runCurrent()
             assertTrue(vm.state.value.saving)
             repo.save(repo.current().copy(languagePair = frenchSpanish))
             runCurrent()
             gate.complete(Unit)
-            val actual = AppSettings(languagePair = frenchSpanish, ttsSpeedPercent = 120,
-                speechOutputBackend = SpeechOutputBackend.PIPER)
+            val actual = AppSettings(languagePair = frenchSpanish, ttsSpeedPercent = 120)
             vm.state.first { !it.saving }
             assertEquals(actual, repo.current())
             assertEquals(actual, vm.state.value.draft)
@@ -194,13 +192,13 @@ class SettingsViewModelTest {
             repo.save(selected)
             runCurrent()
             vm.beginEditing()
-            vm.updateDraft(selected.copy(speechOutputBackend = SpeechOutputBackend.PIPER))
+            vm.updateDraft(selected.copy(ttsSpeedPercent = 115))
             vm.apply()
             runCurrent()
-            val expected = selected.copy(speechOutputBackend = SpeechOutputBackend.PIPER)
+            val expected = selected.copy(ttsSpeedPercent = 115)
             assertEquals(expected, repo.current())
             assertEquals(expected, vm.state.value.draft)
-            vm.updateDraft(expected.copy(speechOutputBackend = SpeechOutputBackend.SYSTEM_OFFLINE))
+            vm.updateDraft(expected.copy(ttsSpeedPercent = 100))
             vm.cancelDraft()
             assertEquals(expected, vm.state.value.draft)
             vm.beginEditing()

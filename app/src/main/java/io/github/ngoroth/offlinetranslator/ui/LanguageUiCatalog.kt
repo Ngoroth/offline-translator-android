@@ -30,6 +30,61 @@ internal fun languageNameResource(id: LanguageId): Int? = when (id.value) {
     "hi" -> R.string.language_name_hi
     "ja" -> R.string.language_name_ja
     "nl" -> R.string.language_name_nl
+    "af" -> R.string.language_name_af
+    "am" -> R.string.language_name_am
+    "ar" -> R.string.language_name_ar
+    "as" -> R.string.language_name_as
+    "az" -> R.string.language_name_az
+    "ba" -> R.string.language_name_ba
+    "be" -> R.string.language_name_be
+    "bg" -> R.string.language_name_bg
+    "bn" -> R.string.language_name_bn
+    "ckb" -> R.string.language_name_ckb
+    "cs" -> R.string.language_name_cs
+    "da" -> R.string.language_name_da
+    "el" -> R.string.language_name_el
+    "et" -> R.string.language_name_et
+    "fa" -> R.string.language_name_fa
+    "fi" -> R.string.language_name_fi
+    "gu" -> R.string.language_name_gu
+    "he" -> R.string.language_name_he
+    "hr" -> R.string.language_name_hr
+    "hu" -> R.string.language_name_hu
+    "hy" -> R.string.language_name_hy
+    "is" -> R.string.language_name_is
+    "ka" -> R.string.language_name_ka
+    "kk" -> R.string.language_name_kk
+    "km" -> R.string.language_name_km
+    "kmr" -> R.string.language_name_kmr
+    "kn" -> R.string.language_name_kn
+    "ky" -> R.string.language_name_ky
+    "lo" -> R.string.language_name_lo
+    "lt" -> R.string.language_name_lt
+    "lv" -> R.string.language_name_lv
+    "mk" -> R.string.language_name_mk
+    "ml" -> R.string.language_name_ml
+    "mn" -> R.string.language_name_mn
+    "mr" -> R.string.language_name_mr
+    "ms" -> R.string.language_name_ms
+    "my" -> R.string.language_name_my
+    "no" -> R.string.language_name_no
+    "or" -> R.string.language_name_or
+    "pa" -> R.string.language_name_pa
+    "ro" -> R.string.language_name_ro
+    "si" -> R.string.language_name_si
+    "sk" -> R.string.language_name_sk
+    "sl" -> R.string.language_name_sl
+    "sq" -> R.string.language_name_sq
+    "sr" -> R.string.language_name_sr
+    "sv" -> R.string.language_name_sv
+    "ta" -> R.string.language_name_ta
+    "te" -> R.string.language_name_te
+    "tg" -> R.string.language_name_tg
+    "tk" -> R.string.language_name_tk
+    "tt" -> R.string.language_name_tt
+    "uk" -> R.string.language_name_uk
+    "ur" -> R.string.language_name_ur
+    "uz" -> R.string.language_name_uz
     else -> null
 }
 

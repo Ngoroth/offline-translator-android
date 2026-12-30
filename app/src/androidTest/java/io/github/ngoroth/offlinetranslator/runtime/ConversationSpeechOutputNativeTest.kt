@@ -8,7 +8,6 @@ import android.speech.tts.TextToSpeech
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.ngoroth.offlinetranslator.conversation.ConversationProofFixtures
 import io.github.ngoroth.offlinetranslator.core.*
-import io.github.ngoroth.offlinetranslator.sherpa.SherpaConversationSpeechOutput
 import io.github.ngoroth.offlinetranslator.speech.*
 import io.github.ngoroth.offlinetranslator.speechmodels.SelectedSpeechResources
 import io.github.ngoroth.offlinetranslator.speechmodels.SpeechModelStore
@@ -48,22 +47,14 @@ class ConversationSpeechOutputNativeTest {
     }
 
     @Test fun systemOutputIsAbsentWhileSilentAndMuteRetainsTheConversation() = runBlocking {
-        proveOutputControl(SpeechOutputBackend.SYSTEM_OFFLINE)
-    }
-
-    @Test fun piperOutputIsAbsentWhileSilentAndMuteRetainsTheConversation() = runBlocking {
-        proveOutputControl(SpeechOutputBackend.PIPER)
-    }
-
-    private suspend fun proveOutputControl(backend: SpeechOutputBackend) {
         val selected = original.copy(languagePair = pair, translationEngineId = "tencent",
-            translationSetupComplete = true, speechOutputBackend = backend, speechOutputEnabled = false)
+            translationSetupComplete = true, speechOutputEnabled = false)
         commitNativeSettings(runtime, selected)
         val config = selected.conversationConfig()
         val store = SpeechModelStore(context, speechModelCatalog(context))
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val capture = ConversationProofFixtures.PacedCapture(scope, store, config.vadModelId, config.vadMinSilenceMs)
-        val output = observedOutput(backend, store, config)
+        val output = observedOutput(config)
         val recognition = TinyAsr.createEngine(context, store, pair, listening = false)
         val translation = runtime.registry.create(config.engineId, config.pairs)
         val nativeModels = SelectedSpeechResources.forConversation(store, config,
@@ -75,7 +66,7 @@ class ConversationSpeechOutputNativeTest {
         val pipeline = owner.pipeline
         try {
             assertTrue("BLOCKED: pinned VAD and selected TinyASR data must already be installed",
-                owner.models.isConversationReady(speechOutputRequired = false))
+                owner.models.isConversationReady())
             assertEquals("BLOCKED: explicitly prepared Tencent weights are required; this test never installs",
                 ModelAvailability.READY, translation.prepare())
             assertTrue(runtime.startConversation(owner))
@@ -162,7 +153,7 @@ class ConversationSpeechOutputNativeTest {
             assertFalse(pipeline.state.value.sessionActive || pipeline.state.value.captureActive || capture.running)
             assertOffline()
 
-            val evidence = JSONObject().put("backend", backend.persistedId).put("translator", config.engineId)
+            val evidence = JSONObject().put("backend", "system-offline").put("translator", config.engineId)
                 .put("recognition", "tinyasr")
                 .put("silentCapturePacing", firstPacing.toJson()).put("spokenCapturePacing", spokenPacing.toJson())
                 .put("firstSilentOriginal", first.original).put("firstSilentTranslation", first.translation)
@@ -178,7 +169,7 @@ class ConversationSpeechOutputNativeTest {
                     .put("systemEnginePackage", system.output?.enginePackage)
             }
             val directory = File(context.filesDir, "conversation-speech-output-proof").apply { mkdirs() }
-            File(directory, "${backend.persistedId}.json").writeText(evidence.toString(2))
+            File(directory, "system-offline.json").writeText(evidence.toString(2))
         } finally {
             try { runtime.release(owner) } finally {
                 scope.cancel()
@@ -224,13 +215,8 @@ class ConversationSpeechOutputNativeTest {
     }
 
     private fun observedOutput(
-        backend: SpeechOutputBackend,
-        store: SpeechModelStore,
         config: ConversationSessionConfig,
     ): ObservedOutput {
-        if (backend == SpeechOutputBackend.PIPER) {
-            return ObservedOutput(SherpaConversationSpeechOutput(context, store, config), null)
-        }
         val evidence = SystemEvidence()
         val focus = object : TtsAudioFocus {
             private val actual = AndroidTtsAudioFocus(context)

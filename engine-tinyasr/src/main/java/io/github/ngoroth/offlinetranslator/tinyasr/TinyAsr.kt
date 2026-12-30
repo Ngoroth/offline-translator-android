@@ -3,7 +3,7 @@ package io.github.ngoroth.offlinetranslator.tinyasr
 import android.content.Context
 import io.github.ngoroth.offlinetranslator.core.SpeechModelStatus
 import io.github.ngoroth.offlinetranslator.core.LanguageCatalog
-import io.github.ngoroth.offlinetranslator.core.SpeechSegment
+import io.github.ngoroth.offlinetranslator.core.ListeningDraftSnapshot
 import io.github.ngoroth.offlinetranslator.core.LanguageId
 import io.github.ngoroth.offlinetranslator.core.LanguagePair
 import io.github.ngoroth.offlinetranslator.speechmodels.*
@@ -14,11 +14,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.zip.GZIPInputStream
 
-/** English and Russian ship in the signed app. All other packages use the normal verified installer. */
+/** English, Russian and Ukrainian ship in the signed app. All other packages use the normal verified installer. */
 object TinyAsr {
     private const val BUNDLED = "en-ru-uk"
 
-    val bundledLanguages = setOf(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH)
+    val bundledLanguages = setOf(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH, LanguageId("uk"))
 
     private fun packageId(catalog: SpeechModelCatalog, language: LanguageId): String = when (language) {
         in bundledLanguages -> BUNDLED
@@ -116,7 +116,6 @@ object TinyAsr {
             },
             createRecognizer = { open(context, store, pair, listening, lifetime) },
             listening = listening,
-            padShortInputs = false,
             incrementalDrafts = listening,
         )
     }
@@ -171,8 +170,20 @@ object TinyAsr {
         private var partial = emptyList<String>()
         private var lastDraft = ""
 
+        private fun lidCode(language: String) = when (language) {
+            "ckb" -> "ku-Sorani"
+            "kmr" -> "ku-Kurmanji"
+            else -> language
+        }
+
+        private fun decoderCode(language: String) = when (language) {
+            "no" -> "no-Bokmål"
+            "uz" -> "uz-Latn"
+            else -> lidCode(language)
+        }
+
         private fun separator(language: String) = when (language) {
-            "zh", "ja", "th" -> ""
+            "zh", "ja", "th", "lo", "km", "my" -> ""
             else -> " "
         }
 
@@ -188,17 +199,18 @@ object TinyAsr {
             lastDraft = ""
         }
 
-        override fun draft(cut: Any, samples: FloatArray): String {
+        override fun draft(snapshot: ListeningDraftSnapshot): String {
             check(lid == 0L && first != 0L)
-            if (currentCut !== cut || samples.size <= consumed) {
+            if (currentCut !== snapshot.cut || snapshot.sampleCount <= consumed) {
                 discard()
-                stream = TinyAsrNative.startDraft(first, pair.source.value)
+                stream = TinyAsrNative.startDraft(first, decoderCode(pair.source.value))
                 check(stream != 0L)
-                currentCut = cut
+                currentCut = snapshot.cut
             }
             try {
-                val data = checkNotNull(TinyAsrNative.pushDraft(stream, samples, consumed))
-                consumed = samples.size
+                val samples = snapshot.normalizedAfter(consumed)
+                val data = checkNotNull(TinyAsrNative.pushDraft(stream, samples))
+                consumed = snapshot.sampleCount
                 val events = JSONArray(data.decodeToString(throwOnInvalidSequence = true))
                 for (i in 0 until events.length()) {
                     val event = events.getJSONObject(i)
@@ -224,41 +236,19 @@ object TinyAsr {
             check(first != 0L)
             discard()
             ensureActive()
-            val direction = if (lid == 0L) 1 else TinyAsrNative.direction(lid, samples, "${pair.source.value},${pair.target.value}")
+            val direction = if (lid == 0L) 1 else TinyAsrNative.direction(lid, samples, "${lidCode(pair.source.value)},${lidCode(pair.target.value)}")
             if (direction == 0) return NativeConversationRecognitionResult("", pair.source.value)
             check(direction == 1 || direction == 2) { "Unsupported TinyLID result" }
-            val result = decode(direction, samples, ensureActive)
-            if (result.text.isNotBlank() || samples.all { it == 0f }) return result
-            val alternate = 3 - direction
-            if (samples.size > 2 * SpeechSegment.SAMPLE_RATE_HZ) {
-                return if (lid == 0L) result else decode(alternate, samples, ensureActive)
+            return recognizeTinyAsr(samples, direction, allowAlternate = lid != 0L) { selected, audio ->
+                decode(selected, audio, ensureActive)
             }
-            // A short word may miss a native VAD frame. Give TinyLID's choice one
-            // shifted frame before trying the other language. Never pad language ID.
-            fun padded(leadMs: Int, tailMs: Int): FloatArray {
-                val lead = leadMs * SpeechSegment.SAMPLE_RATE_HZ / 1000
-                return FloatArray(lead + samples.size + tailMs * SpeechSegment.SAMPLE_RATE_HZ / 1000)
-                    .also { samples.copyInto(it, destinationOffset = lead) }
-            }
-            val shifted = padded(32, 400)
-            decode(direction, shifted, ensureActive).takeIf { it.text.isNotBlank() }?.let { return it }
-            if (lid != 0L) {
-                decode(alternate, samples, ensureActive).takeIf { it.text.isNotBlank() }?.let { return it }
-                decode(alternate, shifted, ensureActive).takeIf { it.text.isNotBlank() }?.let { return it }
-            }
-            for (lead in intArrayOf(160, 256)) {
-                val audio = padded(lead, if (lead == 160) 400 else 500)
-                decode(direction, audio, ensureActive).takeIf { it.text.isNotBlank() }?.let { return it }
-                if (lid != 0L) decode(alternate, audio, ensureActive).takeIf { it.text.isNotBlank() }?.let { return it }
-            }
-            return result
         }
 
         private suspend fun decode(direction: Int, samples: FloatArray, ensureActive: suspend () -> Unit): NativeConversationRecognitionResult {
             val language = if (direction == 1) pair.source.value else pair.target.value
             val model = if (direction == 2 && second != 0L) second else first
             ensureActive()
-            val bytes = checkNotNull(TinyAsrNative.decode(model, samples, language)) { "TinyASR decode failed" }
+            val bytes = checkNotNull(TinyAsrNative.decode(model, samples, decoderCode(language))) { "TinyASR decode failed" }
             ensureActive()
             val text = buildList {
                 for (row in bytes.decodeToString(throwOnInvalidSequence = true).lineSequence()) {
@@ -290,7 +280,7 @@ private object TinyAsrNative {
     external fun direction(lid: Long, samples: FloatArray, pair: String): Int
     external fun decode(model: Long, samples: FloatArray, language: String): ByteArray?
     external fun startDraft(model: Long, language: String): Long
-    external fun pushDraft(handle: Long, samples: FloatArray, offset: Int): ByteArray?
+    external fun pushDraft(handle: Long, samples: FloatArray): ByteArray?
     external fun discardDraft(handle: Long)
     external fun release(model: Long, lid: Long)
 }

@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.ngoroth.offlinetranslator.R
+import io.github.ngoroth.offlinetranslator.ui.mainActionColors
 import io.github.ngoroth.offlinetranslator.core.ConfigurationProblem
 import io.github.ngoroth.offlinetranslator.core.TranslationEngine
 import io.github.ngoroth.offlinetranslator.core.TranslationArtifactUpdateState
@@ -249,6 +250,7 @@ private fun TranslationActions(
     if (state.modelStatus == ModelUiStatus.READY || state.modelStatus == ModelUiStatus.CHECKING) {
         Button(
             onClick = onTranslate,
+            colors = mainActionColors(),
             enabled = !blocked && configurationProblem == null && state.canTranslate,
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(TranslationTestTags.TRANSLATE),
         ) { Text(stringResource(R.string.translate_action)) }

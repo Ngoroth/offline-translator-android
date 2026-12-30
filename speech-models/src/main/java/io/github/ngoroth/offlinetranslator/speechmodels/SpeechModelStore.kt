@@ -8,6 +8,7 @@ import io.github.ngoroth.offlinetranslator.core.SpeechModelInstallState
 import io.github.ngoroth.offlinetranslator.core.SpeechModelStatus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -80,6 +81,8 @@ class SpeechModelStore private constructor(
     )
 
     private val mutex = Mutex()
+    // One reservation per package. Reads and unrelated packages remain available during restore.
+    private val restoring = mutableSetOf<String>()
     private val closed = AtomicBoolean(false)
     private var evaluationOnly = false
     /** Setup evidence for the isolated evaluator; never an inference measurement. */
@@ -109,6 +112,7 @@ class SpeechModelStore private constructor(
             val selected = selectedPackages(requiredPackageIds)
             if (selected.isEmpty()) return@withContext
             ensureDirectory(base)
+            check(selected.none { it.id in restoring }) { "Package restoration in progress" }
             cleanupAbandonedUnpacks(selected)
             for (pkg in selected) {
                 currentCoroutineContext().ensureActive()
@@ -128,20 +132,7 @@ class SpeechModelStore private constructor(
                     throw failure
                 }
             }
-            // Never retire one voice while another selected package still needs installation.
             currentCoroutineContext().ensureActive()
-            if (!evaluationOnly && !closed.get() && requiredPackageIds.containsAll(PIPER_REPLACEMENTS)) {
-                for ((id, directory, inventory) in RETIRED_PIPER_PACKAGES) {
-                    if (catalog.packages.any { it.id == id }) continue
-                    try {
-                        removeRetiredPackage(id, directory, inventory)
-                    } catch (_: UncheckedIOException) {
-                        // A directory scan failed. Leave the old data alone.
-                    } catch (_: IOException) {
-                        // Optional cleanup must not turn a verified installation into a failed one.
-                    }
-                }
-            }
         }
     }
 
@@ -211,6 +202,7 @@ class SpeechModelStore private constructor(
         check(!closed.get())
         val ref = (catalog.model(modelId).adapter as TinyAsrModel).model
         val pkg = catalog.packageInfo(ref.packageId)
+        check(pkg.id !in restoring) { "Package restoration in progress" }
         withContext(Dispatchers.IO) {
             val file = checkNotNull(recognitionFile(pkg))
             val directory = checkNotNull(file.parentFile)
@@ -337,25 +329,82 @@ class SpeechModelStore private constructor(
             val fd = Os.open(directory.absolutePath, OsConstants.O_RDONLY, 0)
             try { Os.fsync(fd) } finally { Os.close(fd) }
         }
-        private val PIPER_REPLACEMENTS = setOf("ru-piper-denis-medium", "en-piper-joe-medium")
-        private data class RetiredPackage(val id: String, val directory: String, val inventory: String)
-
-        // 0.3.0 speech-models.json: archive-specific directory and SHA-256 of its layout.
-        private val RETIRED_PIPER_PACKAGES = listOf(
-            RetiredPackage("ru-piper-irina-medium", "ru-piper-irina-medium-1fc0f54e5e084fe2",
-                "0d1302a049db7e5f8f8383c802d12d35b4288c7ca139a22f45fd3b32136c623e"),
-            RetiredPackage("en-piper-lessac-medium", "en-piper-lessac-medium-9e3febfacf0abf42",
-                "66eec793144df4a4971470dc8b1af3fff08686cb3612aa269148fdb9e694bc72"),
-        )
         private val LEGACY_POINTERS = mapOf(
             "vad-silero-6.2.2" to "VAD",
             "ru-gigaam-v1-ctc-offline-2024-10-24" to "RUSSIAN_ASR",
             "en-whisper-tiny.en-offline" to "ENGLISH_ASR",
             "language-whisper-tiny-encoder" to "LANGUAGE_ENCODER",
             "language-whisper-tiny-decoder" to "LANGUAGE_DECODER",
-            "ru-piper-irina-medium" to "RUSSIAN_TTS",
-            "en-piper-lessac-medium" to "ENGLISH_TTS",
         )
+    }
+
+    /** No runtime or store lock during transfer. The caller grants exclusive ownership only
+     * for publication. A declined commit leaves the verified archive available for retry. */
+    suspend fun restoreRecognitionModel(
+        modelId: String,
+        whenIdle: suspend (commit: suspend () -> Unit) -> Boolean,
+    ): Boolean {
+        val ref = (catalog.model(modelId).adapter as TinyAsrModel).model
+        val pkg = catalog.packageInfo(ref.packageId)
+        require(pkg.format == "raw")
+        mutex.withLock {
+            check(!closed.get() && !evaluationOnly)
+            if (!restoring.add(pkg.id)) return false
+        }
+        try {
+            val archive = withContext(Dispatchers.IO) {
+                val current = requireNotNull(recognitionFile(pkg))
+                if (verifyFiles(pkg, current.parentFile!!)) null else download(pkg, direct = true) {}
+            }
+            return whenIdle {
+                withContext(Dispatchers.IO) {
+                    // Never queue behind an unrelated install while holding the runtime gate.
+                    check(mutex.tryLock()) { "Model store is busy" }
+                    try {
+                        currentCoroutineContext().ensureActive()
+                        check(!closed.get() && pkg.id in restoring)
+                        publishRecognitionModel(pkg, archive)
+                        publish(pkg, SpeechModelInstallState.READY)
+                    } finally {
+                        mutex.unlock()
+                    }
+                }
+            }
+        } finally {
+            withContext(NonCancellable) { mutex.withLock { restoring.remove(pkg.id) } }
+        }
+    }
+
+    private suspend fun download(pkg: SpeechModelPackage, direct: Boolean, progress: (Long) -> Unit): File {
+        val stage = File(base, "staging/${pkg.id}")
+        ensureDirectory(stage)
+        val unpack = if (direct) 0L else pkg.maxUnpackedBytes
+        return downloader.download(pkg, stage, checkSpace = { remaining ->
+            if (availableBytes(base) < remaining + unpack + 32L * 1_024 * 1_024) {
+                throw PreparationFailure.SpeechStorage()
+            }
+        }) { downloaded ->
+            check(!closed.get()) { "Model store closed during install" }
+            progress(downloaded)
+        }
+    }
+
+    // For raw TinyASR packages the catalog enforces identical archive and installed pins.
+    // The downloader verifies the bytes before the rename. There is no second copy or unpack.
+    private fun publishRecognitionModel(pkg: SpeechModelPackage, archive: File?) {
+        val directory = installedDirectory(pkg)
+        ensureDirectory(directory)
+        val destination = checkNotNull(recognitionFile(pkg))
+        if (archive != null) {
+            require(safeFile(archive) && archive.length() == pkg.archiveBytes)
+            atomicRename(archive, destination)
+            syncDirectory(directory)
+            syncDirectory(directory.parentFile!!)
+        } else {
+            require(safeFile(destination) && destination.length() == pkg.archiveBytes)
+        }
+        updatePointer(pkg, directory.name)
+        verified[pkg.id] = VerifiedPackage(directory, pkg)
     }
 
     private suspend fun install(pkg: SpeechModelPackage) {
@@ -370,19 +419,21 @@ class SpeechModelStore private constructor(
             verified[pkg.id] = VerifiedPackage(finalDir, pkg)
             return
         }
-        val stage = File(base, "staging/${pkg.id}")
-        ensureDirectory(stage)
-        val available = availableBytes(base)
-        val needed = pkg.archiveBytes + pkg.maxUnpackedBytes + 32L * 1_024 * 1_024 -
-            File(stage, "archive.part").length().coerceIn(0L, pkg.archiveBytes)
-        if (available < needed) throw PreparationFailure.SpeechStorage()
+        val direct = pkg.format == "raw" && catalog.models.any {
+            (it.adapter as? TinyAsrModel)?.model?.packageId == pkg.id
+        }
         publish(pkg, SpeechModelInstallState.DOWNLOADING)
-        val archive = downloader.download(pkg, stage) { downloaded ->
-            check(!closed.get()) { "Model store closed during install" }
+        val archive = download(pkg, direct) { downloaded ->
             publish(pkg, SpeechModelInstallState.DOWNLOADING, downloaded = downloaded)
         }
+        if (direct) {
+            currentCoroutineContext().ensureActive()
+            check(!closed.get())
+            publishRecognitionModel(pkg, archive)
+            return
+        }
         publish(pkg, SpeechModelInstallState.VERIFYING, downloaded = pkg.archiveBytes)
-        val unpacked = File(stage, "unpacked-${UUID.randomUUID()}")
+        val unpacked = File(archive.parentFile, "unpacked-${UUID.randomUUID()}")
         require(unpacked.mkdir()) { "Cannot create unpack staging" }
         try {
             extractor.extract(pkg, archive, unpacked)
@@ -418,30 +469,6 @@ class SpeechModelStore private constructor(
         }
         require(directory.mkdirs() || directory.isDirectory) { "Cannot create model directory" }
         require(safeDirectory(directory)) { "Unsafe model directory" }
-    }
-
-    private fun removeRetiredPackage(id: String, name: String, expectedLayout: String) {
-        val pointers = listOf(
-            File(base, "active-package-$id.txt"),
-            File(base, "active-${LEGACY_POINTERS.getValue(id)}.txt"),
-        ).filter(::exists)
-        if (pointers.isEmpty() || !pointers.all { validPointer(it, name) }) return
-        // Never use a path supplied by a pointer. Reject links, unknown members and other versions.
-        val directory = File(base, "installed/$name")
-        if (!safeDirectory(directory)) return
-        val members = Files.walk(directory.toPath(), 5).use { paths ->
-            paths.limit(396).iterator().asSequence().map { it.toFile() }.toList()
-        }
-        if (members.size != 395 || members.any { !safeDirectory(it) && !safeFile(it) }) return
-        // 357 files and their 37 parent directories. Check names and lengths without rereading weights.
-        val layout = members.drop(1).associate { file ->
-            file.relativeTo(directory).invariantSeparatorsPath to if (file.isDirectory) -1L else file.length()
-        }.toSortedMap().entries.joinToString("") { (path, bytes) -> "$path:$bytes\n" }
-        val digest = MessageDigest.getInstance("SHA-256").digest(layout.toByteArray())
-            .joinToString("") { "%02x".format(it.toInt() and 0xff) }
-        if (digest != expectedLayout) return
-        for (member in members.asReversed()) if (!member.delete()) return
-        pointers.forEach { it.delete() }
     }
 
     private fun deletePrivateTree(directory: File) {

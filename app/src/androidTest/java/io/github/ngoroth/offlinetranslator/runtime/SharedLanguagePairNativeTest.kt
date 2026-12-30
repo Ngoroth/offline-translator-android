@@ -103,8 +103,7 @@ class SharedLanguagePairNativeTest {
     @Test fun pivotPairsUseMainControlsAndRealOfflineSdkInBothDirections() {
         val frEs = LanguagePair(LanguageCatalog.FRENCH, LanguageCatalog.SPANISH)
         runBlocking { commitNativeSettings(runtime, original.copy(languagePair = frEs,
-            translationEngineId = "tencent", translationSetupComplete = true,
-            speechOutputBackend = SpeechOutputBackend.PIPER)) }
+            translationEngineId = "tencent", translationSetupComplete = true)) }
         showHome()
         // A valid text-only pair remains editable on Conversation without native capture construction.
         compose.onNodeWithTag(ConversationTestTags.LANGUAGE_FIRST).assertIsEnabled()
@@ -132,41 +131,35 @@ class SharedLanguagePairNativeTest {
         compose.onNodeWithTag(ConversationTestTags.SESSION_ACTION).assertIsNotEnabled()
     }
 
-    @Test fun selectedSystemAndPiperCompleteOfficialBothDirectionsStopAndReopenIdle() {
+    @Test fun systemVoicesCompleteOfficialBothDirectionsStopAndReopenIdle() {
         runBlocking { commitNativeSettings(runtime, original.copy(languagePair = ruEn,
-            translationEngineId = "tencent", translationSetupComplete = true,
-            speechOutputBackend = SpeechOutputBackend.SYSTEM_OFFLINE)) }
+            translationEngineId = "tencent", translationSetupComplete = true)) }
         showHome()
-        for (backend in listOf(SpeechOutputBackend.SYSTEM_OFFLINE, SpeechOutputBackend.PIPER)) {
-            if (runtime.settings.state.value.settings?.speechOutputBackend != backend) chooseBackend(backend)
-            awaitConversationReady()
-            startCapture()
-            replayAndAwaitComplete("speech-ru-fixture.wav", ruEn)
-            replayAndAwaitComplete("speech-en-fixture.wav", ruEn.reverse())
-            compose.onNodeWithTag(ConversationTestTags.SESSION_ACTION).performClick()
-            compose.waitUntil(30_000) { capture?.running == false }
-            // Begin another real fixture and stop the selected pipeline during its output phase.
-            startCapture()
-            runBlocking { requireNotNull(capture).replay(loadPcm("speech-en-fixture.wav")) }
-            compose.waitUntil(120_000) {
-                compose.onAllNodes(hasTestTag(ConversationTestTags.CURRENT_TURN) and
-                    hasAnyDescendant(hasText(context.getString(R.string.conversation_speaking)))).fetchSemanticsNodes().isNotEmpty()
-            }
-            compose.onNodeWithTag(ConversationTestTags.SESSION_ACTION).performClick()
-            compose.waitUntil(30_000) { capture?.running == false }
-            Log.i(TAG, "backend=${backend.persistedId} fixtureDirections=ru-en,en-ru complete=true pipelineStop=true")
-            reopenHomeAndRuntime()
-            awaitConversationReady()
-            assertFalse("Reopen must remain idle", requireNotNull(capture).running)
-            compose.onNodeWithTag(ConversationTestTags.CURRENT_TURN).assertDoesNotExist()
-            assertEquals(backend, runBlocking { runtime.settings.current().speechOutputBackend })
+        awaitConversationReady()
+        startCapture()
+        replayAndAwaitComplete("speech-ru-fixture.wav", ruEn)
+        replayAndAwaitComplete("speech-en-fixture.wav", ruEn.reverse())
+        compose.onNodeWithTag(ConversationTestTags.SESSION_ACTION).performClick()
+        compose.waitUntil(30_000) { capture?.running == false }
+        // Begin another real fixture and stop the selected pipeline during its output phase.
+        startCapture()
+        runBlocking { requireNotNull(capture).replay(loadPcm("speech-en-fixture.wav")) }
+        compose.waitUntil(120_000) {
+            compose.onAllNodes(hasTestTag(ConversationTestTags.CURRENT_TURN) and
+                hasAnyDescendant(hasText(context.getString(R.string.conversation_speaking)))).fetchSemanticsNodes().isNotEmpty()
         }
+        compose.onNodeWithTag(ConversationTestTags.SESSION_ACTION).performClick()
+        compose.waitUntil(30_000) { capture?.running == false }
+        Log.i(TAG, "backend=system-offline fixtureDirections=ru-en,en-ru complete=true pipelineStop=true")
+        reopenHomeAndRuntime()
+        awaitConversationReady()
+        assertFalse("Reopen must remain idle", requireNotNull(capture).running)
+        compose.onNodeWithTag(ConversationTestTags.CURRENT_TURN).assertDoesNotExist()
     }
 
     @Test fun speechOutputChoiceKeepsTheLiveOwnerAndPersistsSilentTurnsAfterReopen() {
         runBlocking { commitNativeSettings(runtime, original.copy(languagePair = ruEn,
-            translationEngineId = "tencent", translationSetupComplete = true,
-            speechOutputBackend = SpeechOutputBackend.SYSTEM_OFFLINE, speechOutputEnabled = true)) }
+            translationEngineId = "tencent", translationSetupComplete = true, speechOutputEnabled = true)) }
         val observation = TurnObservation()
         showHome(observation.decorators, productionWindow = true)
         awaitPreparedConversationIdle(speechOutputEnabled = true)
@@ -267,41 +260,6 @@ class SharedLanguagePairNativeTest {
         recordRecognitionSurface("text-idle")
     }
 
-    @Test fun unavailablePiperEnableKeepsTheSelectedPairAndCapturesAnotherSilentTurn() {
-        val nlEn = LanguagePair(LanguageCatalog.DUTCH, LanguageCatalog.ENGLISH)
-        runBlocking { commitNativeSettings(runtime, original.copy(languagePair = nlEn,
-            translationEngineId = "tencent", translationSetupComplete = true,
-            speechOutputBackend = SpeechOutputBackend.PIPER, speechOutputEnabled = false)) }
-        showHome()
-        prepareConversationFromMainControls()
-        startCapture()
-        replayAndAwaitComplete("speech-en-fixture.wav", nlEn.reverse())
-        val liveCapture = requireNotNull(capture)
-        compose.onNodeWithTag(ConversationTestTags.SPEECH_OUTPUT).assertIsOff().performClick()
-        compose.waitUntil(30_000) {
-            compose.onAllNodesWithTag(ConversationTestTags.SPEECH_OUTPUT_UNAVAILABLE).fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onNodeWithTag(ConversationTestTags.SPEECH_OUTPUT_UNAVAILABLE).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag(ConversationTestTags.SPEECH_OUTPUT).assertIsOff()
-        compose.onNodeWithTag(ConversationTestTags.CAPTURE_STATUS)
-            .assertTextContains(context.getString(R.string.conversation_capture_active))
-        compose.onNodeWithTag(ConversationTestTags.SESSION_ACTION).assertIsEnabled()
-        assertSame(liveCapture, capture)
-        assertTrue(liveCapture.running)
-        val selected = runBlocking { runtime.settings.current() }
-        assertEquals(nlEn, selected.languagePair)
-        assertEquals(SpeechOutputBackend.PIPER, selected.speechOutputBackend)
-        assertFalse(selected.speechOutputEnabled)
-        recordRecognitionSurface("conversation-output-piper-unavailable")
-        runBlocking { liveCapture.awaitReplay() }
-        replayAndAwaitComplete("speech-en-fixture.wav", nlEn.reverse())
-        assertTrue(liveCapture.running)
-        compose.onNodeWithTag(ConversationTestTags.SESSION_ACTION).performClick()
-        compose.waitUntil(30_000) { capture?.running == false }
-        compose.onNodeWithTag(ConversationTestTags.OUTPUT_SETTINGS).performScrollTo().assertIsDisplayed().assertIsEnabled()
-        recordRecognitionSurface("conversation-output-piper-idle-recovery")
-    }
-
     private fun prepareConversationFromMainControls() {
         compose.waitUntil(30_000) {
             compose.onAllNodes(hasTestTag(ConversationTestTags.PREPARE) and isEnabled()).fetchSemanticsNodes().isNotEmpty()
@@ -323,8 +281,7 @@ class SharedLanguagePairNativeTest {
     @Test fun tinyAsrUsesSelectedPairAndRealOfflineVoicesInBothDirectionsForDutchEnglishRussian() {
         val nlEn = LanguagePair(LanguageCatalog.DUTCH, LanguageCatalog.ENGLISH)
         runBlocking { commitNativeSettings(runtime, original.copy(languagePair = nlEn,
-            translationEngineId = "tencent", translationSetupComplete = true,
-            speechOutputBackend = SpeechOutputBackend.SYSTEM_OFFLINE)) }
+            translationEngineId = "tencent", translationSetupComplete = true)) }
         showHome()
         val cases = listOf(
             Triple(nlEn, "conversation/nl-fleurs-test-0.wav", "short-human-en-right.wav"),
@@ -659,16 +616,6 @@ class SharedLanguagePairNativeTest {
         TranslationTestTags.RESULT_TEXT, useUnmergedTree = true,
     ).fetchSemanticsNodes().flatMap { it.config.getOrElse(SemanticsProperties.Text) { emptyList() } }
         .joinToString(" ") { it.text }
-
-    private fun chooseBackend(backend: SpeechOutputBackend) {
-        clickHomeControl(compose.onNodeWithTag("settings_button"))
-        compose.onNodeWithTag(SettingsTestTags.ADVANCED).performScrollTo().performClick()
-        compose.onNodeWithTag(SettingsTestTags.OUTPUT_BACKEND).performScrollTo().performClick()
-        compose.onNodeWithTag("${SettingsTestTags.OUTPUT_BACKEND}_option_${backend.persistedId}").performScrollTo().performClick()
-        compose.onNodeWithTag(SettingsTestTags.APPLY).assertIsDisplayed().assertIsEnabled().performTouchInput { click() }
-        compose.waitUntil(30_000) { runtime.settings.state.value.settings?.speechOutputBackend == backend }
-        compose.onNodeWithTag(SettingsTestTags.CLOSE).assertIsDisplayed().assertIsEnabled().performTouchInput { click() }
-    }
 
     private fun clickHomeControl(node: SemanticsNodeInteraction) {
         val inConversationScroll = compose.onAllNodes(

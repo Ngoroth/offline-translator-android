@@ -14,14 +14,16 @@ The intended distribution is a public application on Google Play. Monetization i
 
 The initial quality scope is everyday communication: travel, meeting people, shopping, transport, and ordinary practical questions. Users are not prohibited from discussing other topics, but professional, technical, medical, legal, or other specialized conversations are not part of the initial verified quality commitment.
 
-## First Release Strategy and Work Order
+## Release 1.0.0 and product priorities
 
-The near-term priority is a simple, working first version. **Mozilla and Tencent are registered translation providers; fresh startup requires an explicit choice saved with setup completion before either Text or Conversation mounts. Existing completed selections are preserved, while zero providers block setup. TinyASR handles recognition. System offline speech output is the default.** Selection does not download models or start capture. Reset restores Tencent/TinyASR/System while preserving the pair, interface language and completed setup. This development iteration keeps settings schema 7 without legacy ML Kit selection migration; a fresh install or reinstall is acceptable. Defaults are not model-quality or release qualification. Release is the development goal, not authorization to publish immediately. The first release's language set is not fixed to English/Russian.
+[Release 1.0.0](CHANGELOG.md#release-100) supports 72 languages with Hy-MT3 and 51 with Mozilla. On first launch, users choose Mozilla or Tencent Hy-MT3 for translation. The app remembers the choice. All 72 interface languages are available regardless of provider. Selecting a translator does not download models or start recording. TinyASR handles speech recognition. Android offline voices are the only speech output option for Conversation.
+
+Reset restores Tencent, TinyASR and system speech output while preserving the language pair, interface language and completed setup. Settings use schema 1. Earlier ML Kit selections are not migrated.
 
 - Make preparation, supported pairs, understandable errors, offline operation after restart, and correct stopping/resource release reliable. Intermediate-English translation is allowed; directness is not a product-wide gate.
 - Select TinyASR packages automatically from the languages. Never require a recognition engine choice. Enabled System offline output requires genuine installed voices for both participants; neither an API nor a Google service name guarantees local resources for every language/device. Deliberately disabled output removes voice-only requirements, not recognition or translation requirements.
-- **Retain System and Piper speech output.** TinyLID selects between the conversation languages. Listening already knows the input language. Alternative application-managed output for every language is deferred in `docs/backlog/provide-offline-speech-output-for-all-languages.md`; Piper keeps its current RU/EN limits and licensing obligations.
-- Keep one conversation pipeline with shared preparation, lifecycle, stopping and presentation. Translation and output remain selectable through Settings; starting a conversation must not require model expertise. Do not add a placeholder provider switch.
+- **Use installed Android offline speech output.** TinyLID selects between the conversation languages. Listening already knows the input language. Alternative application-managed output for every language is deferred in `docs/backlog/provide-offline-speech-output-for-all-languages.md`.
+- Keep one conversation pipeline with shared preparation, lifecycle, stopping and presentation. Settings select the translator; Conversation controls the speaker; starting a conversation must not require model expertise. Do not add a placeholder provider switch.
 - Complete functional preparation, offline and lifecycle checks for the selected path before dedicated speed measurements and engine comparisons. Opening the app or resetting settings must not initiate downloads or recording. The latency target below remains a goal, not a measured claim or a reason to skip later device qualification.
 
 Research into larger ASR models or alternative NMT engines is not a prerequisite for this work. Known meaning failures remain evidence and must not be hidden; reliable integration or promotion to a default does not fix model weights or qualify an unchecked conversation pair. Privacy, attribution, model rights and public-release requirements remain applicable.
@@ -46,7 +48,7 @@ Language choice is part of the conversation, not a technical setting hidden in a
 
 - Focus on the current utterance and the immediately preceding turn, not an accumulating chat feed.
 - Make the translation visually prominent while keeping the original text and language direction understandable. Let people scroll to the beginning, middle and end of long fields in both cards and select the Original, including recovered text.
-- Keep one pinned lower control panel available while scrolling: microphone status plus a speaker toggle beside Start/Stop. Sage and “You can speak” mean fresh capture; sand and “Please wait” mark processing, with the reason shown separately if space is tight. “Microphone off” and “Stopped” stay neutral. Icons and text carry the same meaning without color.
+- Keep one pinned lower control panel available while scrolling: microphone status plus a speaker toggle beside Start/Stop. Green and “You can speak” mean fresh capture; amber and “Please wait” indicate a pause in recording, with the reason shown separately if space is tight. “Microphone off” and “Stopped” stay neutral. Icons and text carry the same meaning without color.
 - Show preparation and actionable errors when relevant. Keep detailed instructions and diagnostics available on demand rather than permanently filling the main screen.
 - Do not require model expertise to understand whether a selected pair is ready to use.
 - Remember speech output between launches, defaulting to on. Mute stops current speech without losing text or the conversation; enabling applies to subsequent results only. If selected output is unavailable, retain the silent conversation and explain recovery without implicit downloads or a provider fallback. Reset restores output on; ordinary settings changes preserve the choice.
@@ -55,7 +57,7 @@ Language choice is part of the conversation, not a technical setting hidden in a
 
 Listening is a separate foreground tab for lectures and tours. It remembers the speaker’s language and the reading language independently of Conversation/Text. Both speech modes use TinyASR. Listening updates drafts incrementally, then recognizes the complete segment before committing it.
 
-Listening keeps capturing while completed chunks are recognized and translated. It never requests voices, synthesizes or plays speech. The pinned control shows actual capture status. Stop releases capture and drains accepted audio; leaving or backgrounding revokes the session without automatic restart.
+Listening keeps capturing while completed chunks are recognized and translated. It never requests voices, synthesizes or plays speech. The pinned control stays green while recording, even during translation. It turns amber while the session is waiting without recording and returns to neutral when the session ends. Stop releases capture and drains accepted audio; leaving or backgrounding revokes the session without automatic restart.
 
 Prepared resources work offline. Keep only recent in-memory translations, disclose skipped material and preserve the reading position until the reader returns to the newest result. This is not word-for-word simultaneous translation or a phone-wide performance claim.
 
@@ -102,7 +104,7 @@ Keep recorded audio, Originals, translations and synthesized speech only in boun
 
 The agreed device target is **Android 14 (API 34) or newer**. Devices below Android 14 are outside the product target.
 
-The current source declares `minSdk = 34`, with compile SDK37 and target SDK36 unchanged. The new system-recognition adapter and APK minimum still require the approved host/lint/APK and API37 runtime checks; source migration is not proof of device qualification.
+Release 1.0.0 uses `minSdk = 34`, `compileSdk = 37` and `targetSdk = 36`. The APK includes `arm64-v8a` and `x86_64` native libraries. These build settings do not establish performance on a particular phone.
 
 The performance reference is the user's **Nothing Phone (3a) Pro, Snapdragon 7s Gen 3, 12 GB physical RAM**. The target is phones of comparable or greater capability; weaker phones are not the current full voice-conversation target. This is a performance reference, not a RAM-only compatibility rule or proof that every nominally stronger phone will work.
 

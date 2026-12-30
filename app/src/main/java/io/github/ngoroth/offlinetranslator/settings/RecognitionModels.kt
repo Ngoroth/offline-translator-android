@@ -1,7 +1,6 @@
 package io.github.ngoroth.offlinetranslator.settings
 
 import android.text.format.Formatter
-import io.github.ngoroth.offlinetranslator.core.SpeechModelInstallState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -12,11 +11,25 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import io.github.ngoroth.offlinetranslator.R
+import io.github.ngoroth.offlinetranslator.core.PreparationFailure
+import io.github.ngoroth.offlinetranslator.core.SpeechModelInstallState
 import io.github.ngoroth.offlinetranslator.core.SpeechModelStatus
 import io.github.ngoroth.offlinetranslator.tinyasr.TinyAsr
 import io.github.ngoroth.offlinetranslator.ui.languageName
+import io.github.ngoroth.offlinetranslator.ui.translationFailureLabel
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.ensureActive
+
+private data class PackageAction(val model: SpeechModelStatus, val restore: Boolean)
+
+private sealed interface PackageScreen {
+    data object Closed : PackageScreen
+    data object Loading : PackageScreen
+    data class ListReady(val models: List<SpeechModelStatus>) : PackageScreen
+    data class Confirm(val action: PackageAction) : PackageScreen
+    data class Working(val action: PackageAction) : PackageScreen
+    data class Failed(val action: PackageAction?, val message: Int) : PackageScreen
+}
 
 @Composable
 internal fun RecognitionModels(
@@ -25,47 +38,57 @@ internal fun RecognitionModels(
     restore: suspend (String) -> Boolean,
     remove: suspend (String) -> Boolean,
 ) {
-    var open by remember { mutableStateOf(false) }
-    OutlinedButton({ open = true }, Modifier.fillMaxWidth().testTag("recognition_models"), enabled = enabled) {
+    var screen by remember { mutableStateOf<PackageScreen>(PackageScreen.Closed) }
+    OutlinedButton({ screen = PackageScreen.Loading }, Modifier.fillMaxWidth().testTag("recognition_models"), enabled = enabled) {
         Text(stringResource(R.string.recognition_models))
     }
-    if (!open) return
+    val state = screen
+    if (state == PackageScreen.Closed) return
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var busy by remember { mutableStateOf(true) }
-    var failed by remember { mutableStateOf(false) }
-    var models by remember { mutableStateOf(emptyList<SpeechModelStatus>()) }
-    var selected by remember { mutableStateOf<SpeechModelStatus?>(null) }
-    var restoring by remember { mutableStateOf(false) }
-    suspend fun refresh(id: String? = null) {
-        busy = true
-        failed = false
+    val models = (state as? PackageScreen.ListReady)?.models.orEmpty()
+    val pending = when (state) {
+        is PackageScreen.Confirm -> state.action
+        is PackageScreen.Working -> state.action
+        is PackageScreen.Failed -> state.action
+        else -> null
+    }
+    val busy = state is PackageScreen.Working || state == PackageScreen.Loading
+    val restoring = pending?.restore == true
+    val cancellable = state is PackageScreen.Working && restoring
+    if (busy) LaunchedEffect(state) {
         try {
-            if (id != null) check(if (restoring) restore(id) else remove(id))
-            selected = null
-            models = installed()
+            if (pending != null) {
+                val id = pending.model.id
+                check(if (restoring) restore(id) else remove(id))
+                ensureActive()
+                // A list-refresh failure must never repeat a completed removal.
+                screen = PackageScreen.Loading
+            } else {
+                val updated = installed()
+                ensureActive()
+                screen = PackageScreen.ListReady(updated)
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (_: Exception) {
-            failed = true
-        } finally {
-            busy = false
+        } catch (failure: Exception) {
+            ensureActive()
+            val label = when (failure) {
+                is PreparationFailure.WifiRequired, is PreparationFailure.SpeechStorage -> translationFailureLabel(failure)
+                else -> R.string.recognition_models_error
+            }
+            screen = PackageScreen.Failed(pending, label)
         }
     }
-    LaunchedEffect(Unit) { refresh() }
     fun dismiss() {
-        if (!busy || selected == null) {
-            if (selected != null) selected = null else open = false
-            failed = false
-        }
+        if (pending == null || cancellable) screen = PackageScreen.Closed
+        else if (!busy) screen = PackageScreen.Loading
     }
-    val pending = selected
     AlertDialog(
         onDismissRequest = ::dismiss,
         title = { Text(stringResource(R.string.recognition_models)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                if (failed) Text(stringResource(R.string.recognition_models_error), color = MaterialTheme.colorScheme.error)
+                if (state is PackageScreen.Failed) Text(stringResource(state.message), color = MaterialTheme.colorScheme.error)
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (pending == null) {
                     val builtIn = TinyAsr.bundledLanguages.map { languageName(it) }.joinToString()
@@ -81,30 +104,38 @@ internal fun RecognitionModels(
                         if (model.state == SpeechModelInstallState.ERROR) {
                             Text(stringResource(R.string.conversation_recognition_check_failed), color = MaterialTheme.colorScheme.error)
                         }
-                        TextButton({ restoring = true; selected = model }, Modifier.fillMaxWidth().testTag("restore_${model.id}"), enabled = !busy && enabled) {
+                        TextButton(
+                            { screen = PackageScreen.Confirm(PackageAction(model, restore = true)) },
+                            Modifier.fillMaxWidth().testTag("restore_${model.id}"), enabled = enabled,
+                        ) {
                             Text(stringResource(R.string.recognition_restore))
                         }
-                        TextButton({ restoring = false; selected = model }, Modifier.fillMaxWidth().testTag("remove_${model.id}"), enabled = !busy && enabled) {
+                        TextButton(
+                            { screen = PackageScreen.Confirm(PackageAction(model, restore = false)) },
+                            Modifier.fillMaxWidth().testTag("remove_${model.id}"), enabled = enabled,
+                        ) {
                             Text(stringResource(R.string.recognition_remove))
                         }
                     }
                 } else {
                     val prompt = if (restoring) R.string.recognition_restore_confirm else R.string.recognition_remove_confirm
-                    Text(stringResource(prompt, pending.languages.map { languageName(it) }.joinToString()))
+                    Text(stringResource(prompt, pending.model.languages.map { languageName(it) }.joinToString()))
                 }
             }
         },
         confirmButton = {
             if (pending != null) {
-                TextButton({ scope.launch { refresh(pending.id) } }, Modifier.testTag(if (restoring) "confirm_restore" else "confirm_remove"), enabled = enabled && !busy) {
+                TextButton({ screen = PackageScreen.Working(pending) }, Modifier.testTag(if (restoring) "confirm_restore" else "confirm_remove"), enabled = enabled && !busy) {
                     Text(stringResource(if (restoring) R.string.recognition_restore else R.string.recognition_remove))
                 }
-            } else if (failed) {
-                TextButton({ scope.launch { refresh() } }, enabled = !busy) { Text(stringResource(R.string.retry_action)) }
+            } else if (state is PackageScreen.Failed) {
+                TextButton({ screen = PackageScreen.Loading }, enabled = !busy) { Text(stringResource(R.string.retry_action)) }
             }
         },
         dismissButton = {
-            TextButton(::dismiss, enabled = !busy || pending == null) { Text(stringResource(R.string.close_action)) }
+            TextButton(::dismiss, Modifier.testTag("dismiss_recognition_models"), enabled = !busy || pending == null || cancellable) {
+                Text(stringResource(if (cancellable) android.R.string.cancel else R.string.close_action))
+            }
         },
     )
 }

@@ -2,6 +2,7 @@ package io.github.ngoroth.offlinetranslator.runtime
 
 import io.github.ngoroth.offlinetranslator.speechmodels.NativeConversationRecognitionEngine
 import io.github.ngoroth.offlinetranslator.tinyasr.TinyAsr
+import io.github.ngoroth.offlinetranslator.speech.SystemConversationSpeechOutput
 import android.net.ConnectivityManager
 import android.os.Debug
 import android.os.Process
@@ -13,7 +14,6 @@ import io.github.ngoroth.offlinetranslator.conversation.ConversationProofFixture
 import io.github.ngoroth.offlinetranslator.core.*
 import io.github.ngoroth.offlinetranslator.mozilla.MozillaTranslationEngine
 import io.github.ngoroth.offlinetranslator.mozilla.MozillaTranslationPreparation
-import io.github.ngoroth.offlinetranslator.sherpa.SherpaConversationSpeechOutput
 import io.github.ngoroth.offlinetranslator.sherpa.SherpaSpeechSegmenter
 import io.github.ngoroth.offlinetranslator.speechmodels.SelectedSpeechResources
 import io.github.ngoroth.offlinetranslator.speechmodels.SpeechModelStore
@@ -34,7 +34,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicInteger
 
-/** Fixed PCM through real VAD/TinyASR transcribe/Mozilla/Piper; never microphone or acoustic proof. */
+/** Fixed PCM through real VAD/TinyASR transcribe/Mozilla/Android TTS; never microphone or acoustic proof. */
 class MozillaConversationQualificationTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
@@ -60,9 +60,9 @@ class MozillaConversationQualificationTest {
                 run.event(resourceDescription(config, selectedStore).put("kind", "speech_preparation_start").put("memory", run.memory()))
                 val started = SystemClock.elapsedRealtimeNanos()
                 withTimeout(1_200_000) {
-                    selectedModels.install(speechOutputRequired = true)
+                    selectedModels.install()
                     selectedRecognition.install()
-                    check(selectedModels.isConversationReady(speechOutputRequired = true)) { "VAD/Piper installation incomplete" }
+                    check(selectedModels.isConversationReady()) { "VAD installation incomplete" }
                     check(selectedRecognition.readiness() == SpeechRecognitionReadiness.READY) { "TinyASR installation incomplete" }
                 }
                 run.event(JSONObject().put("kind", "speech_preparation_complete")
@@ -112,7 +112,7 @@ class MozillaConversationQualificationTest {
         var capture: QualifiedCapture? = null
         var recognition: NativeConversationRecognitionEngine? = null
         var translation: MozillaTranslationEngine? = null
-        var output: SherpaConversationSpeechOutput? = null
+        var output: SystemConversationSpeechOutput? = null
         var owner: ConversationRuntimeOwner? = null
         var startupFailure: Throwable? = run.releaseFailure
         run.event(JSONObject().put("kind", "owner_start").put("speechOutputEnabled", enabled).put("memory", run.memory()))
@@ -123,21 +123,21 @@ class MozillaConversationQualificationTest {
                 val selectedCapture = QualifiedCapture(run, ownerScope, store, config, observation).also { capture = it }
                 val selectedRecognition = TinyAsr.createEngine(context, store, config.pairFor(config.languages.first()), listening = false).also { recognition = it }
                 val selectedTranslation = MozillaTranslationEngine(config.pairs, MozillaTranslationPreparation(context)).also { translation = it }
-                val selectedOutput = SherpaConversationSpeechOutput(context, store, config).also { output = it }
+                val selectedOutput = SystemConversationSpeechOutput(context, config).also { output = it }
                 val created = controller.replace {
                     ConversationRuntimeOwner(config, selectedModels, selectedCapture,
                         observedRecognition(run, selectedRecognition, observation), observedTranslation(run, selectedTranslation, observation),
                         observedOutput(run, selectedOutput, observation), ownerScope, speechOutputEnabled = enabled)
                 }.also { owner = it; observation.pipeline = it.pipeline; run.ownersCreated++ }
                 val started = SystemClock.elapsedRealtimeNanos()
-                check(created.models.isConversationReady(speechOutputRequired = enabled)) { "Prepare selected VAD/TinyASR/Piper resources explicitly first" }
+                check(created.models.isConversationReady()) { "Prepare selected VAD/TinyASR resources explicitly first" }
                 check(created.translation.prepareLocal() == ModelAvailability.READY) { "Prepare Mozilla RU/EN packs explicitly first" }
                 startListening(controller, created)
                 if (!enabled) check(observation.noOutputAdmissions()) { "Disabled startup admitted TTS readiness/preparation/synthesis" }
                 run.event(JSONObject().put("kind", "owner_ready").put("speechOutputEnabled", enabled)
                     .put("startupElapsedNs", SystemClock.elapsedRealtimeNanos() - started).put("state", stateJson(created.pipeline.state.value))
                     .put("outputAdmissions", observation.admissions()).put("memory", run.memory())
-                    .put("coexistence", if (enabled) "Prepared real TinyASR + Mozilla bidirectional owner + both Piper voices" else "Prepared real TinyASR + Mozilla; Piper not admitted"))
+                    .put("coexistence", if (enabled) "Prepared real TinyASR + Mozilla bidirectional owner + both Android TTS voices" else "Prepared real TinyASR + Mozilla; Android TTS not admitted"))
             } catch (failure: Throwable) {
                 startupFailure = failure
                 run.failures.incrementAndGet()
@@ -301,7 +301,8 @@ class MozillaConversationQualificationTest {
                         val starts = speech.optJSONArray("playbackStarts")
                         val start = if (starts != null && starts.length() == 1) starts.getJSONObject(0) else null
                         expect(speech.optBoolean("actualSpeakReturnedAfterDrain") && start != null &&
-                            !start.isNull("presentationTimeNanos"), "Actual presentation/drain evidence is missing")
+                            start.isNull("presentationTimeNanos") && !start.getBoolean("measured"),
+                            "Expected Android onset and completion without hardware presentation timestamps")
                     }
                 } else {
                     expect(spoken.isEmpty(), "Disabled utterance admitted speech")
@@ -378,7 +379,7 @@ class MozillaConversationQualificationTest {
             }
         }
 
-    private fun observedOutput(run: Evidence, actual: SherpaConversationSpeechOutput, observation: Observation) =
+    private fun observedOutput(run: Evidence, actual: SystemConversationSpeechOutput, observation: Observation) =
         object : ConversationSpeechOutput by actual {
             override suspend fun readiness(): SpeechOutputReadiness {
                 observation.readiness.incrementAndGet()
@@ -389,7 +390,7 @@ class MozillaConversationQualificationTest {
             }
             override suspend fun prepare() {
                 observation.preparations.incrementAndGet()
-                val row = JSONObject().put("kind", "tts_prepared").put("backend", "piper").put("memoryBefore", run.memory())
+                val row = JSONObject().put("kind", "tts_prepared").put("backend", "system-offline").put("memoryBefore", run.memory())
                 val started = SystemClock.elapsedRealtimeNanos()
                 var elapsed: Long? = null
                 try {
@@ -617,7 +618,7 @@ class MozillaConversationQualificationTest {
                 .put("captureTiming", "Per-native-segment end mapped to replay schedule; estimated, not a measured physical speech-end clock")
                 .put("pid", Process.myPid()).put("processStartElapsedRealtimeMs", Process.getStartElapsedRealtime())
                 .put("physicalMicrophoneOrAcousticEvidence", false).put("recognitionTask", "production TinyASR transcribe; no English-pivot recognition")
-                .put("output", "Actual selected Piper voices and production AndroidSpeechPlayback; no fake synthesis or playback completion")
+                .put("output", "Actual selected Android TTS voices; no fake synthesis or playback completion")
                 .put("playbackEvidence", "Actual callback timestamp/measured flag and successful public drain return; raw PCM/head counters are private, not fabricated")
                 .put("memoryEvidence", "Boundary PSS/RSS/native heap; not a true peak or isolated component attribution")
                 .put("timingEvidence", "API elapsed intervals exclude boundary sampling; whole turn includes fixture pacing and observation, not an unperturbed latency benchmark")
@@ -723,13 +724,13 @@ class MozillaConversationQualificationTest {
     private fun configuration() = ConversationSessionConfig(
         languages = listOf(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH), engineId = "mozilla",
         vadModelId = "vad-silero-6.2.2",
-        vadMinSilenceMs = 700, ttsSpeedPercent = 100, speechOutputBackend = SpeechOutputBackend.PIPER,
+        vadMinSilenceMs = 700, ttsSpeedPercent = 100,
     )
 
     private fun resourceDescription(config: ConversationSessionConfig, store: SpeechModelStore): JSONObject {
-        val ids = setOf(config.vadModelId) + TinyAsr.modelIds(store.catalog, config.languages) + config.ttsModelIds.values
+        val ids = setOf(config.vadModelId) + TinyAsr.modelIds(store.catalog, config.languages)
         return JSONObject().put("translationProvider", config.engineId).put("languages", JSONArray(config.languages.map { it.value }))
-            .put("recognitionBackend", "tinyasr").put("speechOutputBackend", config.speechOutputBackend.persistedId)
+            .put("recognitionBackend", "tinyasr").put("speechOutputBackend", "system-offline")
             .put("selectedModelIds", JSONArray(ids.toList())).put("selectedPackageIds", JSONArray(store.catalog.requiredPackages(ids).toList()))
             .put("vadMinSilenceMs", config.vadMinSilenceMs).put("ttsSpeedPercent", config.ttsSpeedPercent)
     }

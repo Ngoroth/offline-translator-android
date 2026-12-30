@@ -238,7 +238,7 @@ class ConversationPipeline(
 
     private suspend fun runSession(session: Session) {
         try {
-            if (!models.isConversationReady(speechOutputRequired = false) || translation.modelAvailability() != ModelAvailability.READY) {
+            if (!models.isConversationReady() || translation.modelAvailability() != ModelAvailability.READY) {
                 failSession(session, ConversationFailure.MODELS_MISSING)
                 return
             }
@@ -246,11 +246,6 @@ class ConversationPipeline(
             check(translation.prepare() == ModelAvailability.READY) { "Translation preparation failed" }
             val generation = synchronized(outputLock) { outputGeneration.takeIf { mutableSpeechOutputEnabled.value } }
             if (generation != null) {
-                val resourcesReady = runOutput(generation) { models.isConversationReady(speechOutputRequired = true) }
-                if (resourcesReady == false && isSpeechOutputRequestCurrent(generation)) {
-                    failSession(session, ConversationFailure.MODELS_MISSING)
-                    return
-                }
                 val ready = prepareSpeechOutput(generation)
                 if (ready != null && ready != SpeechOutputReadiness.READY && isSpeechOutputRequestCurrent(generation)) {
                     failSession(session, ConversationFailure.MODELS_MISSING)

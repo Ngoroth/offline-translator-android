@@ -113,8 +113,8 @@ class ConversationScreenTest {
 
     @Test fun tencentArtifactUpdateIsSeparateFromStartAndUsesActiveModelTerms() {
         val offered = TencentTranslationEngine.descriptor
-        val oldTerms = "https://huggingface.co/tencent/Hy-MT2-1.8B-GGUF/blob/a0c709d9fac510f2c807aa3af52872340dc37a4a/LICENSE.txt"
-        val previous = offered.copy(displayName = "Tencent Hy-MT2", attribution = "Hy-MT2 by Tencent", termsUrl = oldTerms)
+        val oldTerms = "https://example.org/previous-terms"
+        val previous = offered.copy(displayName = "Previous provider", attribution = "Previous attribution", termsUrl = oldTerms)
         val update = mutableStateOf(TranslationArtifactUpdateState(previous, offerAvailable = true))
         val state = mutableStateOf(ConversationState())
         val speechReady = mutableStateOf(false)
@@ -398,7 +398,7 @@ class ConversationScreenTest {
         var settings = 0
         compose.setContent { MaterialTheme {
             ConversationScreen(state.value, readyModels(), emptyList(), ConversationPreparation.IDLE, true, false, {}, {},
-                systemOutput = true, outputReadiness = SpeechOutputReadiness.MISSING_LOCAL_VOICE,
+                outputReadiness = SpeechOutputReadiness.MISSING_LOCAL_VOICE,
                 speechOutputEnabled = false, speechOutputUnavailable = unavailable.value,
                 speechOutputProblem = problem.value, speechOutputSaveError = saveError.value,
                 canInstallVoiceData = true, onInstallVoiceData = { installs++ }, onRecheck = { rechecks++ },
@@ -421,49 +421,6 @@ class ConversationScreenTest {
         compose.onNodeWithTag(ConversationTestTags.RECHECK).performScrollTo().assertIsEnabled().performClick()
         compose.onNodeWithTag(ConversationTestTags.OUTPUT_SETTINGS).performScrollTo().assertIsEnabled().performClick()
         compose.runOnIdle { assertEquals(1, installs); assertEquals(1, rechecks); assertEquals(1, settings) }
-    }
-
-    @Test fun missingPiperVoiceShowsActualReasonAndPreparationBecomesEligibleOnlyAfterStop() {
-        val state = mutableStateOf(ConversationState(sessionActive = true, captureActive = true, phase = ConversationPhase.LISTENING))
-        val unavailable = mutableStateOf(false)
-        val preparation = mutableStateOf(ConversationPreparation.IDLE)
-        val readiness = mutableStateOf(SpeechOutputReadiness.MISSING_LOCAL_VOICE)
-        var prepares = 0
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        compose.setContent { MaterialTheme {
-            ConversationScreen(state.value, readyModels(), emptyList(), preparation.value, true, false,
-                { prepares++; preparation.value = ConversationPreparation.INSTALLING },
-                { state.value = ConversationState() },
-                systemOutput = false, outputReadiness = readiness.value,
-                speechOutputEnabled = false, speechOutputUnavailable = unavailable.value)
-        } }
-        compose.onNodeWithTag(ConversationTestTags.PREPARE).assertDoesNotExist()
-        compose.onNodeWithTag(ConversationTestTags.OUTPUT_READINESS).assertDoesNotExist()
-        compose.runOnIdle { unavailable.value = true }
-        compose.onNodeWithTag(ConversationTestTags.SPEECH_OUTPUT_UNAVAILABLE).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag(ConversationTestTags.OUTPUT_READINESS).performScrollTo()
-            .assertTextContains(context.getString(R.string.conversation_failure_models))
-        compose.onNodeWithText(context.getString(R.string.conversation_output_recovery_after_stop)).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag(ConversationTestTags.INSTALL_VOICES).assertDoesNotExist()
-        compose.onNodeWithTag(ConversationTestTags.RECHECK).assertDoesNotExist()
-        compose.onNodeWithTag(ConversationTestTags.OUTPUT_SETTINGS).assertDoesNotExist()
-        compose.onNodeWithTag(ConversationTestTags.PREPARE).performScrollTo().assertIsNotEnabled().performClick()
-        compose.runOnIdle { assertEquals(0, prepares) }
-        compose.onNodeWithTag(ConversationTestTags.SPEECH_OUTPUT).assertIsOff()
-        compose.onNodeWithTag(ConversationTestTags.SESSION_ACTION).assertIsEnabled().performClick()
-        compose.onNodeWithTag(ConversationTestTags.PREPARE).performScrollTo().assertIsEnabled()
-            .assertHeightIsAtLeast(48.dp).performClick().assertIsNotEnabled()
-        compose.onNodeWithTag(ConversationTestTags.SPEECH_OUTPUT).assertIsOff().assertIsNotEnabled()
-        compose.runOnIdle {
-            assertEquals(1, prepares)
-            preparation.value = ConversationPreparation.ERROR
-            readiness.value = SpeechOutputReadiness.INITIALIZATION_FAILED
-        }
-        compose.onNodeWithTag(ConversationTestTags.OUTPUT_READINESS).performScrollTo()
-            .assertTextContains(context.getString(R.string.conversation_failure_preparation))
-        compose.onNodeWithTag(ConversationTestTags.PREPARE).performScrollTo().assertIsEnabled()
-        compose.onNodeWithTag(ConversationTestTags.SESSION_ACTION).assertIsEnabled()
-        compose.onNodeWithTag(ConversationTestTags.SPEECH_OUTPUT).assertIsOff().assertIsEnabled()
     }
 
     @Test fun outputOnlyStartupBlockerStillAllowsSilentEscapeWithoutAnOwner() {
@@ -509,7 +466,7 @@ class ConversationScreenTest {
                             }
                         }, provider = TencentTranslationEngine.descriptor, speechOutputEnabled = speech.value,
                             onToggleSpeechOutput = { speech.value = !speech.value },
-                            speechOutputUnavailable = state.value.sessionActive && !speech.value, systemOutput = true,
+                            speechOutputUnavailable = state.value.sessionActive && !speech.value,
                             outputReadiness = if (speech.value) SpeechOutputReadiness.READY else SpeechOutputReadiness.MISSING_LOCAL_VOICE,
                             canInstallVoiceData = true)
                     }
@@ -881,7 +838,7 @@ class ConversationScreenTest {
         val pair = mutableStateOf(LanguagePair(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH))
         compose.setContent { MaterialTheme {
             ConversationScreen(ConversationState(), emptyList(), emptyList(), ConversationPreparation.IDLE, false, false, {}, {},
-                pair = pair.value, systemOutput = true, outputReadiness = SpeechOutputReadiness.MISSING_LOCAL_VOICE,
+                pair = pair.value, outputReadiness = SpeechOutputReadiness.MISSING_LOCAL_VOICE,
                 canInstallVoiceData = true)
         } }
         compose.onNodeWithTag(ConversationTestTags.INSTALL_VOICES).performScrollTo().assertIsEnabled()
@@ -916,7 +873,6 @@ class ConversationScreenTest {
                     ConversationScreen(ConversationState(), emptyList(), emptyList(), ConversationPreparation.ERROR, false, false, {}, {},
                         provider = TencentTranslationEngine.descriptor,
                         pair = LanguagePair(LanguageCatalog.CHINESE, LanguageCatalog.ENGLISH),
-                        conversationCoverage = LanguageCatalog.entries.map { it.id }.toSet(),
                         onOpenAdvancedSettings = { opens++ })
                 }
             } }
@@ -946,20 +902,22 @@ class ConversationScreenTest {
     }
 
 
-    @Test fun chooserCoverageSelectionCloseAndBackDoNotPromiseInstalledReadiness() {
+    @Test fun chooserListsOnlyLanguageNamesAndSupportsCloseAndBack() {
         val pair = LanguagePair(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH)
         val selections = mutableListOf<LanguagePair>()
         compose.setContent { MaterialTheme {
             ConversationScreen(ConversationState(), emptyList(), emptyList(), ConversationPreparation.IDLE, false, false, {}, {},
-                pair = pair, conversationCoverage = setOf(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH),
-                systemOutput = true, outputReadiness = SpeechOutputReadiness.MISSING_LOCAL_VOICE,
+                pair = pair,
+                outputReadiness = SpeechOutputReadiness.MISSING_LOCAL_VOICE,
                 onPairSelected = selections::add)
         } }
         val first = compose.onNodeWithTag(ConversationTestTags.LANGUAGE_FIRST)
         first.performScrollTo().assertIsEnabled().assertHeightIsAtLeast(48.dp).performClick()
         compose.onNodeWithTag("${ConversationTestTags.LANGUAGE_FIRST}_option_ru").performScrollTo()
             .assertIsSelected().assertHeightIsAtLeast(48.dp)
-        compose.onNodeWithTag("${ConversationTestTags.LANGUAGE_FIRST}_option_ru").performClick()
+        val option = compose.onNodeWithTag("${ConversationTestTags.LANGUAGE_FIRST}_option_ru")
+        assertEquals(1, option.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text].size)
+        option.performClick()
         compose.runOnIdle { assertTrue(selections.isEmpty()) }
         first.performClick()
         compose.onNodeWithTag("${ConversationTestTags.LANGUAGE_FIRST}_option_fr").performScrollTo()
@@ -1197,7 +1155,7 @@ class ConversationScreenTest {
             ConversationScreen(ConversationState(), readyModels(), emptyList(),
                 if (pending.value) ConversationPreparation.CHECKING else ConversationPreparation.IDLE,
                 !pending.value, false, {}, {}, provider = TencentTranslationEngine.descriptor,
-                ownerAvailable = !pending.value, systemOutput = true,
+                ownerAvailable = !pending.value,
                 speechOutputChanging = preferenceChanging)
         } }
         compose.onNodeWithTag(ConversationTestTags.PREPARATION).assertDoesNotExist()
@@ -1521,7 +1479,6 @@ class ConversationScreenTest {
                             state.value, emptyList(), emptyList(), ConversationPreparation.IDLE, false, false, {},
                             { sessionActions++ }, pair = pair.value, provider = TencentTranslationEngine.descriptor,
                             configurationProblem = ConfigurationProblem.UNSUPPORTED_VOICE,
-                            conversationCoverage = setOf(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH),
                             ownerAvailable = false,
                             onPairSelected = { pair.value = it; selections += it },
                             onOpenText = { textOpens++ },
@@ -1678,7 +1635,7 @@ class ConversationScreenTest {
         var rechecks = 0
         compose.setContent { MaterialTheme {
             ConversationScreen(ConversationState(), emptyList(), emptyList(), ConversationPreparation.IDLE, false, false, {}, {},
-                systemOutput = true, outputReadiness = SpeechOutputReadiness.MISSING_LOCAL_VOICE,
+                outputReadiness = SpeechOutputReadiness.MISSING_LOCAL_VOICE,
                 canInstallVoiceData = true, installError = true, onInstallVoiceData = { installs++ }, onRecheck = { rechecks++ })
         } }
         compose.onNodeWithTag(ConversationTestTags.OUTPUT_READINESS).performScrollTo().assertIsDisplayed()

@@ -33,7 +33,7 @@ class NativeConversationRecognitionEngine constructor(
     private val installSelected: suspend () -> Unit,
     private val createRecognizer: suspend () -> NativeConversationRecognizer,
     private val listening: Boolean = false,
-    private val padShortInputs: Boolean = true,
+    private val trailingSilence: (Int) -> Int = { 0 },
     override val incrementalDrafts: Boolean = false,
 ) : ConversationRecognitionEngineWithParts {
     private val reverse = pair.reverse()
@@ -108,13 +108,13 @@ class NativeConversationRecognitionEngine constructor(
     override suspend fun recognizeListeningDraft(snapshot: ListeningDraftSnapshot): String = serialized { caller ->
         val native = checkNotNull(recognizer) as NativeListeningDraft
         check(listening && incrementalDrafts)
-        val samples = FloatArray(snapshot.segment.sampleCount).also { snapshot.segment.copyNormalizedTo(it) }
         ensureOpen(caller)
-        native.draft(snapshot.cut, samples)
+        native.draft(snapshot)
     }
 
     override suspend fun recognize(segment: SpeechSegment): RecognizedUtterance {
-        val padding = if (padShortInputs && !listening && segment.sampleCount <= 40_000) 6_400 else 0
+        val padding = if (listening) 0 else trailingSilence(segment.sampleCount)
+        require(padding in 0..(SpeechSegment.MAX_SAMPLE_COUNT - segment.sampleCount))
         return decode(segment, paddingSamples = padding)
     }
 
@@ -213,7 +213,7 @@ class NativeConversationRecognitionEngine constructor(
 data class NativeConversationRecognitionResult(val text: String, val language: String)
 
 interface NativeListeningDraft {
-    fun draft(cut: Any, samples: FloatArray): String
+    fun draft(snapshot: ListeningDraftSnapshot): String
 }
 
 interface NativeConversationRecognizer : AutoCloseable {

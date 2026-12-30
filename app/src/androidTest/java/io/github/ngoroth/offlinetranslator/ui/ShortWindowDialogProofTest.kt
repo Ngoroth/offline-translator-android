@@ -115,7 +115,6 @@ class ShortWindowDialogProofTest {
                 secondTag = if (conversation) ConversationTestTags.LANGUAGE_SECOND else TranslationTestTags.LANGUAGE_SECOND,
                 swapTag = if (conversation) ConversationTestTags.LANGUAGE_SWAP else TranslationTestTags.SWAP,
                 onPairSelected = { pair.value = it; selections += it },
-                conversationCoverage = if (conversation) setOf(LanguageCatalog.ENGLISH, LanguageCatalog.RUSSIAN) else null,
             )
         }
 
@@ -124,7 +123,6 @@ class ShortWindowDialogProofTest {
         val start = checkpoint("initial", "title" to title, "close" to close)
         start.visible("title")
         start.touchTarget("close")
-        if (conversation) dialogNode(hasText(text(R.string.language_conversation_coverage_explanation))).assertIsDisplayed()
 
         val scroll = dialogNode(hasScrollAction())
         val initialOffset = scrollOffset(scroll)

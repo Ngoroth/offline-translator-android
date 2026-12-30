@@ -7,21 +7,20 @@ module-specific notices or establish redistribution clearance.
 
 ## Official Android runtimes
 
-Both unmodified AARs are obtained explicitly with
+The unmodified AAR is obtained explicitly with
 `.\gradlew.bat :engine-sherpa:prepareSherpaArchive --console=plain` (Windows) or
 `bash ./gradlew :engine-sherpa:prepareSherpaArchive --console=plain` (POSIX).
 Acquisition verifies the pinned size and SHA-256 before atomic placement and
-reuses valid local copies. Ordinary Gradle builds verify both files locally,
+reuses valid local copies. Ordinary Gradle builds verify the file locally,
 without repairing or downloading them. The files are not vendored in the
 current source tree. `:engine-sherpa` exposes sherpa-onnx configuration types
 through its public factories. The isolated `:engine-sherpa-model-smoke`
 instrumentation tests use those factories and call the Sherpa SDK directly.
-Piper Phonemize remains an implementation dependency of `:engine-sherpa`.
+The isolated benchmark has separate dependencies which are not part of the translator.
 
 | Prepared file | Release asset | Bytes | SHA-256 |
 | --- | --- | ---: | --- |
 | `libs/sherpa-onnx-2.0.2.aar` | [sherpa-onnx v2.0.2](https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.2/sherpa-onnx-2.0.2.aar) | 52,321,252 | `6420cfb86c2ef8462dadd77b2202b7430487bdfb2bc715e9ce2864871209a80e` |
-| `libs/piper-phonemize-1.5.9.aar` | [Piper Phonemize v1.5.9](https://github.com/csukuangfj/piper-phonemize/releases/download/v1.5.9/piper-phonemize-1.5.9.aar) | 12,672,185 | `d0ed1cc8ac8029937a10099539ff4e532e4ec875a4745137283b618d9075daa2` |
 
 ### sherpa-onnx 2.0.2
 
@@ -61,100 +60,8 @@ for these unchanged binaries.
 The release includes upstream [PR #4093](https://github.com/k2-fsa/sherpa-onnx/pull/4093):
 CPU ONNX Whisper accepts `language_candidates` per stream, returns the selected
 language in the existing result, and has no separate option status. Upstream
-[PR #4055](https://github.com/k2-fsa/sherpa-onnx/pull/4055) removed linked
-eSpeak NG and Piper Phonemize from Sherpa before this release. The 2.0.2 native
-recipe no longer links them, and inspection of the shipped-ABI C API and JNI
-libraries did not find the corresponding old eSpeak/Piper symbols or source
-diagnostics. Piper models now need a lexicon or external phonemization.
-
-### Piper Phonemize 1.5.9
-
-[Release metadata](https://api.github.com/repos/csukuangfj/piper-phonemize/releases/tags/v1.5.9)
-identifies asset `658561689` and tag source
-[`dae4d2d831f9f0817355f7c0e8abd98c2fb0a49d`](https://github.com/csukuangfj/piper-phonemize/tree/dae4d2d831f9f0817355f7c0e8abd98c2fb0a49d).
-Its [README license declaration](https://github.com/csukuangfj/piper-phonemize/blob/dae4d2d831f9f0817355f7c0e8abd98c2fb0a49d/README.md#license)
-is GPL-3.0-or-later; its [GPLv3 text](https://github.com/csukuangfj/piper-phonemize/blob/dae4d2d831f9f0817355f7c0e8abd98c2fb0a49d/LICENSE.md)
-byte-matches the [preserved text](../LICENSES/espeak-ng-COPYING.txt). The
-app feeds phoneme codepoints from this separate runtime to Sherpa's VITS
-synthesis, following the [upstream Android example](https://github.com/k2-fsa/sherpa-onnx/blob/5d2bd37de78b223a2e8e00e25483d12c5b164299/android/SherpaOnnxTts/app/src/main/java/com/k2fsa/sherpa/onnx/MainActivity.kt).
-
-The tagged [Android recipe](https://github.com/csukuangfj/piper-phonemize/blob/dae4d2d831f9f0817355f7c0e8abd98c2fb0a49d/.github/workflows/android.yaml)
-and [successful release run](https://github.com/csukuangfj/piper-phonemize/actions/runs/39384537865)
-show four ABIs and an API 26 native target (the AAR manifest declares minSdk 21).
-Its [CMake recipe](https://github.com/csukuangfj/piper-phonemize/blob/dae4d2d831f9f0817355f7c0e8abd98c2fb0a49d/CMakeLists.txt)
-statically links eSpeak NG, selecting
-[`ed530aa113046142eb5115cf2fc9157854d0ffe1`](https://github.com/csukuangfj/espeak-ng/tree/ed530aa113046142eb5115cf2fc9157854d0ffe1)
-(archive SHA-256 `e4e262cbe34f7fe21f91f1ba3397f2728e1f30eafbae7853f2b753a9ed13f0dd`).
-The recipe copies the repository's `swift-api-examples/espeak-ng-data` into the
-AAR. The verified asset contains `libpiper-phonemize-jni.so` for all four ABIs
-with eSpeak and Piper code, and bundles `assets/espeak-ng-data/`, including
-Russian and US English data. Both packaged 64-bit libraries have 16 KiB ELF
-load-segment alignment. The bundled data is not a voice model. The downloaded
-Denis and Joe model packages retain their distinct terms below.
-
-Neither inspected AAR contains a license/notice inventory. Archive inspection,
-byte matches and public recipe/run metadata identify the checked inputs and
-outputs; they do not attest to every runner input or constitute an exhaustive
-SBOM, a complete Corresponding Source package or release qualification.
-
-Relevant full texts preserved in this repository:
-
-- eSpeak NG: [GPL-3.0](../LICENSES/espeak-ng-COPYING.txt).
-  The pinned [README](https://github.com/csukuangfj/espeak-ng/blob/ed530aa113046142eb5115cf2fc9157854d0ffe1/README.md#license-information)
-  specifies GPL-3.0-or-later. Its `ucd-tools` sources also specify GPL-3.0-or-later,
-  for example [case.c](https://github.com/csukuangfj/espeak-ng/blob/ed530aa113046142eb5115cf2fc9157854d0ffe1/src/ucd-tools/src/case.c),
-  copyright Reece H. Dunn (2012–2018, 2021).
-- Piper Phonemize includes a [uni-algo header](https://github.com/csukuangfj/piper-phonemize/blob/dae4d2d831f9f0817355f7c0e8abd98c2fb0a49d/src/uni_algo.h)
-  under [Public Domain or MIT terms](../LICENSES/piper-phonemize-uni-algo.txt).
-- The historical [Piper phonemize MIT notice](../LICENSES/piper-phonemize-MIT.txt)
-  is retained from [`f3ff95afc03640bc1399e113e83361192a2fafb4`](https://github.com/csukuangfj/piper-phonemize/blob/f3ff95afc03640bc1399e113e83361192a2fafb4/LICENSE.md),
-  used by the earlier Sherpa 1.13.8 runtime. It does not replace v1.5.9's GPL terms.
-- eSpeak/ucd-tools Unicode tables: [Unicode permission notice](../LICENSES/espeak-ng-Unicode.txt),
-  copyright Unicode, Inc. (1991–2018), from pinned
-  [COPYING.UCD](https://github.com/csukuangfj/espeak-ng/blob/ed530aa113046142eb5115cf2fc9157854d0ffe1/COPYING.UCD)
-  (also present in `src/ucd-tools/COPYING.UCD`).
-
-### Conditions before redistributing this AAR or an APK containing it
-
-Publishing a repository containing either AAR also distributes object code;
-calling it a source release does not avoid native obligations. Preserve
-applicable copyright, permission, attribution and warranty notices,
-including the Apache, MIT, Unicode and GPL texts above. The root Apache grant
-licenses original project materials, not all linked binaries or the full APK.
-
-For GPL-covered object code, [GPLv3 sections 1, 4–6](../LICENSES/espeak-ng-COPYING.txt)
-require the applicable notices and machine-readable Corresponding Source, including
-the source and scripts needed to generate, install, run and modify the covered
-work, with the section 1 exclusions for System Libraries and general-purpose tools.
-An eSpeak source link alone is not necessarily the Corresponding Source of the
-statically linked phonemizer or any covered combination. Establish the covered
-combined-work scope and compatible terms; neither putting GPL text beside an
-Apache-licensed application nor moving the GPL code into a separate AAR
-establishes redistribution clearance.
-
-For a public network download, section 6(d) permits equivalent no-charge source
-access with clear directions next to the object-code download. A third-party source
-server is permitted, but the distributor remains responsible for availability.
-Do not substitute a generic three-year written offer: section 6(b)'s offer is a
-different route tied to physical-product distribution. Installation Information
-is required only when section 6's User Product/transfer conditions apply, not
-automatically for every APK download.
-
-For the current Piper Phonemize AAR or an APK containing it, account for the
-actual linked eSpeak/ucd-tools code, packaged language data and the preferred
-form for changing that data, as well as the build/install scripts and the
-covered work as a whole. No complete source package or redistribution clearance
-is provided. The pinned Sherpa recipe and inspected binaries do not establish
-rights to distribute other native components, audio, models or voice data.
-
-Historical [sherpa-onnx 1.13.8](https://github.com/k2-fsa/sherpa-onnx/releases/tag/v1.13.8)
-binaries (tag commit `11afbd009a7f8c08f4bcf2fc1b265d0df4670fbf`) included
-embedded eSpeak and Piper code. The former local `sherpa-onnx-1.13.8-pair-v1.aar`
-used a native source patch and an exact-byte receipt; its
-local, unpublished plan `2026-10-21-2346-whisper-conversation`
-records the old inputs and obligations. Historical Git blobs were not removed
-by this change. The new release does not retroactively change the terms of those
-binaries or attest that Corresponding Source was provided for them.
+[PR #4055](https://github.com/k2-fsa/sherpa-onnx/pull/4055) removed
+the previously bundled external speech synthesis components before this release.
 
 ## Apache Commons Compress
 
@@ -231,32 +138,6 @@ remain applicable; neither original ASR is accepted for A059P.
 - English Zipformer 2023-06-26 emulator candidate: Apache-2.0 model card at pinned
   revision `672fbf1b30579d6585301139bb363f42a0ad4a24`,
   <https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-en-2023-06-26>.
-
-## Downloaded voice packages and retained language-ID resources
-
-The production catalog pins Russian Denis and US English Joe at revision
-`b35e8d70c72a6e090b48d2886a80bce91d8a9593`. No voice weights are bundled in the
-APK. Older files with the same names are not interchangeable. Both selected
-cards identify CC0 recordings fine-tuned from the Flemish rdh base, itself
-trained on CC0 recordings. See the [Denis card](https://huggingface.co/rhasspy/piper-voices/blob/b35e8d70c72a6e090b48d2886a80bce91d8a9593/ru/ru_RU/denis/medium/MODEL_CARD),
-[Joe card](https://huggingface.co/rhasspy/piper-voices/blob/b35e8d70c72a6e090b48d2886a80bce91d8a9593/en/en_US/joe/medium/MODEL_CARD),
-[Piper training-chain inventory](https://github.com/OHF-Voice/piper1-gpl/blob/30dbae43de808be99772ec9b5563dde1b3cec483/docs/COMMERCIAL_USE.md)
-and [licensing guidance](https://github.com/OHF-Voice/piper1-gpl/blob/30dbae43de808be99772ec9b5563dde1b3cec483/docs/LICENSING.md).
-CC0 describes the training recordings, not a separate grant by Piper for the
-weights. No permission is inferred from the runtime license.
-
-The catalog in `src/main/assets/speech-models.json` pins downloads and installed
-files separately. Installation appends ONNX ModelProto metadata (field 14) for
-Sherpa without changing weights. The token table comes from the adjacent
-`.onnx.json` phoneme map, excluding newline. The five diphthongs at IDs 161–165
-use U+E000–U+E004 to encode each as one Sherpa token. Phonemization uses the
-AAR's bundled eSpeak data, not a second downloaded copy.
-
-Whisper tiny files retained from the former standalone language-ID path:
-
-- Whisper upstream: MIT, <https://github.com/openai/whisper/blob/main/LICENSE>.
-  Converted tiny files are pinned to revision `65176e2deb88badc814a94058666cadccc29b61c`:
-  <https://huggingface.co/csukuangfj/sherpa-onnx-whisper-tiny/tree/65176e2deb88badc814a94058666cadccc29b61c>.
 
 ## Instrumentation audio fixtures
 

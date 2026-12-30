@@ -5,7 +5,7 @@ and the [pinned model release](https://huggingface.co/TelegramMessenger/TinyASR/
 The GPL-3.0-or-later license and additional permission are in the APK under
 `assets/tinyasr/LICENSE` and `assets/tinyasr/LICENSE-EXCEPTION.md`. The permission
 does not remove the requirement to provide corresponding source on distribution.
-Silero VAD is used under MIT. The bundled English/Russian pack, TinyLID and internal
+Silero VAD is used under MIT. The bundled English/Russian/Ukrainian pack, TinyLID and internal
 VAD are distinct from optional downloaded language packs and the capture detector.
 Whisper is retained for historical comparisons, not selected by this build's UI.
 

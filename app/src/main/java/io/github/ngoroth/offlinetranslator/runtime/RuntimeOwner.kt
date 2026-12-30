@@ -449,8 +449,8 @@ internal class ListeningRuntimeOwner(
     private val selected = recognition?.let { ConversationResources(nativeModels, it) } ?: nativeModels
     val models = object : SpeechModelRepository {
         override val models = selected.models
-        override suspend fun install() = selected.install(false)
-        override suspend fun isReady(pair: LanguagePair) = pair == this@ListeningRuntimeOwner.pair && selected.isConversationReady(false)
+        override suspend fun install() = selected.install()
+        override suspend fun isReady(pair: LanguagePair) = pair == this@ListeningRuntimeOwner.pair && selected.isConversationReady()
         override fun close() = selected.close()
     }
     val downloadPackages = selected.downloadPackages
@@ -516,14 +516,14 @@ private class ConversationResources(
 ) : ConversationModelRepository {
     override val models: StateFlow<List<SpeechModelStatus>> get() = native.models
     override val downloadPackages: StateFlow<List<SpeechModelStatus>> get() = native.downloadPackages
-    override suspend fun install(speechOutputRequired: Boolean) {
-        native.install(speechOutputRequired)
+    override suspend fun install() {
+        native.install()
         recognition.install()
     }
-    override suspend fun isConversationReady(speechOutputRequired: Boolean): Boolean {
-        // Recheck recognition even when a native package is missing: expose the actual OS state.
+    override suspend fun isConversationReady(): Boolean {
+        // Recheck recognition even when a native package is missing: expose the selected recognition package state.
         val recognitionReady = recognition.readiness() == SpeechRecognitionReadiness.READY
-        return native.isConversationReady(speechOutputRequired) && recognitionReady
+        return native.isConversationReady() && recognitionReady
     }
     // The owner awaits recognition release once, before closing this native projection.
     override fun close() = native.close()

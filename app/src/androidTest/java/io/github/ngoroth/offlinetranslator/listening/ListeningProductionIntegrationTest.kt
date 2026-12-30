@@ -31,6 +31,7 @@ import io.github.ngoroth.offlinetranslator.conversation.ConversationProofFixture
 import io.github.ngoroth.offlinetranslator.core.*
 import io.github.ngoroth.offlinetranslator.runtime.AppRuntime
 import io.github.ngoroth.offlinetranslator.runtime.ListeningCaptureRequest
+import io.github.ngoroth.offlinetranslator.runtime.RollingListeningCaptureRequest
 import io.github.ngoroth.offlinetranslator.runtime.ListeningSelection
 import io.github.ngoroth.offlinetranslator.runtime.ListeningRuntimeOwner
 import io.github.ngoroth.offlinetranslator.runtime.ListeningTranslationLease
@@ -214,7 +215,7 @@ class ListeningProductionIntegrationTest {
                         else -> Unit
                     }
                 }
-                ListeningRoute(runtime, ListeningCaptureRequest.Rolling(pair, modelId, observer) { store, config ->
+                ListeningRoute(runtime, RollingListeningCaptureRequest(pair, modelId, observer) { store, config ->
                     SherpaSpeechCaptureEngine(context, store, config.vadModelId, config.vadMinSilenceMs,
                         listening = true, whisperDirection = config.pair, whisperModelId = requireNotNull(config.modelId),
                         streamObserver = config.observer, openPcm = {
@@ -327,7 +328,7 @@ class ListeningProductionIntegrationTest {
                         closures += fields.getValue("text").toString()
                     }
                 }
-                ListeningRoute(runtime, ListeningCaptureRequest.Rolling(pair, WhisperConversationRecognitionEngine.MODEL_ID, observer) { store, config ->
+                ListeningRoute(runtime, RollingListeningCaptureRequest(pair, WhisperConversationRecognitionEngine.MODEL_ID, observer) { store, config ->
                     val paced = PacedStream(trace)
                     source = paced
                     SherpaSpeechCaptureEngine(context, store, config.vadModelId, config.vadMinSilenceMs,
@@ -482,7 +483,7 @@ class ListeningProductionIntegrationTest {
                     MaterialTheme {
                         val request = if (earlyBoundaries) ListeningCaptureRequest.Segmented { store, config ->
                             PacedCapture(store, config, trace, earlyBoundaries = true).also { segmentedCapture = it }
-                        } else ListeningCaptureRequest.Rolling(pair, modelId, ListeningStreamObserver { event, fields ->
+                        } else RollingListeningCaptureRequest(pair, modelId, ListeningStreamObserver { event, fields ->
                             trace.record(event, *fields.toList().toTypedArray())
                         }) { store, config ->
                             val source = PacedStream(trace)
@@ -492,8 +493,8 @@ class ListeningProductionIntegrationTest {
                                 streamObserver = config.observer, openPcm = { source.also { it.open = true } })
                         }
                         ListeningRoute(runtime, request, null, true, { mounted }, {}, {}) { settings, factory, fresh ->
-                            // Wrapping the native recognizer in a final-text-only decorator disables TinyASR drafts.
-                            runtime.createListeningOwner(settings, factory, fresh, trace::observe)?.also {
+                            // Keep ownership of both final segments and skipped incremental draft windows visible.
+                            runtime.createListeningOwner(settings, factory, fresh, trace::observe, trace::observe)?.also {
                                 owner = it
                                 if (earlyBoundaries && settings.translationEngineId == "mozilla") {
                                     // Objects are staged and verified by the real engine with the network disabled.
@@ -594,6 +595,7 @@ class ListeningProductionIntegrationTest {
             assertTrue("Expect distinct fully drawn live translations before Stop; cue meaning is judged separately",
                 liveFullyDrawnTranslations.size >= 2)
             if (earlyBoundaries && !holdout) runBlocking {
+                trace.verifyLecture(selected.translationEngineId)
                 val contextCases = listOf(
                     Triple("green-kiosk", "Turn right at the green kiosk.",
                         "The kiosk marks the start of the paved passage to workshop number thirty two."),
@@ -894,7 +896,7 @@ class ListeningProductionIntegrationTest {
     private class DraftPerformanceEvidence(private val output: File, private val marks: IntArray = DRAFT_CUE_ENDS) {
         private data class Work(val id: Long, val kind: String, val offeredNs: Long)
         private val records = mutableListOf<JSONObject>()
-        private val waiting = WeakHashMap<SpeechSegment, Work>()
+        private val waiting = WeakHashMap<Any, Work>()
         private val cueEnds = mutableSetOf<Long>()
         private val recognized = mutableListOf<Pair<String, Work>>()
         private var nextWork = 0L
@@ -920,7 +922,7 @@ class ListeningProductionIntegrationTest {
         }
 
         @Synchronized fun window(snapshot: ListeningDraftSnapshot, delivered: Boolean) {
-            val work = if (delivered) offer(snapshot.segment, "draft") else null
+            val work = if (delivered) offer(snapshot, "draft") else null
             record("draftWindow", "workId" to (work?.id ?: JSONObject.NULL), "delivered" to delivered,
                 "generation" to snapshot.generation, "startSample" to snapshot.startSample,
                 "endSampleExclusive" to snapshot.endSampleExclusive)
@@ -933,15 +935,21 @@ class ListeningProductionIntegrationTest {
                 "pendingSilenceSamples" to boundary.silence, "terminal" to boundary.terminal)
         }
 
-        private fun offer(segment: SpeechSegment, kind: String): Work =
+        private fun offer(segment: Any, kind: String): Work =
             Work(++nextWork, kind, System.nanoTime()).also { waiting[segment] = it }
 
-        @Synchronized private fun beginRecognition(segment: SpeechSegment): Work? = waiting.remove(segment)
+        @Synchronized private fun beginRecognition(segment: Any): Work? = waiting.remove(segment)
 
         @Synchronized private fun recognized(text: String, work: Work) { recognized.add(text.trim() to work) }
 
         fun observe(real: ConversationRecognitionEngine): ConversationRecognitionEngine =
             object : ConversationRecognitionEngine by real {
+                override suspend fun recognizeListeningDraft(snapshot: ListeningDraftSnapshot): String {
+                    val work = beginRecognition(snapshot)
+                    return stage("asr", "draft", work, { it }) { real.recognizeListeningDraft(snapshot) }
+                        .also { if (work != null && it.isNotBlank()) recognized(it, work) }
+                }
+
                 override suspend fun recognize(segment: SpeechSegment): ConversationRecognitionResult {
                     val work = beginRecognition(segment)
                     return stage("asr", work?.kind ?: "unattributed", work, { result: ConversationRecognitionResult ->
@@ -1007,6 +1015,11 @@ class ListeningProductionIntegrationTest {
                     .put("startSample", it.startSample ?: JSONObject.NULL).put("endSampleExclusive", it.endSampleExclusive ?: JSONObject.NULL)
                     .put("translationPending", it.translationPending)
             } ?: JSONObject.NULL)
+
+        @Synchronized fun verifyLecture(engine: String) {
+            val missed = ListeningLectureQuality.verify(engine, records)
+            record("lectureQuality", "engine" to engine, "matched" to 30 - missed.size, "missed" to missed)
+        }
 
         @Synchronized fun write() {
             marks.forEachIndexed { i, end ->

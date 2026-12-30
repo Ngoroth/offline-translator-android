@@ -9,7 +9,8 @@ import java.io.File
 class MozillaTranslationCatalogTest {
     @Test fun allCurrentPairsHaveCompleteDirectOrEnglishPivotModels() {
         val catalog = MozillaTranslationCatalog.PINNED
-        assertEquals(LanguageCatalog.entries.map { it.id }.toSet(), catalog.languages)
+        assertEquals(51, catalog.languages.size)
+        assertTrue(LanguageCatalog.entries.map { it.id }.containsAll(catalog.languages))
         for (source in catalog.languages) for (target in catalog.languages) if (source != target) {
             val pair = LanguagePair(source, target)
             val path = catalog.models(pair)
@@ -24,12 +25,13 @@ class MozillaTranslationCatalogTest {
             assertEquals(if (path.size == 1) 2 else 4, reverse.size)
             assertTrue(reverse.all { it.files.any { file -> file.role == "model" } && it.files.any { file -> file.role == "lex" } })
         }
-        assertEquals(TranslationCapability.Unsupported, catalog.capability(LanguagePair(LanguageCatalog.ENGLISH, LanguageId("ar"))))
+        assertEquals(TranslationCapability.Unsupported, catalog.capability(LanguagePair(LanguageCatalog.ENGLISH, LanguageId("am"))))
     }
 
     @Test fun tinyAndSplitVocabularyModelsProduceTheirOwnCorrectNativePaths() {
         val catalog = MozillaTranslationCatalog.PINNED
-        val tiny = setOf("vi->en", "en->id", "id->en", "en->tr", "tr->en", "en->hi", "hi->en")
+        val tiny = setOf("vi->en", "en->id", "id->en", "en->tr", "tr->en", "en->hi", "hi->en",
+            "en->bn", "bn->en", "en->da", "da->en", "en->el", "el->en", "en->fa", "fa->en", "en->gu", "gu->en", "en->he", "he->en", "en->hr", "hr->en", "en->kn", "kn->en", "lt->en", "lv->en", "en->ml", "ml->en", "en->ms", "ms->en", "en->no", "no->en", "en->ro", "ro->en", "sk->en", "en->sq", "sq->en", "sr->en", "en->sv", "sv->en", "en->te", "te->en", "uk->en")
         val models = catalog.languages.filter { it != LanguageCatalog.ENGLISH }.flatMap {
             catalog.models(setOf(LanguagePair(it, LanguageCatalog.ENGLISH), LanguagePair(LanguageCatalog.ENGLISH, it)))
         }

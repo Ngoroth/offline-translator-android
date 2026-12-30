@@ -61,8 +61,8 @@ JNIEXPORT jbyteArray JNICALL JNI(decode)(JNIEnv *e, jobject self, jlong ptr, jfl
     if (!f) return NULL;
     jbyteArray out = NULL;
     const size_t limit = 1024 * 1024;
-    char *buf = malloc(limit);
-    if (!buf) goto done;
+    size_t capacity = 0;
+    char *buf = NULL;
     jfloat *data = (*e)->GetFloatArrayElements(e, samples, NULL);
     if (!data) goto done;
     tinyasr_file_push(f, data, n);
@@ -74,6 +74,14 @@ JNIEXPORT jbyteArray JNICALL JNI(decode)(JNIEnv *e, jobject self, jlong ptr, jfl
         while ((part = tinyasr_file_next(f))) {
             size_t len = strlen(part);
             if (len >= limit - size) goto done;
+            const size_t needed = size + len + 1;
+            if (needed > capacity) {
+                capacity = capacity ? capacity : 4096;
+                while (capacity < needed) capacity *= 2;
+                char *grown = realloc(buf, capacity);
+                if (!grown) goto done;
+                buf = grown;
+            }
             memcpy(buf + size, part, len); size += len;
             buf[size++] = '\n';
         }
@@ -101,12 +109,12 @@ JNIEXPORT jlong JNICALL JNI(startDraft)(JNIEnv *e, jobject self, jlong model, js
     return (jlong)(intptr_t)s;
 }
 
-JNIEXPORT jbyteArray JNICALL JNI(pushDraft)(JNIEnv *e, jobject self, jlong handle, jfloatArray samples, jint offset) {
+JNIEXPORT jbyteArray JNICALL JNI(pushDraft)(JNIEnv *e, jobject self, jlong handle, jfloatArray samples) {
     jsize n = (*e)->GetArrayLength(e, samples);
-    if (!handle || offset < 0 || offset >= n || n > 240000) return NULL;
+    if (!handle || n <= 0 || n > 240000) return NULL;
     jfloat *data = (*e)->GetFloatArrayElements(e, samples, NULL);
     if (!data) return NULL;
-    const char *events = tinyasr_session_push((tinyasr_session *)(intptr_t)handle, data + offset, n - offset);
+    const char *events = tinyasr_session_push((tinyasr_session *)(intptr_t)handle, data, n);
     (*e)->ReleaseFloatArrayElements(e, samples, data, JNI_ABORT);
     if (!events) return NULL;
     size_t length = strlen(events);

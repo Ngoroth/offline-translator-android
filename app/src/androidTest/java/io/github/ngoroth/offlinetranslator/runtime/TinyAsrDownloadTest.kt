@@ -44,9 +44,17 @@ class TinyAsrDownloadTest {
             check(runCatching { store.install(setOf(pkg.id)) }.isFailure)
             check(file.readText() == "damaged")
             fun stageCopy() = archive.copyTo(File(stage, "archive.complete"), overwrite = true)
-            stageCopy()
-            store.install(setOf(pkg.id))
-            check(store.availability(setOf(pkg.id)))
+            val completed = stageCopy()
+            check(!store.restoreRecognitionModel(id) {
+                // An active session declines publication after staging. No store lock is held here.
+                check(!store.restoreRecognitionModel(id) { error("Concurrent restore") })
+                check(runCatching { store.removeRecognitionModel(id) }.isFailure)
+                check(store.recognitionModels().single().state == SpeechModelInstallState.ERROR)
+                false
+            })
+            check(completed.isFile && file.readText() == "damaged")
+            check(store.restoreRecognitionModel(id) { commit -> commit(); true })
+            check(!completed.exists() && store.availability(setOf(pkg.id)))
             // Simulate a process exit immediately after unlink, before pointer cleanup.
             check(file.delete())
             stageCopy()
@@ -91,9 +99,9 @@ class TinyAsrDownloadTest {
         val models = SelectedSpeechResources.forConversation(store, config, TinyAsr.modelIds(store.catalog, config.languages), TinyAsr.bundledLanguages)
         val engine = TinyAsr.createEngine(context, store, AppSettings().languagePair, listening = false)
         try {
-            models.install(speechOutputRequired = false)
+            models.install()
             engine.install()
-            check(models.isConversationReady(speechOutputRequired = false))
+            check(models.isConversationReady())
             check(engine.readiness() == SpeechRecognitionReadiness.READY)
             engine.prepare()
         } finally {

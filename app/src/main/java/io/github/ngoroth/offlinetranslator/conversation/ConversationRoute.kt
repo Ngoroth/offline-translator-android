@@ -42,7 +42,6 @@ internal fun ConversationRoute(
     val structuralSettings = remember(settings) { settings.copy(speechOutputEnabled = true) }
     val config = remember(structuralSettings) { runCatching { structuralSettings.conversationConfig() }.getOrNull() }
     val descriptor = remember(settings.translationEngineId) { runtime.registry.descriptors.firstOrNull { it.id == settings.translationEngineId } }
-    val coverage = remember(settings) { runtime.conversationLanguageCoverage(settings) }
     val teardownFailed by runtime.owners.teardownFailed.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
     val ownershipVersion by runtime.owners.ownershipVersion.collectAsStateWithLifecycle()
@@ -262,7 +261,7 @@ internal fun ConversationRoute(
             }
         },
         provider = descriptor, configurationProblem = conversationProblem,
-        pair = settings.languagePair, conversationCoverage = coverage,
+        pair = settings.languagePair,
         languageSelectionEnabled = loaded && foreground && !changing && !teardownFailed,
         languageChanging = changing,
         languageChangeError = if (teardownFailed) ConversationLanguageChangeError.TEARDOWN else languageError,
@@ -276,7 +275,6 @@ internal fun ConversationRoute(
                 onOpenAdvancedSettings()
             }
         },
-        systemOutput = settings.speechOutputBackend == SpeechOutputBackend.SYSTEM_OFFLINE,
         outputReadiness = outputReadiness, installError = installError,
         canInstallVoiceData = shown != null && outputReadiness == SpeechOutputReadiness.MISSING_LOCAL_VOICE &&
             installRequest == null && pendingStart == null && foreground && !changing &&

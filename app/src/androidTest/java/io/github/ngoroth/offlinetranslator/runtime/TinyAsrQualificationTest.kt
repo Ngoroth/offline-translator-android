@@ -1,6 +1,7 @@
 package io.github.ngoroth.offlinetranslator.runtime
 
 import io.github.ngoroth.offlinetranslator.tinyasr.TinyAsr
+import io.github.ngoroth.offlinetranslator.speech.SystemConversationSpeechOutput
 import android.net.ConnectivityManager
 import android.os.SystemClock.elapsedRealtime
 import androidx.test.platform.app.InstrumentationRegistry
@@ -31,7 +32,10 @@ class TinyAsrQualificationTest {
 
     @Test fun prepareMozilla() = runBlocking<Unit> {
         assumeTrue(arguments.getString("prepareTinyMozilla") == "true")
-        val engine = MozillaTranslationEngine(setOf(pair, pair.reverse()), MozillaTranslationPreparation(context))
+        val selected = arguments.getString("prepareMozillaSource")?.let {
+            LanguagePair(LanguageId(it), LanguageCatalog.ENGLISH)
+        } ?: pair
+        val engine = MozillaTranslationEngine(setOf(selected, selected.reverse()), MozillaTranslationPreparation(context))
         try { check(engine.prepare() == ModelAvailability.READY) } finally { engine.closeAndJoin() }
     }
 
@@ -53,16 +57,16 @@ class TinyAsrQualificationTest {
         val provider = arguments.getString("tinyPlayback")
         assumeTrue(provider in setOf("tencent", "mozilla"))
         offline()
-        val config = AppSettings(translationEngineId = requireNotNull(provider), speechOutputBackend = SpeechOutputBackend.PIPER).conversationConfig()
+        val config = AppSettings(translationEngineId = requireNotNull(provider)).conversationConfig()
         val store = SpeechModelStore(context, speechModelCatalog(context))
         val models = SelectedSpeechResources.forConversation(store, config, TinyAsr.modelIds(store.catalog, config.languages), TinyAsr.bundledLanguages)
         val engine = TinyAsr.createEngine(context, store, pair, listening = false)
-        val output = SherpaConversationSpeechOutput(context, store, config)
+        val output = SystemConversationSpeechOutput(context, config)
         val translation: TranslationEngine = if (provider == "tencent")
             TencentTranslationEngine(config.pairs, TencentArtifactPreparation(context))
         else MozillaTranslationEngine(config.pairs, MozillaTranslationPreparation(context))
         try {
-            models.install(speechOutputRequired = true)
+            models.install()
             check(translation.prepareLocal() == ModelAvailability.READY)
             output.prepare()
             engine.prepare()
@@ -105,7 +109,8 @@ class TinyAsrQualificationTest {
         try {
             engine.prepare()
             val cases = File(input, "samples.tsv").readLines()
-            check(cases.size == 144)
+            ShortConversationQuality.verifyManifest(cases)
+            val results = mutableMapOf<String, String>()
             File(context.filesDir, "short-results.tsv").bufferedWriter().use { report ->
                 for (line in cases) {
                     val (id, hash, language, expected) = line.split('\t')
@@ -123,18 +128,69 @@ class TinyAsrQualificationTest {
                         if (empty.message != "Speech recognition returned no text") throw empty
                         null
                     }
-                    fun normalized(text: String) = text.lowercase().filter(Char::isLetterOrDigit)
                     val status = when {
                         result == null -> "empty"
                         result.direction.source.value != language -> "direction"
-                        normalized(result.text) != normalized(expected) -> "different"
-                        else -> "exact"
+                        else -> ShortConversationQuality.compare(expected, result.text)
                     }
                     report.appendLine("$id\t$status")
-                    if (id in setOf("Irina-00", "Irina-01")) check(status == "exact") { "$id: $status" }
+                    results[id] = status
                 }
             }
+            ShortConversationQuality.verify(results)
         } finally { engine.closeAndJoin(); store.close() }
+    }
+
+    /** Network disabled. Checks native initialization and nonempty translations, not linguistic accuracy. */
+    @Test fun installedLanguageRoutes() = runBlocking<Unit> {
+        val provider = arguments.getString("checkRoutes")
+        assumeTrue(provider in setOf("mozilla", "tencent", "recognition"))
+        offline()
+        val codes = requireNotNull(arguments.getString("routeCodes")).split(':').map { LanguageId(it) }.toSet()
+        require(codes.isNotEmpty() && LanguageCatalog.ENGLISH !in codes)
+        val store = SpeechModelStore(context, speechModelCatalog(context))
+        val failures = mutableListOf<String>()
+        val preparation = MozillaTranslationPreparation(context)
+        val artifacts = TencentArtifactPreparation(context)
+        try {
+            File(context.filesDir, "routes-$provider.tsv").bufferedWriter().use { report ->
+                for (id in codes) {
+                    val pair = LanguagePair(id, LanguageCatalog.ENGLISH)
+                    val routes = setOf(pair, pair.reverse())
+                    val status = try {
+                        if (provider == "recognition") {
+                            // Exercise the decoder language tag with a fixed input, not a transcription score.
+                            val engine = TinyAsr.createEngine(context, store, pair, listening = true)
+                            try {
+                                if (engine.readiness() != SpeechRecognitionReadiness.READY) engine.install()
+                                engine.prepare()
+                                val pcm = ShortArray(16_000)
+                                engine.recognizeListeningDraft(ListeningDraftSnapshot.fromPcm(1L, pcm.size.toLong(), pcm, 0, pcm.size))
+                            } finally { engine.closeAndJoin() }
+                        } else {
+                            val engine: TranslationEngine = if (provider == "mozilla") MozillaTranslationEngine(routes, preparation)
+                                else TencentTranslationEngine(routes, artifacts)
+                            try {
+                                check(engine.prepare() == ModelAvailability.READY)
+                                for (direction in routes) {
+                                    val text = requireNotNull(LanguageCatalog.find(direction.source)).warmUpText
+                                    check(engine.translate(direction, text).isNotBlank())
+                                }
+                            } finally { engine.closeAndJoin() }
+                        }
+                        "ok"
+                    } catch (error: Exception) {
+                        if (error is kotlinx.coroutines.CancellationException) throw error
+                        failures += id.value
+                        android.util.Log.e("LanguageRoutes", "$provider $id", error)
+                        error.javaClass.simpleName
+                    }
+                    report.appendLine("${id.value}\t$status")
+                    report.flush()
+                }
+            }
+            check(failures.isEmpty()) { "$provider: $failures" }
+        } finally { store.close() }
     }
 
     @Test fun conversationPairs() = runBlocking<Unit> {

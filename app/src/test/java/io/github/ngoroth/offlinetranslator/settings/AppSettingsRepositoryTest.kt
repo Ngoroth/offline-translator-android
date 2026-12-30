@@ -3,7 +3,6 @@ package io.github.ngoroth.offlinetranslator.settings
 import io.github.ngoroth.offlinetranslator.core.AppSettings
 import io.github.ngoroth.offlinetranslator.core.LanguageCatalog
 import io.github.ngoroth.offlinetranslator.core.LanguagePair
-import io.github.ngoroth.offlinetranslator.core.SpeechOutputBackend
 import androidx.datastore.core.Serializer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CompletableDeferred
@@ -162,29 +161,6 @@ class AppSettingsRepositoryTest {
         }
     }
 
-    @Test fun previousRecognitionChoicesKeepOtherSettingsWithoutReactivatingAService() = runBlocking {
-        for (backend in listOf("whisper", "system-offline", "tinyasr")) {
-            val file = File(temp.root, "$backend.json")
-            file.writeText(AppSettingsTestFixtures.document()
-                .put("speechRecognitionBackend", backend)
-                .put("speechRecognitionService", "missing.provider/.RecognitionService")
-                .put("speechOutputEnabled", false)
-                .put("listeningLanguagePair", JSONObject().put("source", "fr").put("target", "en"))
-                .toString())
-            val expected = AppSettingsTestFixtures.selected.copy(speechOutputEnabled = false,
-                listeningLanguagePair = LanguagePair(LanguageCatalog.FRENCH, LanguageCatalog.ENGLISH))
-            val repository = AppSettingsRepository(file)
-            try {
-                assertEquals(expected, repository.current())
-                assertFalse(repository.corruptionNotice.value)
-                repository.save(repository.current().copy(ttsSpeedPercent = 115))
-            } finally { repository.closeAndJoin() }
-            val saved = JSONObject(file.readText())
-            assertEquals("tinyasr", saved.getString("speechRecognitionBackend"))
-            assertTrue(saved.isNull("speechRecognitionService"))
-        }
-    }
-
     @Test
     fun corruptedFileTriggersNoticeAndFallsBackToDefaults() = runBlocking {
         val file = File(temp.root, "settings.json")
@@ -328,7 +304,6 @@ internal object AppSettingsTestFixtures {
     val freshInstall = AppSettings()
     val selected = AppSettings(
         languagePair = LanguagePair(LanguageCatalog.ENGLISH, LanguageCatalog.RUSSIAN),
-        speechOutputBackend = SpeechOutputBackend.PIPER,
         translationEngineId = "tencent",
         translationSetupComplete = true,
         vadMinSilenceMs = 900,
@@ -336,6 +311,6 @@ internal object AppSettingsTestFixtures {
     )
 
     fun document(): JSONObject = JSONObject(
-        """{"schemaVersion":7,"languagePair":{"source":"en","target":"ru"},"speechOutputBackend":"piper","speechRecognitionBackend":"tinyasr","speechRecognitionService":null,"translationEngineId":"tencent","translationSetupComplete":true,"vadModelId":"vad-silero-6.2.2","vadMinSilenceMs":900,"ttsSpeedPercent":110}""",
+        """{"schemaVersion":1,"languagePair":{"source":"en","target":"ru"},"speechOutputEnabled":true,"translationEngineId":"tencent","translationSetupComplete":true,"vadModelId":"vad-silero-6.2.2","vadMinSilenceMs":900,"ttsSpeedPercent":110}""",
     )
 }

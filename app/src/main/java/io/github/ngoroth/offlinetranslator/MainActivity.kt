@@ -9,19 +9,16 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.core.view.WindowCompat
 import io.github.ngoroth.offlinetranslator.ui.AppTheme
+import io.github.ngoroth.offlinetranslator.ui.TranslatorTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import io.github.ngoroth.offlinetranslator.core.LanguageCatalog
 import io.github.ngoroth.offlinetranslator.ui.InterfaceLanguage
 import io.github.ngoroth.offlinetranslator.ui.ScreenAwake
 
@@ -47,14 +44,13 @@ class MainActivity : ComponentActivity() {
                 AppTheme.DARK -> true
                 AppTheme.LIGHT -> false
             }
-            val colors = remember(dark) { if (dark) darkColorScheme() else lightColorScheme() }
             SideEffect {
                 WindowCompat.getInsetsController(window, window.decorView).apply {
                     isAppearanceLightStatusBars = !dark
                     isAppearanceLightNavigationBars = !dark
                 }
             }
-            MaterialTheme(colorScheme = colors) {
+            TranslatorTheme(dark) {
                 if (initialLocaleReady) {
                     // This branch latches once: subsequent locale changes never unmount route state.
                     TranslatorHome(screenAwake = screenAwake, appTheme = theme, onAppThemeSelected = {
@@ -108,11 +104,7 @@ class MainActivity : ComponentActivity() {
     private fun updateLocaleReadiness() {
         val selected = InterfaceLanguage.current(this)
         val effective = resources.configuration.locales[0]
-        val effectiveLanguage = if (effective.language == "in") "id" else effective.language
-        localeConfigurationReady = effectiveLanguage == selected.value &&
-            (selected != LanguageCatalog.CHINESE ||
-                (effective.script != "Hant" && effective.country != "TW" &&
-                    effective.country != "HK" && effective.country != "MO"))
+        localeConfigurationReady = InterfaceLanguage.matches(selected, effective)
         if (localeConfigurationReady) initialLocaleReady = true
         // Await configuration delivery without blocking/polling or drawing a stale localized surface.
         // The draw gate also covers foreground re-entry, preserving the mounted composition.

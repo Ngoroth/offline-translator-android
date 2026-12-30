@@ -89,7 +89,7 @@ val verifyMozillaNativeArchive = tasks.register("verifyMozillaNativeArchive") {
                     "AndroidManifest.xml", "classes.jar", "proguard.txt",
                     "assets/mozilla-native/THIRD_PARTY.md", "assets/mozilla-native/licenses/mozilla-LICENSE",
                     "assets/mozilla-native/licenses/LGPL-2.1",
-                ) + listOf("en", "es", "it", "zh", "de", "pl", "pt", "ru", "fr", "nl")
+                ) + listOf("en", "es", "it", "zh", "de", "pl", "pt", "ru", "fr", "nl", "cs", "el", "fi", "hu", "is", "lt", "lv", "ro", "sk", "sl", "sv", "ta")
                     .map { "assets/mozilla/prefixes/$it.txt" }
                 if (!names.containsAll(required)) reject("missing notices or source splitter data")
                 val libraries = names.filter { it.startsWith("jni/") }.sorted()

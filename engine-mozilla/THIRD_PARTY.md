@@ -12,7 +12,7 @@ Original full license/notice files from the exact exported sources and NDK are b
 
 ## Source splitter data
 
-The unmodified upstream `nonbreaking_prefix.{en,es,it,zh,de,pl,pt,ru,fr,nl}` data is bundled as `assets/mozilla/prefixes/<appcode>.txt`. This data was copied upstream from Moses and is licensed LGPL-2.1; it is read as replaceable data, not compiled into the native library. The AAR includes the ssplit attribution, prefix README, full LGPL-2.1 text and exact member hashes. Chinese app code `zh` uses the upstream `zh` prefix file. For `vi,id,ko,th,tr,hi,ja`, upstream ships no corresponding prefix file; the provider explicitly supplies an empty file, preserving upstream regex-only segmentation. No invented prefix lists are substituted.
+The unmodified upstream `nonbreaking_prefix.{en,es,it,zh,de,pl,pt,ru,fr,nl,cs,el,fi,hu,is,lt,lv,ro,sk,sl,sv,ta}` data is bundled as `assets/mozilla/prefixes/<appcode>.txt`. This data was copied upstream from Moses and is licensed LGPL-2.1; it is read as replaceable data, not compiled into the native library. The AAR includes the ssplit attribution, prefix README, full LGPL-2.1 text and exact member hashes. Chinese app code `zh` uses the upstream `zh` prefix file. For `vi,id,ko,th,tr,hi,ja,af,ar,az,be,bg,bn,da,et,fa,gu,he,hr,kn,ml,mr,ms,no,sq,sr,te,uk,ur`, upstream ships no corresponding prefix file; the provider explicitly supplies an empty file, preserving upstream regex-only segmentation. No invented prefix lists are substituted.
 
 ## Corresponding source and reproducibility
 
@@ -40,3 +40,9 @@ Partial graph destruction tolerates a device/workspace that was not initialized,
 Shortlist validation treats offsets as half-open range boundaries: a valid empty trailing row may start at the list end. It still verifies the binary checksum, end sentinel and every target vocabulary index, and rejects out-of-range or reversed row boundaries. Model files and their attested hashes are unchanged.
 
 A blocking owner uses cache size zero, disposes the entire service and selected models after any failure, and cannot be reused. A fresh owner is required. There is no cancellation API: the caller stops admission/publication and joins accepted calls. JNI symbols and the exception constructor are kept by `consumer-rules.pro`; all non-JNI exports are hidden. Native instrumentation-only entry points exercise the same validators, snapshots and allocation classification without substituting a translation backend. ARM cross-compilation does not establish ARM runtime performance or success.
+
+## Additional translation directions
+
+The application pins model files by SHA-256 and byte length from the [Firefox Remote Settings translation models collection](https://firefox.settings.services.mozilla.com/v1/buckets/main/collections/translations-models/records). Only complete, stable sets with both English directions are selected. The files are not bundled in the application. Norwegian Bokmål uses the Mozilla `nb` models. The exact attachment URLs, versions and file hashes are in `src/main/resources/mozilla-translation-catalog.json`.
+
+For very short inputs the beam budget has a floor of 16 steps, retaining the normal twice-input limit above that floor. Only results with a real end-of-sentence token are accepted.

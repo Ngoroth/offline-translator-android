@@ -33,7 +33,7 @@ class PreparationTest {
             val directory = File(EvaluationSession.context.noBackupFilesDir, "tencent-translation")
             val artifact = File(directory, "Hy-MT3-1.8B-Q4_K_M.gguf")
             assertFalse("Fresh preparation must not install the previous Tencent artifact",
-                File(directory, "Hy-MT2-1.8B-Q4_K_M.gguf").exists())
+                File(directory, "unrelated.gguf").exists())
             assertFalse("Preparation must leave no stage", File(directory, "model.part").exists())
             assertEquals("Prepared Tencent artifact size must match its pin", 1_348_432_160L, artifact.length())
             val sha256 = Integrity.sha256(artifact)

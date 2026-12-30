@@ -11,7 +11,10 @@ val generateLicenseAssets = tasks.register<Sync>("generateLicenseAssets") {
     from(layout.projectDirectory.file("src/main/privacy/privacy-policy-ru.md"))
     from(rootProject.layout.projectDirectory.file("LICENSE"))
     from(rootProject.layout.projectDirectory.file("THIRD_PARTY_NOTICES.md"))
-    from(rootProject.layout.projectDirectory.dir("LICENSES")) { into("LICENSES") }
+    from(rootProject.layout.projectDirectory.dir("LICENSES")) {
+        exclude("piper-phonemize-*", "espeak-ng-*", "Tencent-Hy-MT2-*")
+        into("LICENSES")
+    }
     from(rootProject.layout.projectDirectory.file("engine-sherpa/THIRD_PARTY.md")) { into("engine-sherpa") }
     from(rootProject.layout.projectDirectory.file("engine-tinyasr/THIRD_PARTY.md")) { into("engine-tinyasr") }
     from(rootProject.layout.projectDirectory.file("engine-tencent/THIRD_PARTY.md")) { into("engine-tencent") }
@@ -86,6 +89,8 @@ tasks.matching { it.name == "preDebugAndroidTestBuild" || it.name == "mergeDebug
 }
 
 android {
+    // Language changes must also work offline after a device-specific Play installation.
+    bundle { language { enableSplit = false } }
     namespace = "io.github.ngoroth.offlinetranslator"
     compileSdk = 37
     ndkVersion = "28.2.13676358"

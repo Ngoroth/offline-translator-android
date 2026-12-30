@@ -64,8 +64,7 @@ class RuntimeSettingsRouteTest {
         runtime = AppRuntime.get(context)
         original = runtime.settings.current()
         commitNativeSettings(runtime, AppSettings(translationEngineId = "tencent", translationSetupComplete = true,
-            listeningLanguagePair = original.listeningLanguagePair,
-            speechOutputBackend = SpeechOutputBackend.PIPER))
+            listeningLanguagePair = original.listeningLanguagePair))
         val pair = AppSettings().languagePair
         if (runtime.settings.current().languagePair != pair) assertTrue(runtime.updateLanguagePair(runtime.settings.current().languagePair, pair))
         requirePreparedTranslation(pair)
@@ -126,9 +125,8 @@ class RuntimeSettingsRouteTest {
             .fetchSemanticsNode().config[SemanticsProperties.Text].joinToString("") { it.text }
         openSettings()
         choose(SettingsTestTags.SPEED, "110")
-        choose(SettingsTestTags.OUTPUT_BACKEND, SpeechOutputBackend.SYSTEM_OFFLINE.persistedId)
         applyAndClose()
-        runBlocking { assertEquals(baseline.copy(ttsSpeedPercent = 110, speechOutputBackend = SpeechOutputBackend.SYSTEM_OFFLINE), runtime.settings.current()) }
+        runBlocking { assertEquals(baseline.copy(ttsSpeedPercent = 110), runtime.settings.current()) }
         compose.onNodeWithText(result).assertExists()
         assertEquals("Conversation-only Apply must retain the actual Text owner", retainedOwnerVersion, runtime.owners.ownershipVersion.value)
         compose.onNodeWithTag(TranslationTestTags.INPUT).assertTextContains("I will not take the bus.")
@@ -219,14 +217,14 @@ class RuntimeSettingsRouteTest {
         clickTranslateAndWait("bus")
     }
 
-    @Test fun independentAdvancedBackendApplyPersistsAcrossRestartWithoutChangingMainPair() {
+    @Test fun speechRateApplyPersistsAcrossRestartWithoutChangingMainPair() {
         showText()
         val baseline = runBlocking { runtime.settings.current() }
         openSettings()
         compose.onNodeWithTag(SettingsTestTags.RECOGNITION_BACKEND).assertDoesNotExist()
-        choose(SettingsTestTags.OUTPUT_BACKEND, SpeechOutputBackend.SYSTEM_OFFLINE.persistedId)
+        choose(SettingsTestTags.SPEED, "115")
         applyAndClose()
-        val final = baseline.copy(speechOutputBackend = SpeechOutputBackend.SYSTEM_OFFLINE)
+        val final = baseline.copy(ttsSpeedPercent = 115)
         compose.waitUntil(30_000) { runBlocking { runtime.settings.current() == final && !runtime.busy.value } }
         assertEquals(baseline.languagePair, final.languagePair)
         hideHome()
@@ -237,34 +235,26 @@ class RuntimeSettingsRouteTest {
         }
     }
 
-    @Test fun textOnlyMainSelectionPersistsWithoutBuildingConversationAndTextRemainsEditable() {
-        val baseline = runBlocking { runtime.settings.current() }
-        val selected = baseline.copy(languagePair = LanguagePair(LanguageCatalog.FRENCH, LanguageCatalog.ENGLISH))
-        runBlocking { requirePreparedTranslation(selected.languagePair) }
-        showConversation()
-        awaitConversationReady()
-        val builds = captureBuilds.get()
-        choose(ConversationTestTags.LANGUAGE_FIRST, LanguageCatalog.FRENCH.value)
-        compose.waitUntil(30_000) {
-            runBlocking { runtime.settings.current() == selected } &&
-                compose.onAllNodes(hasTestTag(ConversationTestTags.LANGUAGE_FIRST) and isEnabled())
-                    .fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onNodeWithTag(ConversationTestTags.SESSION_ACTION).assertIsNotEnabled()
-        compose.onNodeWithTag(ConversationTestTags.LANGUAGE_FIRST).performScrollTo().assertIsEnabled()
-        assertEquals("Text-only conversation selection must not construct speech", builds, captureBuilds.get())
-        compose.onNodeWithTag(ConversationTestTags.OPEN_TEXT).performScrollTo().assertIsDisplayed().assertIsEnabled().performTouchInput { click() }
-        compose.waitUntil(30_000) { compose.onAllNodes(hasTestTag(TranslationTestTags.INPUT) and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag(TranslationTestTags.LANGUAGE_FIRST).performScrollTo().assertTextContains(languageLabel(LanguageCatalog.FRENCH))
-        compose.onNodeWithTag(TranslationTestTags.INPUT).performScrollTo().performTextReplacement("Je ne prendrai pas le bus.")
-        androidx.test.espresso.Espresso.closeSoftKeyboard()
-        compose.onNodeWithTag(TranslationTestTags.TRANSLATE).assertIsDisplayed().assertIsEnabled().performClick()
-        compose.waitUntil(30_000) { compose.onAllNodes(hasTestTag(TranslationTestTags.TRANSLATE) and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
-        clickHomeControl(compose.onNodeWithText(context.getString(R.string.mode_conversation)))
-        compose.onNodeWithTag(ConversationTestTags.LANGUAGE_FIRST).performScrollTo().assertIsEnabled()
-        compose.onNodeWithTag(ConversationTestTags.SESSION_ACTION).assertIsNotEnabled()
-        assertEquals(builds, captureBuilds.get())
-        runBlocking { assertEquals(selected, runtime.settings.current()) }
+    @Test fun switchingProviderFiltersLanguageMenuAndWarnsBeforeReplacingUnsupportedPair() {
+        showText()
+        val tag = TranslationTestTags.LANGUAGE_FIRST
+        compose.waitUntil(30_000) { compose.onAllNodes(hasTestTag(tag) and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        choose(tag, "am")
+        compose.waitUntil(30_000) { runtime.loadedSettings()?.languagePair?.source == LanguageId("am") }
+        clickHomeControl(compose.onNodeWithTag("settings_button"))
+        val selector = "${SettingsTestTags.TRANSLATION_ENGINE}_option_mozilla"
+        compose.waitUntil(30_000) { compose.onAllNodes(hasTestTag(selector) and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag(selector).performScrollTo().assertIsEnabled().performClick().assertIsSelected()
+        compose.onNodeWithText(context.getString(R.string.settings_pair_replaced)).performScrollTo().assertIsDisplayed()
+        assertEquals("tencent", runtime.loadedSettings()?.translationEngineId)
+        compose.onNodeWithTag(SettingsTestTags.APPLY).performClick()
+        compose.waitUntil(30_000) { runtime.loadedSettings()?.translationEngineId == "mozilla" && !runtime.busy.value }
+        compose.onNodeWithTag(SettingsTestTags.CLOSE).performClick()
+        assertEquals(AppSettings().languagePair, runtime.loadedSettings()?.languagePair)
+        compose.onNodeWithTag(tag).performScrollTo().performClick()
+        compose.onNodeWithTag("${tag}_option_am").assertDoesNotExist()
+        compose.onNodeWithTag("${tag}_option_uk").performScrollTo().assertIsDisplayed().performClick()
+        compose.waitUntil(30_000) { runtime.loadedSettings()?.languagePair?.source == LanguageId("uk") }
     }
 
     @Test fun advancedResetKeepsTextPairAndSelectsTencentTinyAsrAndSystemOutput() {
@@ -279,8 +269,7 @@ class RuntimeSettingsRouteTest {
         openSettings()
         choose(SettingsTestTags.SPEED, "110")
         compose.onNodeWithTag(SettingsTestTags.RESET).performScrollTo().assertIsDisplayed().performClick()
-        val expected = AppSettings(languagePair = enDe, translationEngineId = "tencent", translationSetupComplete = true,
-            speechOutputBackend = SpeechOutputBackend.SYSTEM_OFFLINE)
+        val expected = AppSettings(languagePair = enDe, translationEngineId = "tencent", translationSetupComplete = true)
         compose.waitUntil(30_000) { runBlocking { runtime.settings.current() == expected && !runtime.busy.value } }
         compose.onNodeWithTag(SettingsTestTags.CLOSE).performClick()
         compose.onNodeWithTag(TranslationTestTags.LANGUAGE_SECOND).performScrollTo().assertTextContains(languageLabel(LanguageCatalog.GERMAN))
@@ -322,7 +311,7 @@ class RuntimeSettingsRouteTest {
         compose.onNodeWithTag(SettingsTestTags.ADVANCED).performScrollTo().performClick()
         compose.onNodeWithTag(SettingsTestTags.APPLY).assertIsNotEnabled().performTouchInput { click() }
         compose.onNodeWithTag(SettingsTestTags.RESET).performScrollTo().assertIsNotEnabled().performTouchInput { click() }
-        compose.onNodeWithTag(SettingsTestTags.OUTPUT_BACKEND).performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag(SettingsTestTags.SPEED).performScrollTo().assertIsNotEnabled()
         runBlocking { assertEquals("Busy Apply and Reset must not commit", swapped, runtime.settings.current()) }
         compose.onNodeWithTag(SettingsTestTags.CLOSE).performClick()
         assertTrue("Opening settings while busy cannot stop capture", activeCapture.running)
@@ -559,11 +548,11 @@ class RuntimeSettingsRouteTest {
             compose.waitUntil(15_000) { !vm.state.value.loading }
             compose.runOnIdle {
                 vm.beginEditing()
-                vm.updateDraft(baseline.copy(speechOutputBackend = SpeechOutputBackend.SYSTEM_OFFLINE, ttsSpeedPercent = 110))
+                vm.updateDraft(baseline.copy(ttsSpeedPercent = 110))
             }
             choose(ConversationTestTags.LANGUAGE_FIRST, LanguageCatalog.ENGLISH.value)
             awaitConversationSettings(swapped)
-            val firstDraft = swapped.copy(speechOutputBackend = SpeechOutputBackend.SYSTEM_OFFLINE, ttsSpeedPercent = 110)
+            val firstDraft = swapped.copy(ttsSpeedPercent = 110)
             compose.waitUntil(15_000) { vm.state.value.draft == firstDraft }
             compose.runOnIdle { vm.cancelDraft(); assertEquals(swapped, vm.state.value.draft) }
             runBlocking { assertEquals(swapped, runtime.settings.current()) }
@@ -592,7 +581,7 @@ class RuntimeSettingsRouteTest {
         } finally { compose.runOnIdle { store.clear() } }
     }
 
-    @Test fun backendTeardownFailureOccursBeforePersistenceAndRemainsSticky() {
+    @Test fun speedChangeTeardownFailureOccursBeforePersistenceAndRemainsSticky() {
         val baseline = runBlocking { runtime.settings.current() }
         val barrier = CaptureCloseBarrier(fail = true)
         captureCloseBarrier = barrier
@@ -600,10 +589,10 @@ class RuntimeSettingsRouteTest {
         showConversation()
         awaitConversationReady()
         openSettings()
-        choose(SettingsTestTags.OUTPUT_BACKEND, SpeechOutputBackend.SYSTEM_OFFLINE.persistedId)
+        choose(SettingsTestTags.SPEED, "115")
         compose.onNodeWithTag(SettingsTestTags.APPLY).performClick()
         compose.waitUntil(15_000) { barrier.entered.isCompleted }
-        runBlocking { assertEquals("Backend cannot commit until actual release", baseline, runtime.settings.current()) }
+        runBlocking { assertEquals("Rate cannot commit until actual release", baseline, runtime.settings.current()) }
         barrier.proceed.complete(Unit)
         compose.waitUntil(30_000) { runtime.owners.teardownFailed.value }
         compose.onNodeWithText(context.getString(R.string.settings_teardown_error)).performScrollTo().assertIsDisplayed()
@@ -613,7 +602,7 @@ class RuntimeSettingsRouteTest {
         compose.onNodeWithTag(ConversationTestTags.SESSION_ACTION).assertIsNotEnabled()
     }
 
-    @Test fun backendSaveFailureKeepsPiperWhilePostCommitOpenFailureKeepsSystem() {
+    @Test fun speedSaveFailureKeepsPreviousValueWhilePostCommitOpenFailureKeepsNewValue() {
         val baseline = runBlocking { runtime.settings.current() }
         showConversation()
         awaitConversationReady()
@@ -622,7 +611,7 @@ class RuntimeSettingsRouteTest {
         try {
             Os.chmod(directory.path, permissions and 0x92.inv())
             openSettings()
-            choose(SettingsTestTags.OUTPUT_BACKEND, SpeechOutputBackend.SYSTEM_OFFLINE.persistedId)
+            choose(SettingsTestTags.SPEED, "115")
             compose.onNodeWithTag(SettingsTestTags.APPLY).performClick()
             compose.waitUntil(30_000) { compose.onAllNodesWithText(context.getString(R.string.settings_save_error)).fetchSemanticsNodes().isNotEmpty() }
             runBlocking { assertEquals(baseline, runtime.settings.current()) }
@@ -631,9 +620,9 @@ class RuntimeSettingsRouteTest {
         awaitConversationReady()
         compose.runOnIdle { failCaptureBuild = true }
         openSettings()
-        choose(SettingsTestTags.OUTPUT_BACKEND, SpeechOutputBackend.SYSTEM_OFFLINE.persistedId)
+        choose(SettingsTestTags.SPEED, "115")
         compose.onNodeWithTag(SettingsTestTags.APPLY).performClick()
-        val committed = baseline.copy(speechOutputBackend = SpeechOutputBackend.SYSTEM_OFFLINE)
+        val committed = baseline.copy(ttsSpeedPercent = 115)
         compose.waitUntil(30_000) { runBlocking { runtime.settings.current() == committed && !runtime.busy.value } }
         compose.onNodeWithText(context.getString(R.string.settings_save_error)).assertDoesNotExist()
         compose.onNodeWithTag(SettingsTestTags.CLOSE).performClick()

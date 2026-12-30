@@ -188,8 +188,7 @@ class RuntimeOwnerTest {
 
     @Test fun unownedOutputEscapePatchRejectsARevokedRequestWithoutConstructingAnOwner() = runTest {
         val controller = RuntimeOwnerController(this)
-        var saved = AppSettings(speechOutputBackend = SpeechOutputBackend.PIPER,
-            languagePair = LanguagePair(LanguageCatalog.DUTCH, LanguageCatalog.ENGLISH))
+        var saved = AppSettings(languagePair = LanguagePair(LanguageCatalog.DUTCH, LanguageCatalog.ENGLISH))
         assertFalse(controller.saveSpeechOutput(null, { false }) {
             saved = saved.copy(speechOutputEnabled = false)
             true
@@ -1053,22 +1052,22 @@ class RuntimeOwnerTest {
         val liveOwners = AtomicInteger()
         val peakLiveOwners = AtomicInteger()
         val leaseFinished = CompletableDeferred<Unit>()
-        var backend = "piper"
+        var backend = "mozilla"
         try {
             val old = controller.replace { LeaseOwner(1, liveOwners, peakLiveOwners, leaseFinished) }
             val apply = async(start = CoroutineStart.UNDISPATCHED) {
-                controller.saveIfIdle(retainOwner = { false }) { backend = "system-offline" }
+                controller.saveIfIdle(retainOwner = { false }) { backend = "tencent" }
             }
             old.closeStarted.await()
-            assertEquals("piper", backend)
+            assertEquals("mozilla", backend)
             assertFalse(apply.isCompleted)
             assertEquals(1, liveOwners.get())
             leaseFinished.complete(Unit)
             assertTrue(apply.await())
             assertTrue(old.closed)
             assertEquals(0, liveOwners.get())
-            assertEquals("system-offline", backend)
-            val successor = controller.createIfUnowned(isFresh = { backend == "system-offline" }) {
+            assertEquals("tencent", backend)
+            val successor = controller.createIfUnowned(isFresh = { backend == "tencent" }) {
                 LeaseOwner(2, liveOwners, peakLiveOwners)
             }
             assertNotNull(successor)
@@ -1085,15 +1084,15 @@ class RuntimeOwnerTest {
         val observationJob = SupervisorJob()
         val controller = RuntimeOwnerController(CoroutineScope(coroutineContext + observationJob))
         val failure = IllegalStateException("speech shutdown failed")
-        var backend = "piper"
+        var backend = "mozilla"
         var opened = false
         try {
             controller.replace { LeaseOwner(1, AtomicInteger(), AtomicInteger(), closeFailure = failure) }
             val actual = runCatching {
-                controller.saveIfIdle(retainOwner = { false }) { backend = "system-offline" }
+                controller.saveIfIdle(retainOwner = { false }) { backend = "tencent" }
             }.exceptionOrNull()
             assertFailureSemantics(failure, actual)
-            assertEquals("piper", backend)
+            assertEquals("mozilla", backend)
             assertTrue(controller.teardownFailed.value)
             assertNull(controller.createIfUnowned(isFresh = { true }) {
                 opened = true
@@ -1111,18 +1110,18 @@ class RuntimeOwnerTest {
         val observationJob = SupervisorJob()
         val controller = RuntimeOwnerController(CoroutineScope(coroutineContext + observationJob))
         val failure = java.io.IOException("settings write failed")
-        var backend = "piper"
+        var backend = "mozilla"
         try {
             val old = controller.replace { TestOwner(1) }
             val actual = runCatching {
                 controller.saveIfIdle(retainOwner = { false }) { throw failure }
             }.exceptionOrNull()
             assertFailureSemantics(failure, actual)
-            assertEquals("piper", backend)
+            assertEquals("mozilla", backend)
             assertTrue(old.closed)
             assertFalse(controller.teardownFailed.value)
             assertFalse(controller.busy.value)
-            assertNotNull(controller.createIfUnowned(isFresh = { backend == "piper" }) { TestOwner(2) })
+            assertNotNull(controller.createIfUnowned(isFresh = { backend == "mozilla" }) { TestOwner(2) })
         } finally {
             controller.closeAndJoin()
             observationJob.cancelAndJoin()
@@ -1236,17 +1235,17 @@ class RuntimeOwnerTest {
         try {
             assertSame(native.models, owner.models.models)
             assertSame(recognition, owner.recognition)
-            assertFalse(owner.models.isConversationReady(speechOutputRequired = true))
+            assertFalse(owner.models.isConversationReady())
             assertEquals(0, native.installations)
             assertEquals(0, recognition.installations)
-            owner.models.install(speechOutputRequired = true)
+            owner.models.install()
             assertEquals(1, native.installations)
             assertEquals(1, recognition.installations)
-            assertTrue(owner.models.isConversationReady(speechOutputRequired = true))
+            assertTrue(owner.models.isConversationReady())
             recognition.readinessState.value = SpeechRecognitionReadiness.SCHEDULED
-            assertFalse(owner.models.isConversationReady(speechOutputRequired = true))
+            assertFalse(owner.models.isConversationReady())
             recognition.readinessState.value = SpeechRecognitionReadiness.READY
-            assertTrue(owner.models.isConversationReady(speechOutputRequired = true))
+            assertTrue(owner.models.isConversationReady())
             assertEquals(1, recognition.installations)
         } finally { owner.closeAndJoin().getOrThrow() }
         assertEquals(1, native.closes)
@@ -1280,11 +1279,11 @@ class RuntimeOwnerTest {
         val capture = SelectedCapture()
         val owner = conversationOwner(native, recognition, CoroutineScope(coroutineContext + SupervisorJob()), capture)
         try {
-            val failure = runCatching { owner.models.install(speechOutputRequired = true) }.exceptionOrNull()
+            val failure = runCatching { owner.models.install() }.exceptionOrNull()
             assertSame(recognition.installFailure, failure)
             assertTrue(native.ready)
             assertEquals(SpeechRecognitionReadiness.DOWNLOAD_FAILED, owner.recognition.readinessState.value)
-            assertFalse(owner.models.isConversationReady(speechOutputRequired = true))
+            assertFalse(owner.models.isConversationReady())
             assertEquals(1, native.installations)
             assertEquals(1, recognition.installations)
             assertEquals(0, capture.starts)
@@ -1305,7 +1304,7 @@ class RuntimeOwnerTest {
         }
         try {
             val checking = async(start = CoroutineStart.UNDISPATCHED) {
-                controller.use(owner) { owner.models.isConversationReady(speechOutputRequired = true) }
+                controller.use(owner) { owner.models.isConversationReady() }
             }
             var built = false
             val replacement = async(start = CoroutineStart.UNDISPATCHED) {
@@ -1380,8 +1379,8 @@ class RuntimeOwnerTest {
         var closes = 0
         override val models = MutableStateFlow<List<SpeechModelStatus>>(emptyList())
         override val downloadPackages = MutableStateFlow<List<SpeechModelStatus>>(emptyList())
-        override suspend fun install(speechOutputRequired: Boolean) { installations++; ready = true }
-        override suspend fun isConversationReady(speechOutputRequired: Boolean) = ready
+        override suspend fun install() { installations++; ready = true }
+        override suspend fun isConversationReady() = ready
         override fun close() { closes++ }
     }
 

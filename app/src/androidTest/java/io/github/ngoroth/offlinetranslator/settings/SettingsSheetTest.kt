@@ -48,6 +48,36 @@ class SettingsSheetTest {
     private val defaults = AppSettings(translationEngineId = "mozilla", translationSetupComplete = true)
     private val providers = listOf(MozillaTranslationEngine.descriptor, TencentTranslationEngine.descriptor)
 
+    @Test fun cancellingRestoreClosesDialogAndLeavesPackageAvailableForRetry() {
+        val model = SpeechModelStatus("shared", "", "", "", 32_000_000,
+            SpeechModelInstallState.ERROR, languages = setOf(LanguageId("fr"), LanguageId("de")))
+        var attempts = 0
+        var cancelled = false
+        compose.setContent { MaterialTheme {
+            RecognitionModels(true, { listOf(model) }, {
+                attempts++
+                if (attempts == 1) {
+                    try { kotlinx.coroutines.awaitCancellation() } finally { cancelled = true }
+                }
+                if (attempts == 2) throw io.github.ngoroth.offlinetranslator.core.PreparationFailure.WifiRequired()
+                true
+            }) { error("Unexpected removal") }
+        } }
+        fun restore() {
+            compose.onNodeWithTag("recognition_models").performClick()
+            compose.onNodeWithTag("restore_shared").performClick()
+            compose.onNodeWithTag("confirm_restore").performClick()
+        }
+        restore()
+        compose.onNodeWithTag("dismiss_recognition_models").performClick()
+        compose.runOnIdle { assertTrue(cancelled) }
+        restore()
+        compose.onNodeWithText(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.getString(io.github.ngoroth.offlinetranslator.R.string.error_wifi_required)).assertExists()
+        compose.onNodeWithTag("confirm_restore").performClick()
+        compose.onNodeWithTag("remove_shared").assertExists()
+        compose.runOnIdle { assertEquals(3, attempts) }
+    }
+
     @Test fun sharedRecognitionPackageRequiresConfirmationAndLeavesBundledLanguages() {
         val languages = setOf(LanguageId("fr"), LanguageId("de"))
         var packages = listOf(SpeechModelStatus("shared", "", "", "", 32_000_000,
@@ -96,7 +126,6 @@ class SettingsSheetTest {
             compose.onNodeWithTag("${SettingsTestTags.SPEED}_option_125").assertExists()
         }
         expandAdvanced()
-        choose(SettingsTestTags.OUTPUT_BACKEND, "piper")
         compose.onNodeWithTag(SettingsTestTags.RECOGNITION_SERVICE).assertDoesNotExist()
         choose(SettingsTestTags.SILENCE, "900") {
             compose.onNodeWithTag("${SettingsTestTags.SILENCE}_option_300").assertExists()
@@ -107,7 +136,7 @@ class SettingsSheetTest {
         compose.runOnIdle { assertEquals(null, applied) }
         compose.onNodeWithTag(SettingsTestTags.APPLY).assertIsDisplayed().performClick()
         compose.runOnIdle {
-            assertEquals(defaults.copy(translationEngineId = "tencent", speechOutputBackend = SpeechOutputBackend.PIPER,
+            assertEquals(defaults.copy(translationEngineId = "tencent",
                 vadMinSilenceMs = 900, ttsSpeedPercent = 110), applied)
         }
         compose.onNodeWithTag(SettingsTestTags.CLOSE).assertIsDisplayed()
@@ -128,18 +157,17 @@ class SettingsSheetTest {
         compose.onNodeWithTag(SettingsTestTags.RECOGNITION_BACKEND).assertDoesNotExist()
     }
 
-    @Test fun changingSpeechOutputNeverRequiresSelectingRecognition() {
+    @Test fun advancedSettingsDoNotExposeSpeechEngineSelectors() {
         val state = mutableStateOf(SettingsUiState(draft = defaults, loading = false, editable = true))
         compose.setContent { MaterialTheme {
             SettingsSheet(state.value, providers, { state.value = state.value.copy(draft = it) }, {}, {}, {}, {}, initiallyExpanded = true)
         } }
-        choose(SettingsTestTags.OUTPUT_BACKEND, "piper")
         expandAdvanced()
-        compose.onNodeWithTag(SettingsTestTags.OUTPUT_BACKEND).assertDoesNotExist()
+        compose.onNodeWithTag("settings_output_backend").assertDoesNotExist()
         expandAdvanced()
         compose.onNodeWithTag(SettingsTestTags.RECOGNITION_BACKEND).assertDoesNotExist()
         compose.onNodeWithTag(SettingsTestTags.RECOGNITION_SERVICE).assertDoesNotExist()
-        compose.runOnIdle { assertEquals(defaults.copy(speechOutputBackend = SpeechOutputBackend.PIPER), state.value.draft) }
+        compose.runOnIdle { assertEquals(defaults, state.value.draft) }
     }
 
     @Test fun shortFontTwoRussianFailureAndFooterStayReachableWhenAdvancedIsCollapsed() {
@@ -193,13 +221,11 @@ class SettingsSheetTest {
         selectEngine("tencent")
         choose(SettingsTestTags.SPEED, "115")
         expandAdvanced()
-        choose(SettingsTestTags.OUTPUT_BACKEND, "piper")
         compose.onNodeWithTag(SettingsTestTags.RECOGNITION_SERVICE).assertDoesNotExist()
         compose.onNodeWithTag(SettingsTestTags.APPLY).assertIsDisplayed().assertIsEnabled()
         compose.onNodeWithTag(SettingsTestTags.CLOSE).assertIsDisplayed()
         compose.runOnIdle {
             assertEquals(pair, state.value.draft.languagePair)
-            assertEquals(SpeechOutputBackend.PIPER, state.value.draft.speechOutputBackend)
             assertEquals(115, state.value.draft.ttsSpeedPercent)
         }
     }

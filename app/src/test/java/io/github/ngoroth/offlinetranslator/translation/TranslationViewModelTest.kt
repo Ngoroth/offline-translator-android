@@ -96,7 +96,7 @@ class TranslationViewModelTest {
         var updates = 0
         val capability = object : TranslationArtifactUpdate {
             override val state = MutableStateFlow(TranslationArtifactUpdateState(
-                TencentTranslationEngine.descriptor.copy(displayName = "Tencent Hy-MT2"), offerAvailable = true,
+                TencentTranslationEngine.descriptor.copy(displayName = "Previous provider"), offerAvailable = true,
             ))
             override suspend fun update() {
                 updates++

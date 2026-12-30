@@ -7,7 +7,6 @@ import io.github.ngoroth.offlinetranslator.conversation.ConversationProofFixture
 import io.github.ngoroth.offlinetranslator.core.LanguageCatalog
 import io.github.ngoroth.offlinetranslator.core.LanguagePair
 import io.github.ngoroth.offlinetranslator.core.SpeechSegment
-import io.github.ngoroth.offlinetranslator.core.SpeechOutputBackend
 import io.github.ngoroth.offlinetranslator.speechmodels.SelectedSpeechResources
 import io.github.ngoroth.offlinetranslator.tinyasr.TinyAsr
 import kotlinx.coroutines.runBlocking
@@ -30,14 +29,13 @@ class AutomaticLanguageRecognitionNativeTest {
         try {
             commitNativeSettings(runtime, original.copy(
                 languagePair = LanguagePair(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH),
-                speechOutputBackend = SpeechOutputBackend.PIPER,
             ))
             val config = runtime.settings.current().conversationConfig()
             assertEquals(setOf(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH), config.languages.toSet())
             val resources = SelectedSpeechResources.forConversation(runtime.speechModels, config,
                 TinyAsr.modelIds(runtime.speechModels.catalog, config.languages), TinyAsr.bundledLanguages)
             try {
-                assertTrue("Selected conversation resources must already be ready", resources.isConversationReady(speechOutputRequired = true))
+                assertTrue("Selected conversation resources must already be ready", resources.isConversationReady())
                 val engine = TinyAsr.createEngine(context, runtime.speechModels, config.pairFor(config.languages.first()), listening = false)
                 try {
                     withTimeout(120_000) { engine.prepare() }

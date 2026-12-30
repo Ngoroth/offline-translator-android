@@ -89,8 +89,9 @@ std::string element(JNIEnv* env, jobjectArray values, jsize index) {
 }
 
 bool validRoute(std::string_view route) {
-  constexpr std::array<std::string_view, 16> languages = {
-    "vi", "es", "id", "it", "zh", "ko", "de", "pl", "pt", "ru", "th", "tr", "fr", "hi", "ja", "nl"};
+  constexpr std::array<std::string_view, 50> languages = {
+    "vi", "es", "id", "it", "zh", "ko", "de", "pl", "pt", "ru", "th", "tr", "fr", "hi", "ja", "nl",
+    "af", "ar", "az", "be", "bg", "bn", "cs", "da", "el", "et", "fa", "fi", "gu", "he", "hr", "hu", "is", "kn", "lt", "lv", "ml", "mr", "ms", "no", "ro", "sk", "sl", "sq", "sr", "sv", "ta", "te", "uk", "ur"};
   if(route.size() != 5 || route[2] != '-') return false;
   const auto source = route.substr(0, 2), target = route.substr(3, 2);
   const auto language = source == "en" ? target : target == "en" ? source : std::string_view();

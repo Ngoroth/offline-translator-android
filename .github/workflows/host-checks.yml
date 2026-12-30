@@ -112,7 +112,7 @@ jobs:
           echo 'RUSTUP_TOOLCHAIN=1.92.0' >> "$GITHUB_ENV"
           python3 tools/android/prepare-tinyasr.py
 
-      - name: Prepare verified Sherpa and Piper runtimes
+      - name: Prepare verified Sherpa runtime
         shell: bash
         run: bash ./gradlew :engine-sherpa:prepareSherpaArchive --no-daemon --console=plain
 

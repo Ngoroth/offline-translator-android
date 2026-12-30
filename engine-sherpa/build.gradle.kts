@@ -8,7 +8,6 @@ plugins {
 data class ArchivePin(val archive: File, val url: String, val bytes: Long, val sha256: String) : java.io.Serializable
 
 val sherpaOnnxVersion = libs.versions.sherpa.onnx.get()
-val piperPhonemizeVersion = libs.versions.piper.phonemize.get()
 val archives = listOf(
     ArchivePin(
         layout.projectDirectory.file("libs/sherpa-onnx-$sherpaOnnxVersion.aar").asFile,
@@ -16,16 +15,11 @@ val archives = listOf(
         52_321_252L,
         "6420cfb86c2ef8462dadd77b2202b7430487bdfb2bc715e9ce2864871209a80e",
     ),
-    ArchivePin(
-        layout.projectDirectory.file("libs/piper-phonemize-$piperPhonemizeVersion.aar").asFile,
-        "https://github.com/csukuangfj/piper-phonemize/releases/download/v$piperPhonemizeVersion/piper-phonemize-$piperPhonemizeVersion.aar",
-        12_672_185L,
-        "d0ed1cc8ac8029937a10099539ff4e532e4ec875a4745137283b618d9075daa2",
-    ),
+
 )
 val prepareSherpaArchive = tasks.register("prepareSherpaArchive") {
     group = "build setup"
-    description = "Explicitly downloads and verifies the pinned official Sherpa and Piper AARs."
+    description = "Explicitly downloads and verifies the pinned official Sherpa AAR."
     val pins = archives
     doLast {
         pins.forEach { (archive, url, bytes, sha256) ->
@@ -36,7 +30,7 @@ val prepareSherpaArchive = tasks.register("prepareSherpaArchive") {
 }
 val verifySherpaArchive = tasks.register("verifySherpaArchive") {
     group = "verification"
-    description = "Verifies the pinned Sherpa and Piper AARs offline without repairing them."
+    description = "Verifies the pinned Sherpa AAR offline without repairing them."
     mustRunAfter(prepareSherpaArchive)
     val pins = archives
     doLast {
@@ -94,9 +88,6 @@ dependencies {
     implementation(project(":speech-models"))
     // Public factory configuration types and isolated JNI tests use Sherpa SDK types.
     api(libs.sherpa.onnx.runtime) {
-        artifact { type = "aar" }
-    }
-    implementation(libs.piper.phonemize.runtime) {
         artifact { type = "aar" }
     }
 

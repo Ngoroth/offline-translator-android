@@ -1,13 +1,7 @@
 package io.github.ngoroth.offlinetranslator.core
 
-enum class SpeechOutputBackend(val persistedId: String) {
-    SYSTEM_OFFLINE("system-offline"),
-    PIPER("piper"),
-}
-
 data class AppSettings(
     val languagePair: LanguagePair = LanguagePair(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH),
-    val speechOutputBackend: SpeechOutputBackend = SpeechOutputBackend.SYSTEM_OFFLINE,
     val speechOutputEnabled: Boolean = true,
     val translationEngineId: String = "tencent",
     val translationSetupComplete: Boolean = false,
@@ -23,6 +17,5 @@ data class AppSettings(
         vadModelId = vadModelId,
         vadMinSilenceMs = vadMinSilenceMs,
         ttsSpeedPercent = ttsSpeedPercent,
-        speechOutputBackend = speechOutputBackend,
     )
 }
