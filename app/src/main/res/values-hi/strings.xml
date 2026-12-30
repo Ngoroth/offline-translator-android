@@ -213,7 +213,6 @@
     <string name="language_name_uk">यूक्रेनियाई</string>
     <string name="language_name_ur">उर्दू</string>
     <string name="language_name_uz">उज़्बेक</string>
-    <string name="model_vad_silero">Silero VAD 6.2.2</string>
     <string name="translation_verifying">अनुवाद मॉडल की अखंडता जाँची जा रही है…</string>
     <string name="translation_loading">स्थानीय अनुवाद लोड और तैयार किया जा रहा है…</string>
     <string name="speech_downloading">वाक् संसाधन डाउनलोड हो रहे हैं…</string>

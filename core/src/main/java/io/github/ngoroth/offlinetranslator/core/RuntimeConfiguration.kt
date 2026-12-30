@@ -10,7 +10,6 @@ data class TextRuntimeConfig(val pair: LanguagePair, val engineId: String)
 class ConversationSessionConfig(
     languages: List<LanguageId>,
     val engineId: String,
-    val vadModelId: String,
     val vadMinSilenceMs: Int,
     val ttsSpeedPercent: Int,
 ) {

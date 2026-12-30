@@ -329,13 +329,6 @@ class SpeechModelStore private constructor(
             val fd = Os.open(directory.absolutePath, OsConstants.O_RDONLY, 0)
             try { Os.fsync(fd) } finally { Os.close(fd) }
         }
-        private val LEGACY_POINTERS = mapOf(
-            "vad-silero-6.2.2" to "VAD",
-            "ru-gigaam-v1-ctc-offline-2024-10-24" to "RUSSIAN_ASR",
-            "en-whisper-tiny.en-offline" to "ENGLISH_ASR",
-            "language-whisper-tiny-encoder" to "LANGUAGE_ENCODER",
-            "language-whisper-tiny-decoder" to "LANGUAGE_DECODER",
-        )
     }
 
     /** No runtime or store lock during transfer. The caller grants exclusive ownership only
@@ -507,24 +500,11 @@ class SpeechModelStore private constructor(
         val pointer = File(base, "active-package-${pkg.id}.txt")
         val directory = installedDirectory(pkg)
         val cached = verified[pkg.id]
-        // A present but corrupt schema2 pointer is authoritative: never consult legacy.
-        if (exists(pointer)) {
-            if (!validPointer(pointer, directory.name)) {
-                verified.remove(pkg.id)
-                return false
-            }
-            if (!verifyDigest && cached?.isCurrent() == true) return true
-        } else {
+        if (!validPointer(pointer, directory.name)) {
             verified.remove(pkg.id)
-            val legacyName = LEGACY_POINTERS[pkg.id] ?: return false
-            val legacy = File(base, "active-$legacyName.txt")
-            if (!validPointer(legacy, directory.name) || !verifyFiles(pkg, directory)) return false
-            currentCoroutineContext().ensureActive()
-            check(!closed.get()) { "Model store closed during migration" }
-            updatePointer(pkg, directory.name)
-            verified[pkg.id] = VerifiedPackage(directory, pkg)
-            return true
+            return false
         }
+        if (!verifyDigest && cached?.isCurrent() == true) return true
         verified.remove(pkg.id)
         if (!verifyFiles(pkg, directory)) {
             damagedPackages.add(pkg.id)

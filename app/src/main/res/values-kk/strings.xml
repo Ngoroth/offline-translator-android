@@ -213,7 +213,6 @@
     <string name="language_name_uk">Украин тілі</string>
     <string name="language_name_ur">Урду тілі</string>
     <string name="language_name_uz">Өзбек тілі</string>
-    <string name="model_vad_silero">Silero VAD 6.2.2</string>
     <string name="translation_verifying">Аударма моделінің тұтастығын тексеру…</string>
     <string name="translation_loading">Жергілікті аударма жүктеліп, ысытыла жатыр…</string>
     <string name="speech_downloading">Сөйлейтін ресурстарды жүктеп алып жатыр…</string>

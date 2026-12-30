@@ -311,6 +311,6 @@ internal object AppSettingsTestFixtures {
     )
 
     fun document(): JSONObject = JSONObject(
-        """{"schemaVersion":1,"languagePair":{"source":"en","target":"ru"},"speechOutputEnabled":true,"translationEngineId":"tencent","translationSetupComplete":true,"vadModelId":"vad-silero-6.2.2","vadMinSilenceMs":900,"ttsSpeedPercent":110}""",
+        """{"schemaVersion":1,"languagePair":{"source":"en","target":"ru"},"speechOutputEnabled":true,"translationEngineId":"tencent","translationSetupComplete":true,"vadMinSilenceMs":900,"ttsSpeedPercent":110}""",
     )
 }

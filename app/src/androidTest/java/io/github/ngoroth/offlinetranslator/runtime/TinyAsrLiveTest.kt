@@ -1,9 +1,8 @@
 package io.github.ngoroth.offlinetranslator.runtime
 
-import io.github.ngoroth.offlinetranslator.tinyasr.TinyAsr
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.ngoroth.offlinetranslator.core.*
-import io.github.ngoroth.offlinetranslator.sherpa.*
+import io.github.ngoroth.offlinetranslator.tinyasr.*
 import io.github.ngoroth.offlinetranslator.speechmodels.SelectedSpeechResources
 import io.github.ngoroth.offlinetranslator.speechmodels.SpeechModelStore
 import kotlinx.coroutines.*
@@ -101,13 +100,12 @@ class TinyAsrLiveTest {
 
     @Test fun incrementalThenStop() = runBlocking {
         val store = SpeechModelStore(context, speechModelCatalog(context))
-        val settings = AppSettings(listeningLanguagePair = pair)
         val input = Input(pcm("en_4"))
         val recognition = TinyAsr.createEngine(context, store, pair, true)
-        val capture = SherpaSpeechCaptureEngine(context, store, settings.vadModelId, 700, listening = true, openPcm = { input })
-        val resources = SelectedSpeechResources.forListening(store, pair, settings.vadModelId, null, false)
+        val capture = TinyAsrSpeechCaptureEngine(context, 700, listening = true, openPcm = { input })
+        val resources = SelectedSpeechResources.forListening(store, pair, null)
         val owner = ListeningRuntimeOwner(pair,capture,recognition,resources,Output(),CoroutineScope(Dispatchers.Default + SupervisorJob()),
-            streaming=false, streamObserver=null, initialPreview=true, overlapListeningStages=true)
+            overlapListeningStages = true)
         try {
             owner.models.install()
             recognition.prepare()

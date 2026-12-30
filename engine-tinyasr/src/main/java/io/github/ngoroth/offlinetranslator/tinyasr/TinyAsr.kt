@@ -273,8 +273,12 @@ object TinyAsr {
     }
 }
 
-private object TinyAsrNative {
+internal object TinyAsrNative {
     init { System.loadLibrary("tinyasr") }
+    external fun prepareVad(weights: ByteArray): Boolean
+    external fun openVad(): Long
+    external fun scoreVad(handle: Long, window: FloatArray): Float
+    external fun closeVad(handle: Long)
     external fun load(path: String, vad: String): Long
     external fun loadLid(data: ByteArray): Long
     external fun direction(lid: Long, samples: FloatArray, pair: String): Int

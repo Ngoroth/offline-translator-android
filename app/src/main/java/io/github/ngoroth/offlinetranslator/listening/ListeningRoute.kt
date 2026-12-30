@@ -40,7 +40,7 @@ internal fun ListeningRoute(runtime: AppRuntime, captureFactory: ListeningCaptur
     val loaded by runtime.settings.state.collectAsStateWithLifecycle()
     val settings = loaded.settings ?: return
     val pair = settings.listeningLanguagePair ?: settings.languagePair
-    val problem = remember(settings, captureFactory) { runtime.listeningProblem(settings, captureFactory) }
+    val problem = remember(settings, captureFactory) { runtime.listeningProblem(settings) }
     val scope = rememberCoroutineScope()
     val active by rememberUpdatedState(isActiveSurface)
     val transition by rememberUpdatedState(onLanguageTransitionChanged)
@@ -203,7 +203,7 @@ internal fun ListeningRoute(runtime: AppRuntime, captureFactory: ListeningCaptur
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     val packages = owner.downloadPackages.collectAsStateWithLifecycle().value
-                    ListeningPreparation(vm.checked, vm.speechReady, vm.installing, recognition, preparation, packages)
+                    ListeningPreparation(vm.checked, vm.installing, preparation, packages)
                     if (vm.checked && preparation?.phase == TranslationPreparationPhase.MISSING && provider != null) {
                         Text(stringResource(if (provider.id == "tencent") R.string.tencent_model_download_hint else R.string.mozilla_model_download_hint))
                     }

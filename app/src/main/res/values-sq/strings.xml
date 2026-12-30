@@ -213,7 +213,6 @@
     <string name="language_name_uk">Ukrainisht</string>
     <string name="language_name_ur">Urduisht</string>
     <string name="language_name_uz">Uzbekisht</string>
-    <string name="model_vad_silero">Silero VAD 6.2.2</string>
     <string name="translation_verifying">Verifikimi i integritetit të modelit të përkthimit…</string>
     <string name="translation_loading">Ngarkim dhe ngrohje e përkthimit lokal…</string>
     <string name="speech_downloading">Raportimi i burimeve të fjalës…</string>

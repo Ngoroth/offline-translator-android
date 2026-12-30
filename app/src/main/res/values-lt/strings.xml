@@ -213,7 +213,6 @@
     <string name="language_name_uk">Ukrainiečių</string>
     <string name="language_name_ur">Urdų</string>
     <string name="language_name_uz">Uzbekų</string>
-    <string name="model_vad_silero">Silero VAD 6.2.2</string>
     <string name="translation_verifying">Patikrinant vertimo modelio vientisumą…</string>
     <string name="translation_loading">Įkėlimas ir įšildymas vietinėje vertime…</string>
     <string name="speech_downloading">Įrašų išteklių atsisiuntimas…</string>

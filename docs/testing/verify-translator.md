@@ -14,8 +14,9 @@ Use a disposable QA installation on an authorized existing emulator. Instrument 
 
 - For new routes, use `runtime.TinyAsrQualificationTest#installedLanguageRoutes` with `-e checkRoutes recognition`, `mozilla` or `tencent` and `-e routeCodes uk:lt:ur` (colon-separated endpoints, excluding English). Stage all pinned files first and disable networking. Recognition checks native startup and a fixed decoder input only. Translation checks nonempty responses in both English directions, not the meaning or the quality of the result. Capture `files/routes-<provider>.tsv`. Use `prepareMozilla` with `-e prepareTinyMozilla true -e prepareMozillaSource uk` to prepare a single English pair explicitly over Wi-Fi.
 - Run `runtime.RuntimeSettingsRouteTest#switchingProviderFiltersLanguageMenuAndWarnsBeforeReplacingUnsupportedPair` with Tencent prepared to verify provider-specific filtering and the warning before replacing an unsupported selection.
-- `runtime.TinyAsrDownloadTest#prepareConversationSpeechCapture` with `-e checkDownload online` checks the default pair in a fresh private directory including the separate Silero capture download. `#prepareMissingFrench` accepts `online` or `offline`; verify the Wi-Fi prompt offline.
-- Prepare the language packs, VAD and selected voices first. For English/Russian, `runtime.TinyAsrQualificationTest#prepareMozilla` with `-e prepareTinyMozilla true` explicitly allows a validated Wi-Fi download. Prepare Hy-MT3 separately. Disconnect all networks and verify the absence of an active default network before inference.
+- `runtime.TinyAsrDownloadTest#prepareConversationSpeechCapture` checks that the default pair has no downloadable speech packages. `runtime.CaptureBoundaryTest#bundledCaptureStartsAndReopensWithFreshState` exercises the packaged detector and silence offline, with no external fixture. `TinyAsrDownloadTest#prepareMissingFrench` accepts `-e checkDownload online` or `offline`; verify the Wi-Fi prompt offline.
+- `runtime.CaptureBoundaryTest#compare` with `-e captureFixture true` checks 144 short prompts plus 48 Common Voice clips at original and one tenth amplitude, synthetic silence, noise and hum, and the 36 reference lecture intervals. Stage the exact `files/short-qa` and `files/listening-proof/inputs/listening-latency.wav` inputs described below. For `files/qa`, extract the unmodified PCM frames from each of the 48 WAVs under `test-data/corpus/v1/quality/{en,ru}/` as `<basename>.raw` (16 kHz mono PCM16 little-endian, no header). The test pins input bytes and the ordered 420 decisions from `c84d0f4`, including non-detections. Compare intervals on x86_64 first; investigate any ABI-specific differences before accepting changes. This checks boundaries, not language identification or transcript quality.
+- Prepare the language packs and selected voices first. For English/Russian, `runtime.TinyAsrQualificationTest#prepareMozilla` with `-e prepareTinyMozilla true` explicitly allows a validated Wi-Fi download. Prepare Hy-MT3 separately. Disconnect all networks and verify the absence of an active default network before inference.
 - `runtime.TinyAsrDownloadTest#removeSharedPackageOffline` with `-e tinyFixtures true` uses the prepared French/German archive in an isolated store. Check rejection of foreign files, failed offline repair, verified replacement, interrupted deletion, actual decoded cache size and both shared languages after removal.
 - `runtime.TinyAsrQualificationTest#offlinePlayback` with `-e tinyPlayback tencent` or `-e tinyPlayback mozilla` runs the packaged negation examples through TinyASR, translation and Android TTS. It checks a playback callback, not audible output. The microphone is bypassed.
 - `runtime.TinyAsrQualificationTest#mozillaRecoversAfterRejectedDraft` with `-e tinyPlayback mozilla` checks a real native expansion limit on installed Russian → English models. The rejected input must not produce a partial translation. The same engine must translate the next short input offline. The paced lecture below also exercises draft cancellation.
@@ -75,9 +76,7 @@ run from the repository root in PowerShell 7:
 Inspect the effective R8 configuration and analyzer output, not just task exit:
 code/resource shrinking, optimization and obfuscation must be enabled; debug
 remains unminified. There must be no global `-dontobfuscate`, `-dontrepackage`,
-`-dontshrink` or `-dontoptimize`, or app/dependency-wide blanket keeps. Check the precise Sherpa fields,
-descriptor classes, native-created result constructors and boxed streaming
-callback against `app/src/release/keepRules/release.keep`. Android's native-method
+`-dontshrink` or `-dontoptimize`, or app/dependency-wide blanket keeps. Check `TinyAsrNative` against `engine-tinyasr/consumer-rules.pro`. Android's native-method
 defaults and the narrow Tencent and Mozilla JNI consumer keeps remain applicable.
 
 For an unsigned static JNI check, prepare all native dependencies and run:
@@ -88,7 +87,7 @@ For an unsigned static JNI check, prepare all native dependencies and run:
 
 Hash `app/build/outputs/apk/release/app-release-unsigned.apk` and
 inspect **every** `classes*.dex` from that APK with Build Tools 36.0.0 `dexdump`.
-Compare the retained Sherpa result constructors and JNI-read fields to the pinned sources. Check both ABI closures, 16 KiB ELF LOAD and `zipalign -c -P 16 4` alignment. Check the three pinned TinyASR assets and confirm no Piper runtime, eSpeak data, translation weights, voice weights or extra language packs are bundled. Static checks do not replace optimized-device execution.
+Check both ABI closures, 16 KiB ELF LOAD and `zipalign -c -P 16 4` alignment. Check the four pinned speech assets and confirm no Sherpa, ONNX Runtime, Piper runtime, eSpeak data, translation weights, voice weights or extra language packs are bundled. Static checks do not replace optimized-device execution.
 
 Use a persistent, artifact-specific `$EvidenceDir` outside the checkout and
 disposable build directories. `$Keystore`, `$PasswordFile`, `$KeyAlias` and
@@ -226,7 +225,7 @@ release JNI behavior.
 
 On an isolated emulator with prepared models, launch the optimized APK twice in succession using `adb -s SERIAL shell am start -W -n io.github.ngoroth.offlinetranslator/.MainActivity` without force-stopping between launches. Verify that the newer activity can translate in Text and prepare Conversation after the previous one stops. Background all windows and return; the microphone must stay off until Start. Repeat on a fresh test install with Wi-Fi and explicitly prepare the missing translation resources after the second launch.
 
-Explicitly prepare pinned Tencent, TinyASR, VAD and RU/EN voices before disabling
+Explicitly prepare pinned Tencent, required TinyASR packs and RU/EN voices before disabling
 networking and verifying connectivity absence. On the actual release UI, exercise
 offline Text and multi-turn Conversation in both RU/EN directions, Stop/restart
 and an actual process force-stop/reopen. Exercise genuine local System output
@@ -267,7 +266,7 @@ to host backups, another worktree, release keys or another device.
 
 ## 0.3.1 regression checks (historical prerequisites)
 
-The release catalog keeps only TinyASR for recognition. The debug catalog retains comparison models and a separate native Whisper library for explicit qualification. References to earlier Whisper and Android recognition choices describe legacy test paths, not the 1.0.0 interface. Use TinyASR for current product tests; do not count legacy or skipped cases as TinyASR coverage.
+The release catalog keeps only TinyASR for recognition. The app debug catalog is identical; the historical evaluator is a separate module. References to earlier Whisper and Android recognition choices describe legacy test paths, not the 1.0.0 interface. Use TinyASR for current product tests; do not count legacy or skipped cases as TinyASR coverage.
 
 Use the prerequisites above and the installation procedure below. Record the build type, version, device, network state and result for each check. A debug run does not qualify an optimized distribution build.
 
@@ -386,9 +385,9 @@ inference check or permission to delete another owner's model packs.
 
 `RuntimeSettingsNativeTest#preparedRuntimeOwnerProcessesOfficialRussianFixture`
 is a separate **opt-in** production pipeline test, not part of the startup gate.
-It requires prepared paired Sherpa/Tencent native distributions in the installed
+It requires the TinyASR and Tencent native libraries in the installed
 app/test APKs, verified Tencent Hy-MT3 Q4_K_M weights (1,348,432,160 bytes), the shared
-TinyASR model, native VAD and the selected Russian/English Android TTS voice
+bundled TinyASR model, bundled Silero VAD and the selected Russian/English Android TTS voice
 resources. Prepare these explicitly online before testing offline; allow storage
 headroom and sufficient device memory. A missing resource is BLOCKED, not a reason
 to substitute mocks or another provider.
@@ -445,11 +444,10 @@ Run each selector separately with the app runner and a fresh external evidence d
 
 - `listening.ListeningScreenTest#compactLargeTextKeepsStopAndDirectionVisibleWithoutStealingReadingPosition`: model independent.
 - `runtime.SharedTranslationEngineNativeTest#listeningUsesForwardOnlyMozillaWhileExistingRoutesStillRequireBothDirections`: isolate an explicitly prepared Mozilla EN→RU store with reverse-only resources absent; disconnect all networks. Do not disturb existing packs to meet this prerequisite.
-- `listening.ListeningProductionIntegrationTest#tinyAsrForcedSilenceSeamAndOrderedAisleTail` and `listening.ListeningProductionIntegrationTest#tinyAsrImmediateStopRetainsPostCheckpointVoice`: prepare pinned VAD, TinyASR and the selected translator for English speech → Russian translation. Keep endpoint silence at 700 ms, grant microphone permission, disable host microphone injection and disconnect all networks.
-- **Historical debug comparison only.** Before `whisperStreamPerformance`, run `listening.ListeningProductionIntegrationTest#whisperStreamFirstWindowRecoversAndStopDrains` with the same offline Whisper/Hy-MT3 preparation. Preserve the separate growth and immediate-Stop JSONL files even on failure. A valid all-aligned run does not need to reproduce the host anomaly; a degraded run must recover real alignment in the growth session and preserve the complete first cue in both sessions. This prerequisite earns no cue timing credit.
+- `listening.ListeningProductionIntegrationTest#tinyAsrForcedSilenceSeamAndOrderedAisleTail` and `listening.ListeningProductionIntegrationTest#tinyAsrImmediateStopRetainsPostCheckpointVoice`: use bundled Silero and TinyASR and prepare the selected translator for English speech → Russian translation. Keep endpoint silence at 700 ms, grant microphone permission, disable host microphone injection and disconnect all networks.
 - `runtime.RuntimeSettingsRouteTest#textOnlyMainSelectionPersistsWithoutBuildingConversationAndTextRemainsEditable` and actual Home Conversation → Text → Conversation after changing the shared pair.
 
-Pull new app-private `files/listening-proof/*.jsonl` per invocation, including failures. The Whisper checks pace PCM through the production window reader and verify ordered VAD and Stop drain. The System check still requires meaningful live translations and one final aisle translation after capture closes. These are not acoustic microphone or latency proofs. For the continuous-speech gate, use `whisperStreamCalibratesActualDraftAndHistoryInk`, `draftGlyphCoverageRejectsOverhangAndUnverifiedInk`, and `whisperStreamPerformance` with the frozen nine-cue fixture and viewport. Retain the PNG and raw draw and delivery brackets and judge each cue separately.
+Pull app-private `files/listening-proof/*.jsonl` after each invocation, including failures. The TinyASR tests pace recorded PCM through the real detector and check ordered finals and Stop drain. An “isle” translation must not pass the “aisle” meaning check. These are not acoustic microphone or phone-latency proofs.
 
 For A4, require a correct, fully visible live translation before Stop and a later live update that adds another correct cue. After normal drain, adjudicate all nine cues against the ordered history, including numbers, qualifiers and negation. An unexplained PCM gap, capture error, missing cue or invalid representative PNG fails. A zero-exit runner or MT entry does not establish visible output.
 

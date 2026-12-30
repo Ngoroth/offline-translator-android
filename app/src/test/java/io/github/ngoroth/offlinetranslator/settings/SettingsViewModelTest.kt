@@ -2,7 +2,7 @@ package io.github.ngoroth.offlinetranslator.settings
 
 import io.github.ngoroth.offlinetranslator.core.*
 import io.github.ngoroth.offlinetranslator.runtime.SettingsValidator
-import io.github.ngoroth.offlinetranslator.sherpa.SherpaSpeechModelCatalog
+import io.github.ngoroth.offlinetranslator.tinyasr.TinyAsrSpeechModelCatalog
 import io.github.ngoroth.offlinetranslator.tencent.TencentTranslationEngine
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.cancel
@@ -56,7 +56,7 @@ class SettingsViewModelTest {
         Dispatchers.setMain(dispatcher)
         val repo = AppSettingsRepository(File(temp.root, "validation.json"), dispatcher)
         val editable = MutableStateFlow(true)
-        val catalog = File("../engine-sherpa/src/main/assets/speech-models.json").inputStream().use(SherpaSpeechModelCatalog::parse)
+        val catalog = File("../engine-tinyasr/src/main/assets/tinyasr-models.json").inputStream().use(TinyAsrSpeechModelCatalog::parse)
         val validator = SettingsValidator(catalog, setOf("tencent"), { _, pair -> TencentTranslationEngine.capability(pair) })
         val vm = SettingsViewModel(repo, editable, validator::problems,
             { repo.save(it.copy(languagePair = repo.current().languagePair)); true }, MutableStateFlow(false),

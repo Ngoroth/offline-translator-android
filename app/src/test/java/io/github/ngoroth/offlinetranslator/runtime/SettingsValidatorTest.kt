@@ -2,11 +2,9 @@ package io.github.ngoroth.offlinetranslator.runtime
 
 import io.github.ngoroth.offlinetranslator.core.*
 import io.github.ngoroth.offlinetranslator.tencent.TencentTranslationEngine
-import io.github.ngoroth.offlinetranslator.sherpa.SherpaSpeechModelCatalog
 import org.json.JSONObject
 import io.github.ngoroth.offlinetranslator.tinyasr.TinyAsrSpeechModelCatalog
 import io.github.ngoroth.offlinetranslator.tinyasr.TinyAsr
-import io.github.ngoroth.offlinetranslator.speechmodels.SpeechModelCatalog
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.File
@@ -36,13 +34,13 @@ class SettingsValidatorTest {
                 if (pair == forward) TranslationCapability.Direct else TranslationCapability.Unsupported
             }, create = { error("Metadata constructed an engine") },
         )))
-        val validation = SettingsValidator(combinedCatalog(catalogDocument()),
+        val validation = SettingsValidator(catalog(),
             setOf("tencent"), registry::capability)
         val muted = AppSettings(speechOutputEnabled = false)
         assertTrue(validation.textProblems(muted).isEmpty())
         assertEquals(listOf(forward), calls)
         calls.clear()
-        assertTrue(validation.listeningProblems(muted.copy(listeningLanguagePair = forward), rolling = true).isEmpty())
+        assertTrue(validation.listeningProblems(muted.copy(listeningLanguagePair = forward)).isEmpty())
         assertEquals(listOf(forward), calls)
         calls.clear()
         assertEquals(listOf(ConfigurationProblem.UNSUPPORTED_PAIR), validation.conversationProblems(muted))
@@ -56,14 +54,14 @@ class SettingsValidatorTest {
 
     @Test fun combinedFailuresPreserveOrderAndDoNotRepeatReverseProblems() {
         val missing = AppSettings(languagePair = LanguagePair(LanguageId("zz"), LanguageCatalog.ENGLISH),
-            translationEngineId = "unknown", vadModelId = "absent", vadMinSilenceMs = 299, ttsSpeedPercent = 126)
+            translationEngineId = "unknown", vadMinSilenceMs = 299, ttsSpeedPercent = 126)
         val validation = validator { error("Unknown engine cannot be queried") }
         assertEquals(listOf(ConfigurationProblem.UNKNOWN_LANGUAGE, ConfigurationProblem.UNKNOWN_ENGINE,
-            ConfigurationProblem.UNKNOWN_MODEL, ConfigurationProblem.INCOMPATIBLE_MODEL,
+            ConfigurationProblem.INCOMPATIBLE_MODEL,
             ConfigurationProblem.INVALID_SILENCE, ConfigurationProblem.INVALID_SPEED,
             ConfigurationProblem.UNSUPPORTED_VOICE), validation.conversationProblems(missing))
         val reverseOnly = validator { if (it == missing.languagePair) TranslationCapability.Direct else TranslationCapability.Unsupported }
-        assertEquals(listOf(ConfigurationProblem.UNKNOWN_LANGUAGE, ConfigurationProblem.UNKNOWN_MODEL,
+        assertEquals(listOf(ConfigurationProblem.UNKNOWN_LANGUAGE,
             ConfigurationProblem.INCOMPATIBLE_MODEL, ConfigurationProblem.INVALID_SILENCE, ConfigurationProblem.INVALID_SPEED,
             ConfigurationProblem.UNSUPPORTED_PAIR, ConfigurationProblem.UNSUPPORTED_VOICE),
             reverseOnly.conversationProblems(missing.copy(translationEngineId = "tencent")))
@@ -72,7 +70,7 @@ class SettingsValidatorTest {
     @Test fun textNameAndProviderDoNotImplyEitherSystemSpeechMapping() {
         val pair = LanguagePair(LanguageCatalog.ENGLISH, LanguageCatalog.GERMAN)
         val system = AppSettings(languagePair = pair, listeningLanguagePair = pair)
-        val catalog = combinedCatalog(catalogDocument())
+        val catalog = catalog()
         val noOutput = SettingsValidator(catalog, setOf("tencent"),
             { _, direction -> TencentTranslationEngine.capability(direction) }, systemOutput = { it != pair.target })
         assertEquals(listOf(ConfigurationProblem.UNSUPPORTED_VOICE), noOutput.conversationProblems(system))
@@ -101,21 +99,17 @@ class SettingsValidatorTest {
             translationEngineId = "tencent", speechOutputEnabled = false)
         assertEquals(emptyList<ConfigurationProblem>(), validation.conversationProblems(silent))
         assertTrue(validation.conversationProblems(silent.copy(speechOutputEnabled = true)).isEmpty())
-        assertTrue(ConfigurationProblem.UNKNOWN_MODEL in validation.conversationProblems(silent.copy(vadModelId = "missing-vad")))
         assertTrue(ConfigurationProblem.INVALID_SPEED in validation.conversationProblems(silent.copy(ttsSpeedPercent = 126)))
         assertTrue(ConfigurationProblem.INVALID_SILENCE in validation.conversationProblems(silent.copy(vadMinSilenceMs = 299)))
         val noTranslation = SettingsValidator(
-            combinedCatalog(catalogDocument()), setOf("tencent"),
+            catalog(), setOf("tencent"),
             { _, pair -> if (pair.source == LanguageCatalog.DUTCH) TranslationCapability.Unsupported else TranslationCapability.Direct })
         assertTrue(ConfigurationProblem.UNSUPPORTED_PAIR in noTranslation.conversationProblems(silent))
     }
 
-    private fun catalogDocument() = JSONObject(File("../engine-sherpa/src/main/assets/speech-models.json").readText())
     private fun tinyDocument() = JSONObject(File("../engine-tinyasr/src/main/assets/tinyasr-models.json").readText())
-    private fun combinedCatalog(sherpa: JSONObject, tiny: JSONObject = tinyDocument()) = SpeechModelCatalog.merge(
-        SherpaSpeechModelCatalog.parse(sherpa.toString().byteInputStream()),
-        TinyAsrSpeechModelCatalog.parse(tiny.toString().byteInputStream()),
-    )
+    private fun catalog(tiny: JSONObject = tinyDocument()) =
+        TinyAsrSpeechModelCatalog.parse(tiny.toString().byteInputStream())
 
     @Test fun recognitionPackagesHaveUniqueLanguagesAndDedicatedFiles() {
         val catalog = TinyAsrSpeechModelCatalog.parse(tinyDocument().toString().byteInputStream())
@@ -133,11 +127,10 @@ class SettingsValidatorTest {
     }
 
     private fun validator(
-        document: JSONObject = catalogDocument(),
         tiny: JSONObject = tinyDocument(),
         capability: (LanguagePair) -> TranslationCapability = TencentTranslationEngine::capability,
     ) = SettingsValidator(
-        combinedCatalog(document, tiny),
+        catalog(tiny),
         setOf("tencent"),
         { _, pair -> capability(pair) },
     )
@@ -157,16 +150,6 @@ class SettingsValidatorTest {
         }
     }
 
-    @Test fun wrongModelRoleBlocksAdvancedSettingsWithoutCorruptingTextPair() {
-        val settings = AppSettings(vadModelId = "asr-ru-gigaam-v1",
-            translationEngineId = "tencent")
-        val validation = validator()
-        assertTrue(validation.textProblems(settings).isEmpty())
-        assertTrue(ConfigurationProblem.INCOMPATIBLE_MODEL in validation.problems(settings))
-        assertTrue(ConfigurationProblem.INCOMPATIBLE_MODEL in validation.conversationProblems(settings))
-    }
-
-
     @Test fun onlyBundledLanguagesRemainWithoutDownloadedModelDefinitions() {
         val document = tinyDocument()
         val models = document.getJSONArray("models")
@@ -180,14 +163,7 @@ class SettingsValidatorTest {
     }
 
     @Test fun tinyAsrDutchPairsUseTheCatalogAndKeepOutputIndependent() {
-        val document = catalogDocument()
-        val models = document.getJSONArray("models")
-        for (index in models.length() - 1 downTo 0) {
-            val model = models.getJSONObject(index)
-            if (model.getString("role") == "ASR" &&
-                !model.getString("id").startsWith("tinyasr-")) models.remove(index)
-        }
-        val validation = validator(document)
+        val validation = validator()
         for (pair in listOf(
             LanguagePair(LanguageCatalog.DUTCH, LanguageCatalog.ENGLISH),
             LanguagePair(LanguageCatalog.DUTCH, LanguageCatalog.RUSSIAN),
@@ -205,33 +181,19 @@ class SettingsValidatorTest {
     @Test fun missingOrWrongRoleTinyAsrMetadataBlocksRecognitionButNotIndependentText() {
         val settings = AppSettings(languagePair = LanguagePair(LanguageCatalog.DUTCH, LanguageCatalog.ENGLISH),
             translationEngineId = "tencent")
-        for (wrongRole in listOf(false, true)) {
-            val document = catalogDocument()
-            val tiny = tinyDocument()
-            val models = tiny.getJSONArray("models")
-            for (index in models.length() - 1 downTo 0) {
-                if (models.getJSONObject(index).getString("id") == "tinyasr-nl-sv-no-da-is-af") {
-                    models.remove(index)
-                }
-            }
-            if (wrongRole) {
-                val models = document.getJSONArray("models")
-                for (index in 0 until models.length()) {
-                    val model = models.getJSONObject(index)
-                    if (model.getString("id") == "asr-ru-gigaam-v1") {
-                        model.put("id", "tinyasr-nl-sv-no-da-is-af")
-                    }
-                }
-            }
-            val validation = validator(document, tiny)
-            val expected = ConfigurationProblem.INCOMPATIBLE_MODEL
-            assertEquals(emptyList<ConfigurationProblem>(), validation.textProblems(settings))
-            assertTrue(validation.problems(settings).isEmpty())
-            assertTrue(expected in validation.conversationProblems(settings))
-        }
+        val tiny = tinyDocument()
+        val models = tiny.getJSONArray("models")
+        val index = (0 until models.length()).single { models.getJSONObject(it).getString("id") == "tinyasr-nl-sv-no-da-is-af" }
+        models.getJSONObject(index).put("role", "VAD")
+        assertThrows(IllegalArgumentException::class.java) { validator(tiny) }
+        models.remove(index)
+        val validation = validator(tiny)
+        assertTrue(validation.textProblems(settings).isEmpty())
+        assertTrue(validation.problems(settings).isEmpty())
+        assertTrue(ConfigurationProblem.INCOMPATIBLE_MODEL in validation.conversationProblems(settings))
     }
 
-    @Test fun directedListeningRequiresOnlySourceAsrWhileConversationAndRollingRequireBoth() {
+    @Test fun directedListeningRequiresOnlySourceAsrWhileConversationRequiresBoth() {
         val document = tinyDocument()
         val models = document.getJSONArray("models")
         for (index in 0 until models.length()) {
@@ -256,7 +218,6 @@ class SettingsValidatorTest {
         assertEquals(emptyList<ConfigurationProblem>(), validation.listeningProblems(directed))
         assertEquals(listOf(ConfigurationProblem.INCOMPATIBLE_MODEL),
             validation.listeningProblems(directed.copy(listeningLanguagePair = settings.languagePair)))
-        assertEquals(listOf(ConfigurationProblem.INCOMPATIBLE_MODEL), validation.listeningProblems(directed, rolling = true))
     }
 
     @Test fun listeningChecksItsTranslationDirectionWithoutRequiringReverseTranslation() {

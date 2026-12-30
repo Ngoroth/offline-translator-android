@@ -213,7 +213,6 @@
     <string name="language_name_uk">Ուկրաիներեն</string>
     <string name="language_name_ur">Ուրդու</string>
     <string name="language_name_uz">Ուզբեկերեն</string>
-    <string name="model_vad_silero">Silero VAD 6.2.2</string>
     <string name="translation_verifying">Ստուգում է թարգմանության մոդելի ամբողջականությունը…</string>
     <string name="translation_loading">Լոգոների թարգմանությունը բեռնվում և ջերմացվում…</string>
     <string name="speech_downloading">Ահաղբյուրների ներբեռնում…</string>

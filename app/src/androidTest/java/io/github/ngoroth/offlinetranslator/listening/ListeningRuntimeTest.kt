@@ -24,9 +24,8 @@ import io.github.ngoroth.offlinetranslator.conversation.ConversationProofFixture
 import io.github.ngoroth.offlinetranslator.conversation.ConversationTestTags
 import io.github.ngoroth.offlinetranslator.core.*
 import io.github.ngoroth.offlinetranslator.runtime.*
-import io.github.ngoroth.offlinetranslator.sherpa.ListeningPcmSource
-import io.github.ngoroth.offlinetranslator.sherpa.SherpaSpeechCaptureEngine
-import io.github.ngoroth.offlinetranslator.sherpa.WhisperConversationRecognitionEngine
+import io.github.ngoroth.offlinetranslator.tinyasr.ListeningPcmSource
+import io.github.ngoroth.offlinetranslator.tinyasr.TinyAsrSpeechCaptureEngine
 import io.github.ngoroth.offlinetranslator.speechmodels.SpeechModelStore
 import io.github.ngoroth.offlinetranslator.translation.TranslationTestTags
 import io.github.ngoroth.offlinetranslator.ui.TranslatorHelpTestTags
@@ -56,10 +55,9 @@ class ListeningRuntimeTest {
     private val enDe = LanguagePair(LanguageCatalog.ENGLISH, LanguageCatalog.GERMAN)
     private val selected = AppSettings(translationSetupComplete = true,
         speechOutputEnabled = true, languagePair = enRu.reverse(), listeningLanguagePair = enRu)
-    private val whisper = WhisperConversationRecognitionEngine.MODEL_ID
     private val captures = CopyOnWriteArrayList<Capture>()
     private val owners = CopyOnWriteArrayList<ListeningRuntimeOwner>()
-    private val segmented = ListeningCaptureRequest.Segmented { store, config -> capture(store, config) }
+    private val segmented = ListeningCaptureRequest { store, config -> capture(store, config) }
     private val proceed = CompletableDeferred<Unit>()
     private val requestSettings = mutableStateOf(false)
     private val settingsOpen = mutableStateOf(false)
@@ -109,46 +107,25 @@ class ListeningRuntimeTest {
         assertEquals(selected, runtime.settings.current())
     }
 
-    @Test fun invalidRollingAndSpeedSelectionsNeverAcquireCapture() = runBlocking {
+    @Test fun invalidSpeedSelectionsNeverAcquireCapture() = runBlocking {
         commitNativeSettings(runtime, selected)
-        rejectRolling(selected, enRu.reverse(), whisper)
-        rejectRolling(selected, enRu, selected.vadModelId)
         for (speed in listOf(74, 75, 125, 126)) {
             val settings = selected.copy(ttsSpeedPercent = speed)
             val expected = if (speed == 75 || speed == 125) null else ConfigurationProblem.INVALID_SPEED
-            assertEquals(expected, runtime.listeningProblem(settings, runtime.listeningCaptureFactory))
+            assertEquals(expected, runtime.listeningProblem(settings))
         }
-        assertTrue(captures.isEmpty())
-    }
-
-    private suspend fun rejectRolling(settings: AppSettings, pair: LanguagePair, modelId: String) {
-        val request = RollingListeningCaptureRequest(pair, modelId, null) { store, config -> capture(store, config) }
-        val version = runtime.owners.ownershipVersion.value
-        val failure = runCatching { runtime.createListeningOwner(settings, request, { true }) }.exceptionOrNull()
-        assertTrue("Expected rejection before allocation, got $failure", failure is IllegalArgumentException)
-        assertEquals(version, runtime.owners.ownershipVersion.value)
         assertTrue(captures.isEmpty())
     }
 
     @Test fun segmentedTinyAsrStopsWithFinalAudioWithoutTargetVoiceCoverage() {
-        silentStop(selected.copy(listeningLanguagePair = enDe, ttsSpeedPercent = 75), rolling = false)
+        silentStop(selected.copy(listeningLanguagePair = enDe, ttsSpeedPercent = 75))
     }
 
-    @Test fun rollingWhisperOwnsRecognitionAndStopsWithFinalAudio() {
-        silentStop(selected.copy(ttsSpeedPercent = 125), rolling = true)
-    }
-
-    private fun silentStop(settings: AppSettings, rolling: Boolean) {
+    private fun silentStop(settings: AppSettings) {
         val pair = checkNotNull(settings.listeningLanguagePair)
         val pcm = aislePcm()
         runBlocking { commitNativeSettings(runtime, settings) }
-        val requiredTranslations = AtomicInteger()
-        val observer = ListeningStreamObserver { event, fields ->
-            if (event == "mtEnqueue" && fields["required"] == true) requiredTranslations.incrementAndGet()
-        }
-        val request = if (rolling) RollingListeningCaptureRequest(pair, whisper, observer) { store, config ->
-            capture(store, config, pcm)
-        } else ListeningCaptureRequest.Segmented { store, config -> capture(store, config, pcm) }
+        val request = ListeningCaptureRequest { store, config -> capture(store, config, pcm) }
         val recognitionBuilds = AtomicInteger()
         val localChecks = AtomicInteger()
         val playback = AtomicInteger()
@@ -186,19 +163,17 @@ class ListeningRuntimeTest {
                 awaitStart()
                 val owner = owners.single()
                 val capture = captures.single()
-                runBlocking { assertSelection(owner, settings, if (rolling) whisper else null) }
-                assertEquals(if (rolling) 0 else 1, recognitionBuilds.get())
-                assertEquals(rolling, owner.recognition == null)
-                if (!rolling) assertEquals(SpeechRecognitionReadiness.READY, owner.recognition?.readinessState?.value)
+                runBlocking { assertSelection(owner, settings) }
+                assertEquals(1, recognitionBuilds.get())
+                assertEquals(SpeechRecognitionReadiness.READY, owner.recognition.readinessState.value)
                 assertEquals(TranslationPreparationPhase.READY, owner.translation.preparation.value.phase)
                 assertEquals(1, localChecks.get())
                 assertEquals(0, capture.input.opens.get())
                 action.performClick()
                 compose.waitUntil(180_000) { capture.input.accepted.isCompleted && owner.pipeline.state.value.captureActive }
                 val listener = checkNotNull(capture.listener)
-                assertEquals(rolling, listener is ListeningStreamCaptureListener)
-                assertEquals(!rolling, listener is ListeningDraftCaptureListener)
-                assertEquals(!rolling, capture.canSplitAtStart)
+                assertTrue(listener is ListeningDraftCaptureListener)
+                assertTrue(capture.canSplitAtStart)
                 assertTrue(owner.pipeline.state.value.transcripts.isEmpty())
                 assertFalse(capture.input.isStopped)
                 assertEquals(1, capture.input.opens.get())
@@ -214,7 +189,6 @@ class ListeningRuntimeTest {
                 assertEquals(pair, row.direction)
                 assertTrue(row.original.isNotBlank() && !row.translation.isNullOrBlank())
                 compose.onNodeWithTag("listening_row_${row.id}").assertTextContains(checkNotNull(row.translation))
-                assertEquals(if (rolling) 1 else 0, requiredTranslations.get())
                 assertEquals(1, capture.flushes.get())
                 assertEquals(1, capture.input.releases.get())
                 assertTrue(capture.input.isStopped)
@@ -231,19 +205,14 @@ class ListeningRuntimeTest {
         } finally { audio.unregisterAudioPlaybackCallback(output) }
     }
 
-    private suspend fun assertSelection(owner: ListeningRuntimeOwner, settings: AppSettings, modelId: String?) {
+    private suspend fun assertSelection(owner: ListeningRuntimeOwner, settings: AppSettings) {
         val selection = captures.single().selection
         assertEquals(settings.listeningLanguagePair, owner.pair)
         assertEquals(owner.pair, selection.pair)
         assertEquals(settings.translationEngineId, selection.engineId)
-        assertEquals(settings.vadModelId, selection.vadModelId)
         assertEquals(settings.vadMinSilenceMs, selection.vadMinSilenceMs)
-        assertEquals(modelId, selection.modelId)
-        val models = setOfNotNull(settings.vadModelId, modelId)
-        assertEquals(models, owner.models.models.value.map { it.id }.toSet())
-        val packages = if (modelId == null) setOf(settings.vadModelId) else setOf(settings.vadModelId,
-            "whisper-small-multilingual-int8-encoder", "whisper-small-multilingual-int8-decoder", "whisper-small-multilingual-int8-tokens")
-        assertEquals(packages, owner.downloadPackages.value.map { it.id }.toSet())
+        assertTrue(owner.models.models.value.isEmpty())
+        assertTrue(owner.downloadPackages.value.isEmpty())
         val reverse = owner.pair.reverse()
         assertFalse(owner.models.isReady(reverse))
         val rejected = runCatching { owner.translation.translate(reverse, "Please go to aisle seven.") }.exceptionOrNull()
@@ -259,7 +228,7 @@ class ListeningRuntimeTest {
         val cleanup = IllegalStateException("Capture cleanup failed")
         lateinit var recognition: ConversationRecognitionEngine
         lateinit var lease: ListeningTranslationLease
-        val request = ListeningCaptureRequest.Segmented { store, config ->
+        val request = ListeningCaptureRequest { store, config ->
             capture(store, config).apply {
                 waitForClose = proceed
                 if (!cancel) closeFailure = cleanup
@@ -312,7 +281,7 @@ class ListeningRuntimeTest {
         runBlocking { commitNativeSettings(runtime, initial) }
         show {
             TranslatorHome(listeningCaptureFactory = segmented, captureFactory = { store, config ->
-                SherpaSpeechCaptureEngine(context, store, config.vadModelId, config.vadMinSilenceMs,
+                TinyAsrSpeechCaptureEngine(context, config.vadMinSilenceMs,
                     openPcm = { error("Conversation must not start on a mode change") })
             })
         }
@@ -419,7 +388,7 @@ class ListeningRuntimeTest {
     @Test fun committedListeningPairRemainsUnavailableUntilExplicitRetry() {
         runBlocking { commitNativeSettings(runtime, selected) }
         val builds = AtomicInteger()
-        showListening(ListeningCaptureRequest.Segmented { store, config ->
+        showListening(ListeningCaptureRequest { store, config ->
             if (builds.incrementAndGet() == 2) error("Injected Listening successor failure")
             capture(store, config)
         })
@@ -703,15 +672,8 @@ class ListeningRuntimeTest {
 
     private fun capture(store: SpeechModelStore, config: ListeningSelection, pcm: ShortArray = ShortArray(0)): Capture {
         val input = FixtureInput(pcm)
-        val engine = if (!config.rolling) {
-            SherpaSpeechCaptureEngine(context, store, config.vadModelId, config.vadMinSilenceMs,
-                listening = true, openPcm = input::open)
-        } else {
-            SherpaSpeechCaptureEngine(context, store, config.vadModelId, config.vadMinSilenceMs,
-                listening = true, whisperDirection = config.pair, whisperModelId = checkNotNull(config.modelId),
-                openPcm = input::open, streamObserver = config.observer)
-        }
-        // Deliberately hide the concrete engine: the request alone must select rolling recognition.
+        val engine = TinyAsrSpeechCaptureEngine(context, config.vadMinSilenceMs,
+            listening = true, openPcm = input::open)
         return Capture(engine, config, input).also { captures.add(it) }
     }
 

@@ -57,7 +57,6 @@ class RuntimeConfigurationTest {
         val snapshot = ConversationSessionConfig(
             languages = languages,
             engineId = "tencent",
-            vadModelId = settings.vadModelId,
             vadMinSilenceMs = 900,
             ttsSpeedPercent = 110,
         )
@@ -94,8 +93,7 @@ class RuntimeConfigurationTest {
     }
 
     @Test fun unknownSelectionsRemainPersistableButInvalidNumericSnapshotCannotRun() {
-        val settings = AppSettings(vadModelId = "removed-model", vadMinSilenceMs = 12345)
-        assertEquals("removed-model", settings.vadModelId)
+        val settings = AppSettings(vadMinSilenceMs = 12345)
         assertNotEquals(AppSettings(), settings)
         assertThrows(IllegalArgumentException::class.java) { settings.conversationConfig() }
     }

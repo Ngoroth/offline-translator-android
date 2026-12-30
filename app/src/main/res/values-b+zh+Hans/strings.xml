@@ -213,7 +213,6 @@
     <string name="language_name_uk">乌克兰语</string>
     <string name="language_name_ur">乌尔都语</string>
     <string name="language_name_uz">乌兹别克语</string>
-    <string name="model_vad_silero">Silero VAD 6.2.2</string>
     <string name="translation_verifying">正在验证翻译模型的完整性…</string>
     <string name="translation_loading">正在加载并预热本地翻译…</string>
     <string name="speech_downloading">正在下载语音资源…</string>

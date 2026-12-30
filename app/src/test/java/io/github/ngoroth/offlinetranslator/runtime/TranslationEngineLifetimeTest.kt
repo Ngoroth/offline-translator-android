@@ -678,7 +678,7 @@ class TranslationEngineLifetimeTest {
         val conversation = controller.replace {
             ConversationRuntimeOwner(
                 ConversationSessionConfig(listOf(pair.source, pair.target), "tencent",
-                    "vad", 500, 100),
+                    500, 100),
                 object : ConversationModelRepository {
                     override val models = MutableStateFlow(emptyList<SpeechModelStatus>())
                     override val downloadPackages = MutableStateFlow(emptyList<SpeechModelStatus>())

@@ -112,10 +112,6 @@ jobs:
           echo 'RUSTUP_TOOLCHAIN=1.92.0' >> "$GITHUB_ENV"
           python3 tools/android/prepare-tinyasr.py
 
-      - name: Prepare verified Sherpa runtime
-        shell: bash
-        run: bash ./gradlew :engine-sherpa:prepareSherpaArchive --no-daemon --console=plain
-
       - name: Run application host checks
         shell: bash
         run: >-
@@ -123,7 +119,7 @@ jobs:
           :core:testDebugUnitTest
           :engine-tencent:testDebugUnitTest
           :engine-mozilla:testDebugUnitTest
-          :engine-sherpa:testDebugUnitTest :engine-tinyasr:testDebugUnitTest
+          :engine-tinyasr:testDebugUnitTest
           :speech-models:testDebugUnitTest
           :app:testDebugUnitTest
           :translator-test-kit:testDebugUnitTest
@@ -173,7 +169,6 @@ jobs:
             core/build/test-results/testDebugUnitTest/
             engine-tencent/build/test-results/testDebugUnitTest/
             engine-mozilla/build/test-results/testDebugUnitTest/
-            engine-sherpa/build/test-results/testDebugUnitTest/
             engine-tinyasr/build/test-results/testDebugUnitTest/
             speech-models/build/test-results/testDebugUnitTest/
             app/build/test-results/testDebugUnitTest/

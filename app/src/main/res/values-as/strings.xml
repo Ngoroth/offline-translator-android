@@ -213,7 +213,6 @@
     <string name="language_name_uk">ইউক্ৰেইনীয়</string>
     <string name="language_name_ur">উৰ্দু</string>
     <string name="language_name_uz">উজবেক</string>
-    <string name="model_vad_silero">Silero VAD 6.2.2</string>
     <string name="translation_verifying">অনুবাদ মডেলৰ অখণ্ডতা যাচাই কৰি…</string>
     <string name="translation_loading">স্থানীয় অনুবাদ লোড আৰু গৰম কৰি লোৱা…</string>
     <string name="speech_downloading">বক্তৃতা সম্পদ ডাউনলোড কৰি আছে…</string>

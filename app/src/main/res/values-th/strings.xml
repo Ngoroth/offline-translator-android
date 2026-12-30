@@ -213,7 +213,6 @@
     <string name="language_name_uk">ยูเครน</string>
     <string name="language_name_ur">อูรดู</string>
     <string name="language_name_uz">อุซเบก</string>
-    <string name="model_vad_silero">Silero VAD 6.2.2</string>
     <string name="translation_verifying">กำลังตรวจสอบความสมบูรณ์ของโมเดลแปล…</string>
     <string name="translation_loading">กำลังโหลดและเตรียมเครื่องแปลภายในอุปกรณ์…</string>
     <string name="speech_downloading">กำลังดาวน์โหลดทรัพยากรเสียงพูด…</string>

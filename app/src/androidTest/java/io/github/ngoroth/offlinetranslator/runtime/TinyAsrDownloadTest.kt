@@ -4,7 +4,6 @@ import io.github.ngoroth.offlinetranslator.tinyasr.TinyAsr
 import android.content.ContextWrapper
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.ngoroth.offlinetranslator.core.*
-import io.github.ngoroth.offlinetranslator.sherpa.*
 import io.github.ngoroth.offlinetranslator.speechmodels.SpeechModelStore
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
@@ -90,7 +89,6 @@ class TinyAsrDownloadTest {
 
     @Test fun prepareConversationSpeechCapture() = runBlocking<Unit> {
         val device = InstrumentationRegistry.getInstrumentation()
-        org.junit.Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("checkDownload") == "online")
         val context = object : ContextWrapper(device.targetContext) {
             override fun getNoBackupFilesDir() = File(baseContext.noBackupFilesDir, "test-capture").apply { mkdirs() }
         }
@@ -99,6 +97,8 @@ class TinyAsrDownloadTest {
         val models = SelectedSpeechResources.forConversation(store, config, TinyAsr.modelIds(store.catalog, config.languages), TinyAsr.bundledLanguages)
         val engine = TinyAsr.createEngine(context, store, AppSettings().languagePair, listening = false)
         try {
+            check(models.downloadPackages.value.isEmpty())
+            check(store.catalog.models.all { it.role == SpeechModelRole.ASR })
             models.install()
             engine.install()
             check(models.isConversationReady())

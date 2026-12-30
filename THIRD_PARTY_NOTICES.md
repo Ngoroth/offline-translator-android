@@ -4,14 +4,10 @@ Original project materials are licensed under [Apache-2.0](LICENSE). Third-party
 code, audio, models, data and trademarks retain their own terms. This inventory
 is not a complete APK dependency inventory or redistribution clearance.
 
-## Sherpa Android runtime
+## Speech capture
 
-The application uses the official sherpa-onnx 2.0.2 Android AAR for speech capture and voice activity detection. Speech output is provided by Android. See the [module provenance record](engine-sherpa/THIRD_PARTY.md).
-
-| Component | Terms and preserved texts |
-| --- | --- |
-| sherpa-onnx 2.0.2 | [Apache-2.0](https://github.com/k2-fsa/sherpa-onnx/blob/v2.0.2/LICENSE); full text in [LICENSE](LICENSE) |
-| ONNX Runtime 1.28.2 | [MIT](LICENSES/onnxruntime-MIT.txt) and [upstream third-party notices](LICENSES/onnxruntime-ThirdPartyNotices.txt) |
+Conversation and Listening use [Silero VAD 6.2.2](https://github.com/snakers4/silero-vad/tree/60b7ffa243625ebdc1070275a29f18c87843786a)
+under the [MIT license](LICENSES/silero-vad-MIT.txt). TinyASR runs the detector. Android provides audio recording and speech output.
 
 ## Tencent local translation
 
@@ -63,16 +59,6 @@ coordinates are in [the version catalog](gradle/libs.versions.toml).
 ## TinyASR speech recognition
 
 See the [TinyASR module notice](engine-tinyasr/THIRD_PARTY.md) for TinyASR, TinyLID, internal Silero VAD, models, license and additional permission. Distribution still requires corresponding source.
-
-### Historical comparison only
-
-The legacy Whisper experiment separately downloads the pinned multilingual **OpenAI Whisper
-Small INT8 ONNX** export and token table. OpenAI publishes its code and model
-weights under MIT; Sherpa's export documentation identifies the selected
-`csukuangfj/sherpa-onnx-whisper-small` repository. The exact HF revision itself
-contains no README/license file: attribution relies on those upstream records,
-not an invented repository license field. See the module notice and catalog for
-the immutable revision and all three SHA-256 identities.
 
 ## Included audio fixtures
 

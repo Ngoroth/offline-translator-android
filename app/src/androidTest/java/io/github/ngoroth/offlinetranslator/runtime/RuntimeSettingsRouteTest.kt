@@ -670,7 +670,7 @@ class RuntimeSettingsRouteTest {
                 captureBuilds.incrementAndGet()
                 check(!failCaptureBuild) { "Injected successor capture construction failure" }
                 val capture = ConversationProofFixtures.PacedCapture(
-                    checkNotNull(captureScope), store, selected.vadModelId, selected.vadMinSilenceMs,
+                    checkNotNull(captureScope), store, selected.vadMinSilenceMs,
                 ).also { pacedCapture = it }
                 captureCloseBarrier?.wrap(capture) ?: capture
             }

@@ -36,7 +36,6 @@ class AppSettingsSerializer : Serializer<AppSettings> {
                 speechOutputEnabled = root.get("speechOutputEnabled").let { require(it is Boolean); it },
                 translationEngineId = identifier(root, "translationEngineId"),
                 translationSetupComplete = root.get("translationSetupComplete").let { require(it is Boolean); it },
-                vadModelId = identifier(root, "vadModelId"),
                 vadMinSilenceMs = integer(root, "vadMinSilenceMs"),
                 ttsSpeedPercent = integer(root, "ttsSpeedPercent"),
             )
@@ -54,7 +53,6 @@ class AppSettingsSerializer : Serializer<AppSettings> {
             .put("speechOutputEnabled", t.speechOutputEnabled)
             .put("translationEngineId", t.translationEngineId)
             .put("translationSetupComplete", t.translationSetupComplete)
-            .put("vadModelId", t.vadModelId)
             .put("vadMinSilenceMs", t.vadMinSilenceMs)
             .put("ttsSpeedPercent", t.ttsSpeedPercent)
         t.listeningLanguagePair?.let {
@@ -88,7 +86,7 @@ class AppSettingsSerializer : Serializer<AppSettings> {
         private val FIELDS = setOf(
             "schemaVersion", "languagePair", "speechOutputEnabled",
             "translationEngineId", "translationSetupComplete",
-            "vadModelId", "vadMinSilenceMs", "ttsSpeedPercent", "listeningLanguagePair",
+            "vadMinSilenceMs", "ttsSpeedPercent", "listeningLanguagePair",
         )
         private val ID = Regex("[a-z0-9][a-z0-9._-]{0,127}")
     }

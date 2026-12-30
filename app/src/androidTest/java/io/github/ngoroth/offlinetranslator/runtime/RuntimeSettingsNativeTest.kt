@@ -47,7 +47,7 @@ class RuntimeSettingsNativeTest {
         val config = runtime.settings.current().conversationConfig()
         var pacedCapture: ConversationProofFixtures.PacedCapture? = null
         val owner = runtime.createConversationOwner(config) { store, sel ->
-            ConversationProofFixtures.PacedCapture(scope, store, sel.vadModelId, sel.vadMinSilenceMs).also {
+            ConversationProofFixtures.PacedCapture(scope, store, sel.vadMinSilenceMs).also {
                 pacedCapture = it
             }
         }

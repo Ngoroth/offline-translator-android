@@ -213,7 +213,6 @@
     <string name="language_name_uk">Ukrajinski</string>
     <string name="language_name_ur">Urdski</string>
     <string name="language_name_uz">Uzbečki</string>
-    <string name="model_vad_silero">Silero VAD 6.2.2</string>
     <string name="translation_verifying">Provjera integriteta modela prevođenja…</string>
     <string name="translation_loading">Priprema i zagrijavanje lokalnog prevoda…</string>
     <string name="speech_downloading">Preuzimanje resursa govora…</string>

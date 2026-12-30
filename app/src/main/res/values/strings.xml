@@ -213,7 +213,6 @@
     <string name="language_name_uk">Ukrainian</string>
     <string name="language_name_ur">Urdu</string>
     <string name="language_name_uz">Uzbek</string>
-    <string name="model_vad_silero">Silero VAD 6.2.2</string>
     <string name="translation_verifying">Verifying translation model integrity…</string>
     <string name="translation_loading">Loading and warming up local translation…</string>
     <string name="speech_downloading">Downloading speech resources…</string>

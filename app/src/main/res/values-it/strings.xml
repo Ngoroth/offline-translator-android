@@ -213,7 +213,6 @@
     <string name="language_name_uk">Ucraino</string>
     <string name="language_name_ur">Urdu</string>
     <string name="language_name_uz">Uzbeco</string>
-    <string name="model_vad_silero">Silero VAD 6.2.2</string>
     <string name="translation_verifying">Verifica dell’integrità del modello di traduzione…</string>
     <string name="translation_loading">Caricamento e riscaldamento della traduzione locale…</string>
     <string name="speech_downloading">Download delle risorse vocali…</string>

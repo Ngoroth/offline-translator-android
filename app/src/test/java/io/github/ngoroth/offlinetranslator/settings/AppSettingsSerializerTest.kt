@@ -33,7 +33,7 @@ class AppSettingsSerializerTest {
     @Test fun roundTripPreservesCommonEngineCompletionPairAndIndependentSpeechPreferences() = runBlocking<Unit> {
         val selected = AppSettingsTestFixtures.selected.copy(
             languagePair = LanguagePair(LanguageCatalog.FRENCH, LanguageCatalog.SPANISH),
-            translationEngineId = "other-engine", vadModelId = "other-vad",
+            translationEngineId = "other-engine",
             vadMinSilenceMs = 1200, ttsSpeedPercent = 115,
         )
         val output = ByteArrayOutputStream()
@@ -77,7 +77,7 @@ class AppSettingsSerializerTest {
     }
 
     @Test fun identifiersAndIntegersRejectInvalidTypesAndBounds() {
-        for (field in listOf("translationEngineId", "vadModelId")) {
+        for (field in listOf("translationEngineId")) {
             assertCorrupt(document().apply { remove(field) })
             for (invalid in listOf("../unsafe", "", "a".repeat(129), 12, JSONObject.NULL)) {
                 assertCorrupt(document().put(field, invalid))

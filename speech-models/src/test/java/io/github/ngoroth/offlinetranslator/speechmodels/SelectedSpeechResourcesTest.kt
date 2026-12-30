@@ -28,37 +28,6 @@ import java.util.concurrent.CopyOnWriteArrayList
 class SelectedSpeechResourcesTest {
     @get:Rule val temporary = TemporaryFolder()
 
-    @Test fun rollingListeningInstallsVadAndCompositeAsrButNeverResolvesVoices() = runBlocking {
-        val fixture = fixture(composite = true)
-        val requested = CopyOnWriteArrayList<String>()
-        TestHttpsServer { exchange ->
-            val id = exchange.requestURI.path.removePrefix("/")
-            requested += id
-            val bytes = fixture.bytes.getValue(id)
-            exchange.sendResponseHeaders(200, bytes.size.toLong())
-            exchange.responseBody.use { it.write(bytes) }
-        }.use { https ->
-            val store = store(fixture.catalog, SpeechModelDownloader(https::openConnection))
-            val pair = LanguagePair(LanguageCatalog.ENGLISH, LanguageCatalog.DUTCH)
-            val config = AppSettings(languagePair = pair).conversationConfig()
-            val listening = SelectedSpeechResources.forListening(store, pair, VAD, "multilingual", rolling = true)
-            val conversation = SelectedSpeechResources.forConversation(store, config, setOf("multilingual"))
-            try {
-                store.install(setOf(VAD))
-                requested.clear()
-                assertEquals(setOf(VAD, "asr-en", "multilingual"), listening.downloadPackages.value.map { it.id }.toSet())
-                assertFalse(listening.isConversationReady())
-                assertTrue(conversation.isConversationReady())
-                assertTrue(requested.isEmpty())
-                listening.install()
-                assertEquals(setOf("asr-en", "multilingual"), requested.toSet())
-                assertTrue(listening.isConversationReady())
-            } finally {
-                listening.close(); conversation.close(); store.close()
-            }
-        }
-    }
-
     @Test fun segmentedListeningUsesOnlySourceAsrAndLeavesItsInstallationToTheRecognizer() = runBlocking {
         val fixture = fixture()
         val requested = CopyOnWriteArrayList<String>()
@@ -71,21 +40,18 @@ class SelectedSpeechResourcesTest {
         }.use { https ->
             val store = store(fixture.catalog, SpeechModelDownloader(https::openConnection))
             val pair = LanguagePair(LanguageCatalog.ENGLISH, LanguageCatalog.DUTCH)
-            val resources = SelectedSpeechResources.forListening(store, pair, VAD, "asr-en", rolling = false)
+            val resources = SelectedSpeechResources.forListening(store, pair, "asr-en")
             try {
                 assertThrows(IllegalArgumentException::class.java) {
-                    SelectedSpeechResources.forListening(store, pair, VAD, "asr-en", rolling = true)
+                    SelectedSpeechResources.forListening(store, pair, "asr-ru")
                 }
                 assertThrows(IllegalArgumentException::class.java) {
-                    SelectedSpeechResources.forListening(store, pair, VAD, "asr-ru", rolling = false)
-                }
-                assertThrows(IllegalArgumentException::class.java) {
-                    SelectedSpeechResources.forListening(store, pair.reverse(), VAD, "asr-en", rolling = false)
+                    SelectedSpeechResources.forListening(store, pair.reverse(), "asr-en")
                 }
                 resources.install()
-                assertEquals(listOf(VAD), requested.toList())
+                assertTrue(requested.isEmpty())
                 assertTrue(resources.isConversationReady())
-                assertEquals(setOf(VAD, "asr-en"), resources.downloadPackages.value.map { it.id }.toSet())
+                assertEquals(setOf("asr-en"), resources.downloadPackages.value.map { it.id }.toSet())
                 assertFalse(store.availability(setOf("asr-en")))
             } finally { resources.close(); store.close() }
         }
@@ -156,59 +122,27 @@ class SelectedSpeechResourcesTest {
                 resources.install()
                 assertEquals(base.map { it.id }, resources.downloadPackages.value.map { it.id })
                 // Logical model metadata stays separate from package inventory.
-                assertEquals(setOf(VAD, "multilingual"), resources.models.first { it.size == 2 }.map { it.id }.toSet())
+                assertEquals(setOf("multilingual"), resources.models.first { it.size == 1 }.map { it.id }.toSet())
             } finally { resources.close(); store.close() }
         }
     }
 
-    @Test fun systemRecognitionAndSystemOutputDoNotInventDownloadPackages() = runBlocking<Unit> {
-        val fixture = fixture()
-        val store = store(fixture.catalog, SpeechModelDownloader { error("checking must not download") })
-        val config = AppSettings().conversationConfig()
-        val resources = SelectedSpeechResources.forConversation(store, config, emptySet())
-        val pair = config.pairFor(config.languages.first())
-        val listening = SelectedSpeechResources.forListening(store, pair, VAD, null, rolling = false)
+    @Test fun bundledPairNeedsNoCaptureOrRecognitionDownloads() = runBlocking<Unit> {
+        val store = store(fixture().catalog, SpeechModelDownloader { error("Unexpected download") })
+        val settings = AppSettings()
+        val conversation = SelectedSpeechResources.forConversation(store, settings.conversationConfig(), emptySet())
+        val listening = SelectedSpeechResources.forListening(store, settings.languagePair, null)
         try {
-            assertThrows(IllegalArgumentException::class.java) {
-                SelectedSpeechResources.forListening(store, pair, VAD, null, rolling = true)
-            }
-            assertFalse(resources.isConversationReady())
-            assertEquals(listOf(VAD), resources.downloadPackages.value.map { it.id })
-            assertEquals(SpeechModelInstallState.MISSING, resources.downloadPackages.value.single().state)
-            assertEquals(listOf(VAD), listening.downloadPackages.value.map { it.id })
-            assertFalse(listening.isConversationReady())
-        } finally { listening.close(); resources.close(); store.close() }
-    }
-
-    @Test fun silentPairPreparesOnlyCaptureResourcesAndCanEnableSystemOutput() = runBlocking<Unit> {
-        val fixture = fixture()
-        val requested = CopyOnWriteArrayList<String>()
-        TestHttpsServer { exchange ->
-            val id = exchange.requestURI.path.removePrefix("/")
-            requested += id
-            val bytes = fixture.bytes.getValue(id)
-            exchange.sendResponseHeaders(200, bytes.size.toLong())
-            exchange.responseBody.use { it.write(bytes) }
-        }.use { https ->
-            val store = store(fixture.catalog, SpeechModelDownloader(https::openConnection))
-            val config = AppSettings(languagePair = LanguagePair(LanguageCatalog.DUTCH, LanguageCatalog.ENGLISH), speechOutputEnabled = false).conversationConfig()
-            val resources = SelectedSpeechResources.forConversation(store, config, setOf("multilingual"))
-            try {
-                assertFalse(resources.isConversationReady())
+            for (resources in listOf(conversation, listening)) {
                 resources.install()
                 assertTrue(resources.isConversationReady())
-                assertEquals(setOf(VAD), requested.toSet())
-                val ready = withTimeout(5000) { resources.models.first { rows ->
-                    rows.any { it.id == VAD && it.state == SpeechModelInstallState.READY }
-                } }
-                assertEquals(setOf(VAD, "multilingual"), ready.map { it.id }.toSet())
-                assertTrue(resources.isConversationReady())
-                assertEquals(setOf(VAD), requested.toSet())
-            } finally { resources.close(); store.close() }
-        }
+                assertTrue(resources.models.value.isEmpty())
+                assertTrue(resources.downloadPackages.value.isEmpty())
+            }
+        } finally { conversation.close(); listening.close(); store.close() }
     }
 
-    @Test fun recognitionIdsAreDataAndConversationInstallsOnlyCapture() = runBlocking<Unit> {
+    @Test fun conversationLeavesDownloadsToTheRecognizer() = runBlocking<Unit> {
         val fixture = fixture()
         val requested = CopyOnWriteArrayList<String>()
         TestHttpsServer { exchange ->
@@ -225,23 +159,22 @@ class SelectedSpeechResourcesTest {
                 val config = AppSettings().conversationConfig()
                 val resources = SelectedSpeechResources.forConversation(store, config, recognitionIds)
                 try {
-                    val owned = setOf(config.vadModelId)
-                    assertFalse(resources.isConversationReady())
+                    assertTrue(resources.isConversationReady())
                     resources.install()
                     assertTrue(resources.isConversationReady())
-                    assertEquals(owned, requested.toSet())
+                    assertTrue(requested.isEmpty())
                     assertTrue(store.packages.value.filter { it.id in recognitionIds }.all { it.state == SpeechModelInstallState.MISSING })
                     store.install(fixture.catalog.requiredPackages(recognitionIds))
                     resources.install()
-                    assertEquals(owned + recognitionIds, requested.toSet())
+                    assertEquals(recognitionIds, requested.toSet())
                     assertEquals(requested.toSet().size, requested.size)
                     val ready = withTimeout(5000) { resources.models.first { rows ->
-                        rows.map { it.id }.toSet() == owned + recognitionIds &&
+                        rows.map { it.id }.toSet() == recognitionIds &&
                             rows.all { it.state == SpeechModelInstallState.READY }
                     } }
-                    assertEquals(owned + recognitionIds, ready.map { it.id }.toSet())
+                    assertEquals(recognitionIds, ready.map { it.id }.toSet())
                     resources.close()
-                    assertTrue(store.availability(owned + recognitionIds))
+                    assertTrue(store.availability(recognitionIds))
                     assertTrue(runCatching { resources.install() }.isFailure)
                 } finally { resources.close(); store.close() }
             }
@@ -255,12 +188,10 @@ class SelectedSpeechResourcesTest {
         store.onDigestRead = { _, _ -> digests++ }
         val config = AppSettings().conversationConfig()
         try {
-            for (ids in listOf(setOf("missing"), setOf(config.vadModelId),
+            for (ids in listOf(setOf("missing"), setOf(VAD),
                 setOf("asr-en"), setOf("foreign"), setOf("multilingual", "foreign"))) {
                 assertThrows(IllegalArgumentException::class.java) { SelectedSpeechResources.forConversation(store, config, ids) }
             }
-            val wrongVad = AppSettings(vadModelId = "asr-en").conversationConfig()
-            assertThrows(IllegalArgumentException::class.java) { SelectedSpeechResources.forConversation(store, wrongVad, emptySet()) }
             assertEquals(0, digests)
             assertTrue(store.packages.value.all { it.state == SpeechModelInstallState.MISSING })
         } finally { store.close() }
@@ -274,10 +205,10 @@ class SelectedSpeechResourcesTest {
         val config = AppSettings().conversationConfig()
         val resources = SelectedSpeechResources.forConversation(store, config, setOf("multilingual"))
         try {
-            assertEquals(setOf(config.vadModelId, "multilingual"), resources.models.value.map { it.id }.toSet())
+            assertEquals(setOf("multilingual"), resources.models.value.map { it.id }.toSet())
             assertEquals(0, digests)
             assertTrue(resources.models.value.all { it.state == SpeechModelInstallState.MISSING })
-            assertEquals(setOf(SpeechModelRole.VAD, SpeechModelRole.ASR), resources.models.value.map { it.role }.toSet())
+            assertEquals(setOf(SpeechModelRole.ASR), resources.models.value.map { it.role }.toSet())
         } finally { resources.close(); store.close() }
     }
 

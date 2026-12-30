@@ -213,7 +213,6 @@
     <string name="language_name_uk">Украин</string>
     <string name="language_name_ur">Урду</string>
     <string name="language_name_uz">Үзбәк</string>
-    <string name="model_vad_silero">Silero VAD 6.2.2</string>
     <string name="translation_verifying">Тәрҗемә моделенең тотрыклылыгын тикшерү…</string>
     <string name="translation_loading">Урбан тәрҗемәне йөкләү һәм әзерләү…</string>
     <string name="speech_downloading">Сөйләү ресурсларын йөкләү…</string>

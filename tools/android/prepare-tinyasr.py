@@ -11,6 +11,12 @@ SOURCE = 'https://raw.githubusercontent.com/dkaraush/tinyasr/8bdecc4d2bdd3eb53f3
 MODELS = 'https://huggingface.co/TelegramMessenger/TinyASR/resolve/fd84d0d9d53869464859e521b7e783ddae89f056/'
 
 
+CAPTURE_VAD = (
+    'https://raw.githubusercontent.com/snakers4/silero-vad/'
+    '60b7ffa243625ebdc1070275a29f18c87843786a/src/silero_vad/data/silero_vad.onnx'
+)
+
+
 class ModelRedirect(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         target = urlsplit(newurl)
@@ -31,6 +37,8 @@ def prepare(cache: Path):
                 raise ValueError(f'Remove corrupted file before retrying: {path}')
             continue
         url = (MODELS if name.startswith('models/') else SOURCE) + name
+        if name == 'models/capture-silero-6.2.2.onnx':
+            url = CAPTURE_VAD
         with opener.open(url, timeout=90) as response:
             data = response.read(int(length) + 1)
         if len(data) != int(length) or hashlib.sha256(data).hexdigest() != digest:

@@ -5,6 +5,10 @@ project's Apache-2.0 grant, preserves upstream native license texts and records
 remaining native, model and audio rights questions. It does not replace these
 module-specific notices or establish redistribution clearance.
 
+## Historical comparisons only
+
+The translator does not depend on this module. The following notices apply to the standalone evaluator, not to the 1.0.0 application. The historical [ONNX Runtime license](../LICENSES/onnxruntime-MIT.txt) and [third-party notices](../LICENSES/onnxruntime-ThirdPartyNotices.txt) remain in the repository.
+
 ## Official Android runtimes
 
 The unmodified AAR is obtained explicitly with

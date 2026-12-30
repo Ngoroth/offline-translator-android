@@ -1,4 +1,4 @@
-package io.github.ngoroth.offlinetranslator.sherpa
+package io.github.ngoroth.offlinetranslator.tinyasr
 
 import android.Manifest
 import android.content.Context

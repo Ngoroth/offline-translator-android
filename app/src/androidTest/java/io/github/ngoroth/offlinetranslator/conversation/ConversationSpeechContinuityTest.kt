@@ -26,7 +26,7 @@ import io.github.ngoroth.offlinetranslator.R
 import io.github.ngoroth.offlinetranslator.core.*
 import io.github.ngoroth.offlinetranslator.runtime.appendReleaseFailure
 import io.github.ngoroth.offlinetranslator.runtime.requireNoNetworks
-import io.github.ngoroth.offlinetranslator.sherpa.*
+import io.github.ngoroth.offlinetranslator.tinyasr.*
 import io.github.ngoroth.offlinetranslator.speech.*
 import io.github.ngoroth.offlinetranslator.speechmodels.SelectedSpeechResources
 import io.github.ngoroth.offlinetranslator.speechmodels.SpeechModelStore
@@ -163,7 +163,6 @@ class ConversationSpeechContinuityTest {
 
     private val config = ConversationSessionConfig(
         languages = listOf(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH), engineId = "tencent",
-        vadModelId = "vad-silero-6.2.2",
         vadMinSilenceMs = 700, ttsSpeedPercent = 100,
     )
     private val root by lazy { File(context.filesDir, "conversation-proof/continuity") }
@@ -190,8 +189,8 @@ class ConversationSpeechContinuityTest {
             { initialized -> AndroidTtsClient(context, initialized, synthesis) },
             AndroidTtsAudioFocus(context), AndroidTtsThread(), Dispatchers.Main.immediate)
     }
-    private val reader by owned(SherpaSpeechCaptureEngine::closeAndJoin) {
-        SherpaSpeechCaptureEngine(context, store, config.vadModelId, config.vadMinSilenceMs, openPcm = ::openPcm)
+    private val reader by owned(TinyAsrSpeechCaptureEngine::closeAndJoin) {
+        TinyAsrSpeechCaptureEngine(context, config.vadMinSilenceMs, openPcm = ::openPcm)
     }
     private lateinit var pipeline: ConversationPipeline
     private val issues = mutableListOf<String>()
@@ -240,7 +239,7 @@ class ConversationSpeechContinuityTest {
         val completed = mutableListOf<String>()
         try {
             record("begin", "selector" to method, "cases" to JSONArray(cases.map { it.id }),
-                "fingerprint" to Build.FINGERPRINT, "vad" to config.vadModelId, "silenceMs" to config.vadMinSilenceMs,
+                "fingerprint" to Build.FINGERPRINT, "vad" to "silero-6.2.2", "silenceMs" to config.vadMinSilenceMs,
                 "speed" to config.ttsSpeedPercent, "backend" to "TINY_ASR",
                 "engine" to config.engineId, "output" to "system-offline", "microphone" to false)
             readInputs(method == "humanControls")

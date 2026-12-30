@@ -12,7 +12,7 @@ This policy describes Offline Translator with local Tencent Hy-MT3 or Mozilla tr
 
 The app uses the text you enter and, when you start Conversation or Listening and grant microphone permission, the speech captured by the microphone to provide recognition, translation and optional speech output.
 
-Translation runs on your device using downloaded models. TinyASR recognizes speech locally. In Conversation, TinyLID selects between the two chosen languages on the device. Listening uses the selected input language. Using these local models does not send your audio, recognized speech, entered text or translations to the developer, Mozilla, Tencent or Telegram. We do not use your conversations to train models.
+Translation runs on your device using downloaded models. TinyASR recognizes speech locally. The included Silero detector identifies speech and pauses on your device. In Conversation, TinyLID selects between the two chosen languages on the device. Listening uses the selected input language. Using these local models does not send your audio, recognized speech, entered text or translations to the developer, Mozilla, Tencent or Telegram. We do not use your conversations to train models.
 
 The app does not create a saved conversation history or save microphone recordings as audio files. Conversation and Listening transcripts, entered text and translation results are held in app memory to display and process the current interaction; they are not stored as a persistent transcript. The developer cannot access this local content remotely.
 
@@ -30,14 +30,13 @@ Internet access is used to download the models needed for offline operation. Onc
 
 The app includes Russian, English and Ukrainian speech recognition. Other languages use shared packages downloaded on request. Unpacked model files may be cached in private app storage. Preparing resources uses Wi-Fi. Tencent model downloads require explicit preparation on validated Wi-Fi. Launch and local translation do not initiate a model download. Updating the translation model does not access the microphone or download voice or recognition resources.
 
-Model files are downloaded over HTTPS from Hugging Face, GitHub and their file-delivery providers. Mozilla translation files come from Google Cloud Storage (storage.googleapis.com) and Mozilla (firefox-settings-attachments.cdn.mozilla.net). These services receive the network information needed to handle a download, including your IP address, the requested file and standard connection information. The app does not include conversation text or microphone audio in model-download requests.
+Model files are downloaded over HTTPS from Hugging Face and its file-delivery providers. Mozilla translation files come from Google Cloud Storage (storage.googleapis.com) and Mozilla (firefox-settings-attachments.cdn.mozilla.net). These services receive the network information needed to handle a download, including your IP address, the requested file and standard connection information. The app does not include conversation text or microphone audio in model-download requests.
 
 These services handle their own request records under their respective policies:
 
 - [Mozilla Privacy Policy](https://www.mozilla.org/privacy/)
 - [Google Privacy Policy](https://policies.google.com/privacy)
 - [Hugging Face Privacy Policy](https://huggingface.co/privacy)
-- [GitHub Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-privacy-statement)
 
 Opening an external link from the app also subjects your visit to the destination site's privacy policy.
 

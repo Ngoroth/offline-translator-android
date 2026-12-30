@@ -281,7 +281,7 @@ class ConversationViewModelTest {
         val owner = controller.replace {
             ConversationRuntimeOwner(
                 config = ConversationSessionConfig(listOf(pair.source, pair.target), "tencent",
-                    "vad", 900, 100),
+                    900, 100),
                 models = models, capture = capture, recognition = recognition,
                 translation = lifetime.lease("tencent", setOf(pair, pair.reverse())), output = FakeOutput(),
                 scope = scope, speechOutputEnabled = false,
@@ -2036,7 +2036,6 @@ class ConversationViewModelTest {
         val config = ConversationSessionConfig(
             languages = listOf(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH),
             engineId = if (translationLifetime == null) "test" else "mozilla",
-            vadModelId = "vad",
             vadMinSilenceMs = 900,
             ttsSpeedPercent = 100,
         )

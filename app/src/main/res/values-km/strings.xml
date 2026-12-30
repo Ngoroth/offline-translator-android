@@ -213,7 +213,6 @@
     <string name="language_name_uk">អ៊ុយក្រែន</string>
     <string name="language_name_ur">អ៊ូរឌូ</string>
     <string name="language_name_uz">អ៊ូសបេគ</string>
-    <string name="model_vad_silero">Silero VAD 6.2.2</string>
     <string name="translation_verifying">ផ្ទៀងផ្ទាត់ភាពស្ថិតស្ថេរនៃម៉ូដែលបកប្រែ…</string>
     <string name="translation_loading">កំពុងផ្ទុក និងកំដៅឡើងនូវការបកប្រែក្នុងស្រុក…</string>
     <string name="speech_downloading">កំពុងទាញយកធនធានសំឡេង…</string>

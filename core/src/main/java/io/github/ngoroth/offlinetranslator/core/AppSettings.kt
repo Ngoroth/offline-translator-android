@@ -5,7 +5,6 @@ data class AppSettings(
     val speechOutputEnabled: Boolean = true,
     val translationEngineId: String = "tencent",
     val translationSetupComplete: Boolean = false,
-    val vadModelId: String = "vad-silero-6.2.2",
     val vadMinSilenceMs: Int = 700,
     val ttsSpeedPercent: Int = 100,
     val listeningLanguagePair: LanguagePair? = null,
@@ -14,7 +13,6 @@ data class AppSettings(
     fun conversationConfig(): ConversationSessionConfig = ConversationSessionConfig(
         languages = listOf(languagePair.source, languagePair.target),
         engineId = translationEngineId,
-        vadModelId = vadModelId,
         vadMinSilenceMs = vadMinSilenceMs,
         ttsSpeedPercent = ttsSpeedPercent,
     )

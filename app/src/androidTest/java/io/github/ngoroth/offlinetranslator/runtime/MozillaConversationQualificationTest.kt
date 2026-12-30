@@ -14,7 +14,7 @@ import io.github.ngoroth.offlinetranslator.conversation.ConversationProofFixture
 import io.github.ngoroth.offlinetranslator.core.*
 import io.github.ngoroth.offlinetranslator.mozilla.MozillaTranslationEngine
 import io.github.ngoroth.offlinetranslator.mozilla.MozillaTranslationPreparation
-import io.github.ngoroth.offlinetranslator.sherpa.SherpaSpeechSegmenter
+import io.github.ngoroth.offlinetranslator.conversation.ConversationReplay
 import io.github.ngoroth.offlinetranslator.speechmodels.SelectedSpeechResources
 import io.github.ngoroth.offlinetranslator.speechmodels.SpeechModelStore
 import kotlinx.coroutines.*
@@ -528,9 +528,9 @@ class MozillaConversationQualificationTest {
             selected.job = scope.launch(Dispatchers.Default, start = CoroutineStart.LAZY) {
                 val frames = ShortArray(selected.plannedSamples)
                 pcm.copyInto(frames, 8_000)
-                var segmenter: SherpaSpeechSegmenter? = null
+                var segmenter: ConversationReplay? = null
                 try {
-                    val vad = SherpaSpeechSegmenter.create(store, config.vadModelId, config.vadMinSilenceMs,
+                    val vad = ConversationReplay.create(config.vadMinSilenceMs,
                         speechEndTime = { end -> (selected.startedNanos + end * 1_000_000_000L / SpeechSegment.SAMPLE_RATE_HZ) to false })
                     segmenter = vad
                     selected.startedNanos = System.nanoTime()
@@ -723,12 +723,11 @@ class MozillaConversationQualificationTest {
 
     private fun configuration() = ConversationSessionConfig(
         languages = listOf(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH), engineId = "mozilla",
-        vadModelId = "vad-silero-6.2.2",
         vadMinSilenceMs = 700, ttsSpeedPercent = 100,
     )
 
     private fun resourceDescription(config: ConversationSessionConfig, store: SpeechModelStore): JSONObject {
-        val ids = setOf(config.vadModelId) + TinyAsr.modelIds(store.catalog, config.languages)
+        val ids = TinyAsr.modelIds(store.catalog, config.languages)
         return JSONObject().put("translationProvider", config.engineId).put("languages", JSONArray(config.languages.map { it.value }))
             .put("recognitionBackend", "tinyasr").put("speechOutputBackend", "system-offline")
             .put("selectedModelIds", JSONArray(ids.toList())).put("selectedPackageIds", JSONArray(store.catalog.requiredPackages(ids).toList()))

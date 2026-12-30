@@ -127,3 +127,34 @@ JNIEXPORT jbyteArray JNICALL JNI(pushDraft)(JNIEnv *e, jobject self, jlong handl
 JNIEXPORT void JNICALL JNI(discardDraft)(JNIEnv *e, jobject self, jlong handle) {
     if (handle) tinyasr_session_free((tinyasr_session *)(intptr_t)handle);
 }
+
+extern _Bool capture_prepare(const uint8_t *bytes, size_t size);
+extern void *capture_open(void);
+extern float capture_score(void *state, const float *frame);
+extern void capture_close(void *state);
+
+JNIEXPORT jboolean JNICALL JNI(prepareVad)(JNIEnv *e, jobject self, jbyteArray weights) {
+    jsize size = (*e)->GetArrayLength(e, weights);
+    jbyte *bytes = (*e)->GetByteArrayElements(e, weights, NULL);
+    if (!bytes) return JNI_FALSE;
+    jboolean ready = capture_prepare((const uint8_t *)bytes, size);
+    (*e)->ReleaseByteArrayElements(e, weights, bytes, JNI_ABORT);
+    return ready;
+}
+
+JNIEXPORT jlong JNICALL JNI(openVad)(JNIEnv *e, jobject self) {
+    return (jlong)(intptr_t)capture_open();
+}
+
+JNIEXPORT jfloat JNICALL JNI(scoreVad)(JNIEnv *e, jobject self, jlong handle, jfloatArray window) {
+    if (!handle || (*e)->GetArrayLength(e, window) != 576) return -1.f;
+    // TinyASR already retains the preceding 64 samples in the per-stream state.
+    float frame[512];
+    (*e)->GetFloatArrayRegion(e, window, 64, 512, frame);
+    if ((*e)->ExceptionCheck(e)) return -1.f;
+    return capture_score((void *)(intptr_t)handle, frame);
+}
+
+JNIEXPORT void JNICALL JNI(closeVad)(JNIEnv *e, jobject self, jlong handle) {
+    if (handle) capture_close((void *)(intptr_t)handle);
+}

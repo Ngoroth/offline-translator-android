@@ -1,4 +1,4 @@
-package io.github.ngoroth.offlinetranslator.sherpa
+package io.github.ngoroth.offlinetranslator.tinyasr
 
 import io.github.ngoroth.offlinetranslator.core.SpeechCaptureException
 import io.github.ngoroth.offlinetranslator.core.SpeechCaptureFailure

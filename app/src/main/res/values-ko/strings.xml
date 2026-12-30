@@ -213,7 +213,6 @@
     <string name="language_name_uk">우크라이나어</string>
     <string name="language_name_ur">우르두어</string>
     <string name="language_name_uz">우즈베크어</string>
-    <string name="model_vad_silero">Silero VAD 6.2.2</string>
     <string name="translation_verifying">번역 모델 무결성 확인 중…</string>
     <string name="translation_loading">로컬 번역을 불러오고 준비하는 중…</string>
     <string name="speech_downloading">음성 리소스 다운로드 중…</string>

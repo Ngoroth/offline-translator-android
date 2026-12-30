@@ -17,11 +17,16 @@ if(NOT RUST_VERSION MATCHES "^rustc 1[.]92[.]0 ")
 endif()
 set(TINY_LIB "${CMAKE_CURRENT_BINARY_DIR}/libtinyasr_core.a")
 file(GLOB_RECURSE TINY_SOURCES CONFIGURE_DEPENDS "${TINY_ROOT}/src/*.rs")
-add_custom_command(OUTPUT "${TINY_LIB}"
-    COMMAND "${RUSTC}" --edition=2024 --target "${RUST_TARGET}" --crate-name tinyasr --crate-type staticlib
+set(TINY_RLIB "${CMAKE_CURRENT_BINARY_DIR}/libtinyasr.rlib")
+set(CAPTURE_RS "${CMAKE_CURRENT_SOURCE_DIR}/capture_vad.rs")
+add_custom_command(OUTPUT "${TINY_LIB}" BYPRODUCTS "${TINY_RLIB}"
+    COMMAND "${RUSTC}" --edition=2024 --target "${RUST_TARGET}" --crate-name tinyasr --crate-type rlib
             --cfg "feature=\"std\"" --cfg "feature=\"c-api\"" -C opt-level=3 -C panic=abort -C codegen-units=1
-            --remap-path-prefix "${TINY_ROOT}=tinyasr" src/lib.rs -o "${TINY_LIB}"
-    WORKING_DIRECTORY "${TINY_ROOT}" DEPENDS ${TINY_SOURCES} VERBATIM)
+            --remap-path-prefix "${TINY_ROOT}=tinyasr" src/lib.rs -o "${TINY_RLIB}"
+    COMMAND "${RUSTC}" --edition=2024 --target "${RUST_TARGET}" --crate-type staticlib
+            --extern "tinyasr=${TINY_RLIB}" -C opt-level=3 -C panic=abort -C codegen-units=1
+            --remap-path-prefix "${CMAKE_CURRENT_SOURCE_DIR}=capture" "${CAPTURE_RS}" -o "${TINY_LIB}"
+    WORKING_DIRECTORY "${TINY_ROOT}" DEPENDS ${TINY_SOURCES} "${CAPTURE_RS}" VERBATIM)
 add_library(tinyasr SHARED tinyasr_jni.c "${TINY_LIB}")
 target_include_directories(tinyasr PRIVATE "${TINY_ROOT}/include")
 target_compile_options(tinyasr PRIVATE -Wall -Werror -fvisibility=hidden)

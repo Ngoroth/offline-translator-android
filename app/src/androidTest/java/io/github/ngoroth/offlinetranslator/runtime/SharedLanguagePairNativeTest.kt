@@ -65,7 +65,7 @@ class SharedLanguagePairNativeTest {
     private val captureScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     @Volatile private var capture: ConversationProofFixtures.PacedCapture? = null
     private val captureFactory: (SpeechModelStore, ConversationSessionConfig) -> SpeechCaptureEngine = { models, selected ->
-        ConversationProofFixtures.PacedCapture(captureScope, models, selected.vadModelId, selected.vadMinSilenceMs)
+        ConversationProofFixtures.PacedCapture(captureScope, models, selected.vadMinSilenceMs)
             .also { capture = it }
     }
     private var scenario: ActivityScenario<out ComponentActivity>? = null
@@ -641,7 +641,7 @@ class SharedLanguagePairNativeTest {
     private fun preparedSpeechInventory(): String {
         val config = runtime.settings.state.value.settings?.conversationConfig()
             ?: return "Saved Conversation settings are not loaded"
-        val required = runtime.catalog.requiredPackages(setOf(config.vadModelId) + TinyAsr.modelIds(runtime.catalog, config.languages))
+        val required = runtime.catalog.requiredPackages(TinyAsr.modelIds(runtime.catalog, config.languages))
         val installed = runtime.speechModels.packages.value.associate { it.id to it.state }
         return "Required speech packages: ${required.joinToString { id -> "$id=${installed[id] ?: "not in local inventory"}" }}"
     }

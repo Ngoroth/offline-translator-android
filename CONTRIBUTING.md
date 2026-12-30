@@ -15,7 +15,7 @@ and include the source worktree if known.
 - JDK **17**, configured through `JAVA_HOME`.
 - Android SDK, configured through `ANDROID_HOME`, with `platform-tools`, **`platforms;android-37.0`**, and **`build-tools;36.0.0`**.
 - Use current Android SDK command-line tools **23.0** or newer with repository schema 3 support for this platform package. The package name is `platforms;android-37.0`, not `platforms;android-37`; old schema 1/2 repository listings do not include it.
-- Python **3.12+** to prepare Tencent and Mozilla native distributions; see [README preparation](README.md#build-and-run). The official Sherpa and Piper Phonemize AARs need no local toolchain.
+- Python **3.12+** to prepare Tencent and Mozilla native distributions; see [README preparation](README.md#build-and-run).
 - The checked-in Gradle wrapper supplies Gradle. Run commands from the repository root. Tencent and Mozilla preparation supports Linux x86_64; Windows uses PowerShell 7 and an existing WSL Ubuntu with Python 3 and Git. macOS needs separately prepared verified Linux artifacts for those two engines, not automatic toolchain substitution.
 
 The [host workflow](.github/workflows/host-checks.yml) provisions the SDK noninteractively on hosted Ubuntu 24.04 with JDK 17. The pinned [setup-android v3 implementation](https://github.com/android-actions/setup-android/blob/9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407/src/main.ts) uses official command-line tools archive revision **16111833** (CLI 23.0), with `accept-android-sdk-licenses: true` and the exact package list `platform-tools`, `platforms;android-37.0`, and `build-tools;36.0.0`. [Host checks run 45130158283](https://github.com/Ngoroth/offline-translator-android/actions/runs/45130158283) is historical evidence for this path.
@@ -26,7 +26,7 @@ Locally, install the named packages with the official SDK Manager and review and
 
 Host checks run for branch pushes, pull requests and manual dispatch. Tag-only pushes do not start this workflow; publish release tags only after checking their branch commit.
 
-The app compiles against API 37, targets API 36, requires API 34 (Android 14), and packages `arm64-v8a` and `x86_64`. Explicit native preparation and build/dependency downloads require network access on a clean checkout; host checks require the three pinned bundled TinyASR assets, but no user-installed models or emulator.
+The app compiles against API 37, targets API 36, requires API 34 (Android 14), and packages `arm64-v8a` and `x86_64`. Explicit native preparation and build/dependency downloads require network access on a clean checkout; host checks require the four pinned bundled speech assets, but no user-installed models or emulator.
 
 After the host checks, CI runs three layout checks on a separate API 35 emulator. They check the spacing between mode buttons and Settings, large-font wrapping and the Conversation footer behind system navigation. To run these checks locally on a prepared emulator, install both debug APKs and run `ConversationScreenTest` with `androidx.test.runner.AndroidJUnitRunner`. No speech or translation models are required.
 
@@ -45,9 +45,8 @@ $env:RUSTUP_TOOLCHAIN = "1.92.0"
 python tools/android/prepare-tinyasr.py
 pwsh -File tools/android/prepare-tencent-native.ps1
 pwsh -File tools/android/prepare-mozilla-native.ps1
-.\gradlew.bat :engine-sherpa:prepareSherpaArchive --console=plain
 
-.\gradlew.bat :core:testDebugUnitTest :engine-tencent:testDebugUnitTest :engine-mozilla:testDebugUnitTest :engine-sherpa:testDebugUnitTest :engine-tinyasr:testDebugUnitTest :speech-models:testDebugUnitTest :app:testDebugUnitTest :translator-test-kit:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest :engine-mozilla:assembleDebugAndroidTest :engine-sherpa-model-smoke:assembleModelSmoke :engine-sherpa-model-smoke:assembleModelSmokeAndroidTest
+.\gradlew.bat :core:testDebugUnitTest :engine-tencent:testDebugUnitTest :engine-mozilla:testDebugUnitTest :engine-tinyasr:testDebugUnitTest :speech-models:testDebugUnitTest :app:testDebugUnitTest :translator-test-kit:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest :engine-mozilla:assembleDebugAndroidTest
 
 # The included build has a separate JVM test gate.
 .\gradlew.bat -p build-logic test --console=plain
@@ -64,9 +63,8 @@ export RUSTUP_TOOLCHAIN=1.92.0
 python3 tools/android/prepare-tinyasr.py
 python3 tools/android/prepare-tencent-native.py
 python3 tools/android/prepare-mozilla-native.py --installed-tools engine-tencent/.native-cache/tools
-bash ./gradlew :engine-sherpa:prepareSherpaArchive --console=plain
 
-bash ./gradlew :core:testDebugUnitTest :engine-tencent:testDebugUnitTest :engine-mozilla:testDebugUnitTest :engine-sherpa:testDebugUnitTest :engine-tinyasr:testDebugUnitTest :speech-models:testDebugUnitTest :app:testDebugUnitTest :translator-test-kit:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest :engine-mozilla:assembleDebugAndroidTest :engine-sherpa-model-smoke:assembleModelSmoke :engine-sherpa-model-smoke:assembleModelSmokeAndroidTest
+bash ./gradlew :core:testDebugUnitTest :engine-tencent:testDebugUnitTest :engine-mozilla:testDebugUnitTest :engine-tinyasr:testDebugUnitTest :speech-models:testDebugUnitTest :app:testDebugUnitTest :translator-test-kit:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest :engine-mozilla:assembleDebugAndroidTest
 
 # The included build has a separate JVM test gate.
 bash ./gradlew -p build-logic test --console=plain
@@ -76,7 +74,7 @@ Using `bash ./gradlew` works even when the wrapper is not executable. Run the se
 
 Install rustup and Python 3.12+ on the build host (including Windows, outside WSL). Keep `RUSTUP_TOOLCHAIN` set when running Gradle. `prepare-tinyasr.py` verifies the pinned Rust source, C headers and compressed assets in `engine-tinyasr/.native-cache/tinyasr` against `engine-tinyasr/tinyasr.lock`. CMake builds both Android targets without Cargo downloads.
 
-Prepare the native dependencies explicitly before the application host gate. The Sherpa task acquires two unmodified official release assets in `engine-sherpa/libs/`: `sherpa-onnx-2.0.2.aar` and `piper-phonemize-1.5.9.aar`. It checks size and SHA-256 and reuses valid copies offline. Ordinary builds verify both archives locally and fail on missing or altered input without downloading, repairing or recompiling it. Do not submit the AARs or generated caches. See [Sherpa and Piper Phonemize provenance and redistribution conditions](engine-sherpa/THIRD_PARTY.md).
+The app does not require a Sherpa AAR. The separate historical evaluator and its tests still require `:engine-sherpa:prepareSherpaArchive` before running `:engine-sherpa:testDebugUnitTest :engine-sherpa-model-smoke:assembleModelSmoke :engine-sherpa-model-smoke:assembleModelSmokeAndroidTest`. See [historical runtime provenance](engine-sherpa/THIRD_PARTY.md). Do not submit generated caches or the AAR.
 
 Tencent preparation builds CPU-only JNI from llama.cpp v1.0.0 (`b1b770d90d94cad9e9ea5b993bdbc383a522fb28`) using isolated NDK `29.0.13113456-beta1`, CMake `4.2.3` and Ninja `1.13.2`. It explicitly obtains/verifies pinned sources/tools under ignored `engine-tencent/.native-cache` and publishes baseline and SIMD runtimes plus a small feature probe for each ABI in `engine-tencent/libs/tencent-native-b1b770d9-r2.aar` plus its receipt. It does not mutate the host Android SDK or download model weights. The Windows wrapper translates absolute paths and forwards to that same Linux recipe in WSL Ubuntu.
 
@@ -116,7 +114,7 @@ Keep generated reports, recordings, model downloads and machine-local configurat
 
 ## Signed release APK (Windows)
 
-Release builds use AGP 9.4's `optimization { enable = true }`: R8 code/resource shrinking, optimization and obfuscation with default repackaging. Debug remains unminified. App-owned `app/src/release/keepRules/release.keep` preserves fields and constructors read or invoked by JNI and the boxed streaming callback; Android native-method defaults and Tencent's narrow consumer rules supply the other boundaries. Re-derive native keep rules from the pinned JNI sources and official `classes.jar` when updating the speech runtimes; do not keep the whole SDK or disable processing to hide native failures.
+Release builds use AGP 9.4's `optimization { enable = true }`: R8 code/resource shrinking, optimization and obfuscation with default repackaging. Debug remains unminified. Native entry points use the platform defaults and the narrow consumer rules of TinyASR, Tencent and Mozilla. Verify both architectures and the bundled capture detector after native changes.
 
 Use PowerShell 7, JDK 17 and `ANDROID_HOME` pointing to an Android SDK with Build Tools 36.0.0. Keep the signing keystore and its password file outside the repository; do not pass the password itself on the command line.
 

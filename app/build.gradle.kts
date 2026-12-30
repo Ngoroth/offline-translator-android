@@ -12,10 +12,9 @@ val generateLicenseAssets = tasks.register<Sync>("generateLicenseAssets") {
     from(rootProject.layout.projectDirectory.file("LICENSE"))
     from(rootProject.layout.projectDirectory.file("THIRD_PARTY_NOTICES.md"))
     from(rootProject.layout.projectDirectory.dir("LICENSES")) {
-        exclude("piper-phonemize-*", "espeak-ng-*", "Tencent-Hy-MT2-*")
+        exclude("onnxruntime-*", "whisper-*", "piper-phonemize-*", "espeak-ng-*", "Tencent-Hy-MT2-*")
         into("LICENSES")
     }
-    from(rootProject.layout.projectDirectory.file("engine-sherpa/THIRD_PARTY.md")) { into("engine-sherpa") }
     from(rootProject.layout.projectDirectory.file("engine-tinyasr/THIRD_PARTY.md")) { into("engine-tinyasr") }
     from(rootProject.layout.projectDirectory.file("engine-tencent/THIRD_PARTY.md")) { into("engine-tencent") }
     from(rootProject.layout.projectDirectory.file("engine-mozilla/THIRD_PARTY.md")) { into("engine-mozilla") }
@@ -154,10 +153,8 @@ dependencies {
     implementation(project(":core"))
     implementation(project(":engine-tencent"))
     implementation(project(":engine-mozilla"))
-    implementation(project(":engine-sherpa"))
     implementation(project(":engine-tinyasr"))
     implementation(project(":speech-models"))
-    // `:engine-sherpa` owns the runtime through the root's local verified artifact repo.
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)

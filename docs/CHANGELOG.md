@@ -10,6 +10,7 @@ The first release supports 72 languages with Hy-MT3 and 51 with Mozilla. Languag
 
 ### Speech and translation
 
+- Conversation and Listening use bundled Silero VAD 6.2.2 through TinyASR’s Rust implementation. The app no longer needs Sherpa, ONNX Runtime or a separate capture model download. The adjustable pause and the internal recognition filter are unchanged.
 - TinyASR replaces Whisper and Android speech recognition. Russian, English and Ukrainian recognition are built in. The app selects shared recognition packs for other languages.
 - In Conversation, TinyLID identifies which of the two selected languages was spoken. TinyASR retries short, non-silent utterances only when the first result is empty.
 - Conversation uses installed Android offline voices. Disable the speaker to continue without voices.

@@ -213,7 +213,6 @@
     <string name="language_name_uk">اوکراینی</string>
     <string name="language_name_ur">اردو</string>
     <string name="language_name_uz">ازبکی</string>
-    <string name="model_vad_silero">Silero VAD 6.2.2</string>
     <string name="translation_verifying">تأیید یکپارچگی مدل ترجمه…</string>
     <string name="translation_loading">دانلود و گرم‌شدن ترجمه محلی…</string>
     <string name="speech_downloading">دانلود منابع صوتی در حال انجام است…</string>

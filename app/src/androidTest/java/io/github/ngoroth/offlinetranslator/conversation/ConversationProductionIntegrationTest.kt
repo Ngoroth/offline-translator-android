@@ -29,7 +29,6 @@ class ConversationProductionIntegrationTest {
     private val defaultConfig = ConversationSessionConfig(
         languages = listOf(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH),
         engineId = "tencent",
-        vadModelId = "vad-silero-6.2.2",
         vadMinSilenceMs = 700,
         ttsSpeedPercent = 100,
     )

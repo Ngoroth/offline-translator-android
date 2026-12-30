@@ -66,6 +66,7 @@ dependencies {
     implementation(project(":speech-models"))
     implementation(libs.kotlinx.coroutines.core)
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
 }
 
 tasks.named("preBuild").configure { dependsOn(packageTinyAsr) }

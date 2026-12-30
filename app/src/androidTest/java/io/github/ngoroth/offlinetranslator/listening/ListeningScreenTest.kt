@@ -86,7 +86,7 @@ class ListeningScreenTest {
             override fun close() = Unit
         }
         val owner = ListeningRuntimeOwner(pair, capture, recognition, models, lease, scope,
-            streaming = false, streamObserver = null, initialPreview = true, overlapListeningStages = overlap)
+            overlapListeningStages = overlap)
         val pipeline = owner.pipeline
         fun start() = runBlocking {
             assertEquals(ModelAvailability.READY, lease.prepareLocal())
@@ -357,19 +357,19 @@ class ListeningScreenTest {
     }
 
     @get:Rule val compose = createComposeRule()
-    @Test fun distinguishesMissingVadFromSpeechTransferAndLocalChecking() {
+    @Test fun distinguishesSpeechTransferFromLocalCheckingWithoutACaptureDownload() {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         var checked by mutableStateOf(false)
         var stage by mutableStateOf(SpeechModelInstallState.MISSING)
         compose.setContent { MaterialTheme {
-            ListeningPreparation(checked, false, stage != SpeechModelInstallState.MISSING, SpeechRecognitionReadiness.READY,
-                TranslationPreparationState(TranslationPreparationPhase.READY), listOf(SpeechModelStatus("vad", "VAD", "", "", 100, stage, 25)))
+            ListeningPreparation(checked, stage != SpeechModelInstallState.MISSING,
+                TranslationPreparationState(TranslationPreparationPhase.READY), listOf(SpeechModelStatus("asr", "TinyASR", "", "", 100, stage, 25)))
         } }
-        val missing = ctx.getString(R.string.model_vad_silero) + ": " + ctx.getString(R.string.model_prepare_hint)
+        val missing = ctx.getString(R.string.model_prepare_hint)
         compose.onNodeWithText(ctx.getString(R.string.conversation_checking)).assertIsDisplayed()
         compose.onNodeWithText(missing).assertDoesNotExist()
         compose.runOnIdle { checked = true }
-        compose.onNodeWithText(missing).assertIsDisplayed()
+        compose.onNodeWithText(missing).assertDoesNotExist()
         compose.onNodeWithText(ctx.getString(R.string.conversation_resource_ready)).assertDoesNotExist()
         for ((state, label) in listOf(SpeechModelInstallState.DOWNLOADING to R.string.speech_downloading, SpeechModelInstallState.VERIFYING to R.string.speech_verifying)) {
             compose.runOnIdle { stage = state }

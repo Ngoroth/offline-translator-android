@@ -213,7 +213,6 @@
     <string name="language_name_uk">Უკრაინული</string>
     <string name="language_name_ur">Ურდუ</string>
     <string name="language_name_uz">Უზბეკური</string>
-    <string name="model_vad_silero">Silero VAD 6.2.2</string>
     <string name="translation_verifying">ტრანსლაციის მოდელის სისშეუნარიანობის შემოწმება…</string>
     <string name="translation_loading">ლოკალური თარგმნის დაყვანა და გაცხელება…</string>
     <string name="speech_downloading">ხმის რესურსების ჩამოშორება…</string>

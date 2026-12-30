@@ -1,4 +1,4 @@
-package io.github.ngoroth.offlinetranslator.sherpa
+package io.github.ngoroth.offlinetranslator.tinyasr
 
 import io.github.ngoroth.offlinetranslator.core.ConversationFailure
 import io.github.ngoroth.offlinetranslator.core.ConversationSpeechAdmission
@@ -9,7 +9,7 @@ import io.github.ngoroth.offlinetranslator.core.SpeechSegment
 import kotlin.math.abs
 
 /** One reader, one recurrent scorer, one turn. All positions are absolute, end-exclusive PCM samples. */
-internal class ConversationSpeechSegmenter(
+class ConversationSpeechSegmenter internal constructor(
     private val threshold: Float,
     private val minSpeechSamples: Int,
     private val silenceSamples: Int,
@@ -164,7 +164,7 @@ internal class ConversationSpeechSegmenter(
             val joined = listener.supportsJoinedRecognition
             val overBound = if (joined) tail - origin > MAX_SPEECH
                 else tail - base > SpeechSegment.MAX_SAMPLE_COUNT - POST_ROLL
-            // Do not add a second early Whisper cut to a turn that still fits the original 20 s path.
+            // Do not add a second early recognition cut to a turn that still fits the original 20 s path.
             if (!overBound && (!continuing || joined && base > speechStart && tail - speechStart <= MAX_SPEECH)) break
             val quiet = confirmedCut(tail)
             if (quiet < 0 && !overBound) break
@@ -255,7 +255,7 @@ internal class ConversationSpeechSegmenter(
         val pending = pendingSegment
         pendingSegment = null
         if (contextEnd - start > SpeechSegment.MAX_SAMPLE_COUNT) {
-            // One joined Whisper request; the storage seam is not a committed part.
+            // One joined recognition request; the storage seam is not a committed part.
             val seam = origin + LAST_CUT
             val first = segment(seam)
             discardBefore(seam)
@@ -320,11 +320,11 @@ internal class ConversationSpeechSegmenter(
     }
 
     private companion object {
-        const val FRAME = SherpaSpeechSegmenter.FRAME_SAMPLES
+        const val FRAME = 512
         const val WINDOW = FRAME + 64
         const val RATE = SpeechSegment.SAMPLE_RATE_HZ
-        const val PRE_ROLL = RATE * SherpaSpeechSegmenter.PRE_ROLL_MILLISECONDS / 1_000
-        const val POST_ROLL = RATE * SherpaSpeechSegmenter.POST_ROLL_MILLISECONDS / 1_000
+        const val PRE_ROLL = RATE * 400 / 1_000
+        const val POST_ROLL = RATE * 400 / 1_000
         const val EXTENDED_SPEECH = 6 * RATE
         const val EXTENDED_SILENCE = 1_600 * RATE / 1_000
         // Bound speculative work on long user-selected pauses to the last 288 ms.

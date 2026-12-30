@@ -213,7 +213,6 @@
     <string name="language_name_uk">Tiếng Ukraina</string>
     <string name="language_name_ur">Tiếng Urdu</string>
     <string name="language_name_uz">Tiếng Uzbek</string>
-    <string name="model_vad_silero">Silero VAD 6.2.2</string>
     <string name="translation_verifying">Đang kiểm tra tính toàn vẹn của mô hình dịch…</string>
     <string name="translation_loading">Đang tải và khởi động mô hình dịch cục bộ…</string>
     <string name="speech_downloading">Đang tải tài nguyên giọng nói…</string>

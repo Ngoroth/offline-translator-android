@@ -213,7 +213,6 @@
     <string name="language_name_uk">یوکرینیائی</string>
     <string name="language_name_ur">اردو</string>
     <string name="language_name_uz">ازبیک</string>
-    <string name="model_vad_silero">Silero VAD 6.2.2</string>
     <string name="translation_verifying">ترجمہ ماڈل کی سالمیت کی جانچ کرنا…</string>
     <string name="translation_loading">مقامی ترجمے کو لوڈ کرنا اور گرم کرنا…</string>
     <string name="speech_downloading">بات چیت سے متعلق معلومات ڈاؤن لوڈ کی جارہی ہیں…</string>

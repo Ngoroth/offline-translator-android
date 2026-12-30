@@ -213,7 +213,6 @@
     <string name="language_name_uk">ዩክሬንኛ</string>
     <string name="language_name_ur">ኡርዱኛ</string>
     <string name="language_name_uz">ኡዝቤክኛ</string>
-    <string name="model_vad_silero">Silero VAD 6.2.2</string>
     <string name="translation_verifying">የትርጉም ሞዴል አስተማማኝነትን ማረጋገጥ…</string>
     <string name="translation_loading">የአካባቢ ትርዒት ማስመጠን እና ማሞቅ…</string>
     <string name="speech_downloading">የንግግር ሀብቶችን ይስቀሉ…</string>

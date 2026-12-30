@@ -53,7 +53,7 @@ class ConversationSpeechOutputNativeTest {
         val config = selected.conversationConfig()
         val store = SpeechModelStore(context, speechModelCatalog(context))
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        val capture = ConversationProofFixtures.PacedCapture(scope, store, config.vadModelId, config.vadMinSilenceMs)
+        val capture = ConversationProofFixtures.PacedCapture(scope, store, config.vadMinSilenceMs)
         val output = observedOutput(config)
         val recognition = TinyAsr.createEngine(context, store, pair, listening = false)
         val translation = runtime.registry.create(config.engineId, config.pairs)

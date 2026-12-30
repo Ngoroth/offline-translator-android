@@ -26,8 +26,6 @@ object SelectedSpeechResources {
         recognitionModelIds: Set<String>,
         bundledRecognitionLanguages: Set<LanguageId> = emptySet(),
     ): ConversationModelRepository {
-        val selections = linkedSetOf(config.vadModelId)
-        requireModel(store, config.vadModelId, SpeechModelRole.VAD)
         val recognitionModels = recognitionModelIds.map(store.catalog::model)
         for (model in recognitionModels) {
             require(model.role == SpeechModelRole.ASR) {
@@ -36,31 +34,23 @@ object SelectedSpeechResources {
             require(config.languages.any { it in model.languages }) {
                 "Selected recognition model has incompatible languages: ${model.id}"
             }
-            selections += model.id
         }
         require((recognitionModels.isEmpty() && bundledRecognitionLanguages.isEmpty()) ||
             (recognitionModels.flatMap { it.languages } + bundledRecognitionLanguages).containsAll(config.languages)) {
             "Selected recognition models do not cover the conversation languages"
         }
-        return CaptureResources(store, selections, config.vadModelId, rolling = false)
+        return CaptureResources(store, recognitionModelIds)
     }
 
-    /** Only the rolling PCM reader owns ASR installation; segmented sessions have a separate recognizer. */
     fun forListening(
         store: SpeechModelStore,
         pair: LanguagePair,
-        vadModelId: String,
         recognitionModelId: String?,
-        rolling: Boolean,
     ): ConversationModelRepository {
-        requireModel(store, vadModelId, SpeechModelRole.VAD)
-        val selections = linkedSetOf(vadModelId)
         if (recognitionModelId != null) {
-            val languages = if (rolling) setOf(pair.source, pair.target) else setOf(pair.source)
-            requireModel(store, recognitionModelId, SpeechModelRole.ASR, languages)
-            selections += recognitionModelId
-        } else require(!rolling) { "Rolling recognition requires an ASR model" }
-        return CaptureResources(store, selections, vadModelId, rolling)
+            requireModel(store, recognitionModelId, SpeechModelRole.ASR, setOf(pair.source))
+        }
+        return CaptureResources(store, setOfNotNull(recognitionModelId))
     }
 
     fun forRecognition(
@@ -131,19 +121,13 @@ object SelectedSpeechResources {
         override fun close() { if (closed.compareAndSet(false, true)) scope.cancel() }
     }
 
-    private class CaptureResources(
-        store: SpeechModelStore, selections: Set<String>, vadModelId: String, rolling: Boolean,
-    ) : Resources(store, selections), ConversationModelRepository {
-        private val capturePackages = if (rolling) packageIds else store.catalog.requiredPackages(setOf(vadModelId))
-
-        override suspend fun install() {
-            ensureOpen()
-            store.install(capturePackages)
-        }
-
+    // Silero is bundled. Only the recognizer owns verification and installation of ASR packages.
+    private class CaptureResources(store: SpeechModelStore, selections: Set<String>) :
+        Resources(store, selections), ConversationModelRepository {
+        override suspend fun install() = ensureOpen()
         override suspend fun isConversationReady(): Boolean {
             ensureOpen()
-            return store.availability(capturePackages)
+            return true
         }
     }
 

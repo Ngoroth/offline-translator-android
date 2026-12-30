@@ -41,7 +41,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.StateFlow
 
 @Composable
-internal fun ListeningPreparation(checked: Boolean, speechReady: Boolean, installing: Boolean, recognition: SpeechRecognitionReadiness?,
+internal fun ListeningPreparation(checked: Boolean, installing: Boolean,
     translation: TranslationPreparationState?, packages: List<SpeechModelStatus>) {
     val transfer = if (installing) packages.firstOrNull { it.state == SpeechModelInstallState.DOWNLOADING || it.state == SpeechModelInstallState.VERIFYING } else null
     if (transfer != null) {
@@ -52,9 +52,6 @@ internal fun ListeningPreparation(checked: Boolean, speechReady: Boolean, instal
     } else if (!checked && translation?.phase in listOf(null, TranslationPreparationPhase.MISSING, TranslationPreparationPhase.READY)) {
         Text(stringResource(R.string.conversation_checking))
     } else {
-        if (checked && !speechReady && recognition == SpeechRecognitionReadiness.READY) {
-            Text(stringResource(R.string.model_vad_silero) + ": " + stringResource(R.string.model_prepare_hint))
-        }
         if (translation != null && translation.phase != TranslationPreparationPhase.READY) io.github.ngoroth.offlinetranslator.ui.TranslationPreparation(translation)
     }
 }

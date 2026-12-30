@@ -102,7 +102,7 @@ internal class ListeningViewModel(private val runtime: AppRuntime, private val f
 
     fun start() = action { selected ->
         if (!ready || selected.isBusy) return@action
-        selected.recognition?.prepare()
+        selected.recognition.prepare()
         currentCoroutineContext().ensureActive()
         if (available() && !selected.pipeline.start(selected.pair)) confirmed = false
     }

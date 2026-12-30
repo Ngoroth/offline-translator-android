@@ -66,6 +66,7 @@ The language picker lists the languages available with the selected translator. 
 
 - **Tencent Hy-MT3** uses one multilingual model (**1.35 GB** over Wi-Fi). Conversation with Tencent targets **8 GiB RAM or more**. [Model identity and terms](engine-tencent/THIRD_PARTY.md) · [Preparation and verification](docs/testing/verify-translator.md#tencent-specific-preparation-and-native-checks).
 - **Mozilla** downloads what it needs for the selected pair. It translates directly when English is one of the languages and through English otherwise. [Model provenance and terms](engine-mozilla/THIRD_PARTY.md).
+- **Voice activity detection** runs locally through TinyASR. The app includes Silero VAD 6.2.2 for Conversation and Listening; there is no separate detector download.
 - **TinyASR** recognizes Russian, English and Ukrainian with the included language pack. For other languages, prepare shared packs over Wi-Fi. Open Settings → Advanced settings → Speech recognition packages to check, restore or remove a downloaded pack. The size includes its decoded cache if present. Restore verifies the files and downloads a replacement over Wi-Fi only if needed. Removing a shared pack affects all listed languages; the three built-in languages cannot be removed. Conversation uses TinyLID to select one of the two languages. Listening recognizes the chosen source language incrementally and checks the complete segment before committing it. [Recognition and routing](docs/EXTENSIBILITY.md#selected-recognition-and-request-local-routing).
 - **Interface language** is independent of the two translation languages. Choose **Settings → Interface language** to change it immediately. Android remembers the selection. All 72 UI language packs are installed with the app, so changing the interface does not require a network connection or a speech model. The additional translations are machine-assisted; wording may need review by native speakers.
 - **Appearance** follows the phone by default. In **Settings → App theme**, choose **Light**, **Dark** (lavender) or **System default**. Changes apply immediately and persist across restarts.
@@ -90,7 +91,6 @@ $env:RUSTUP_TOOLCHAIN = "1.92.0"
 python tools/android/prepare-tinyasr.py
 pwsh -File tools/android/prepare-tencent-native.ps1
 pwsh -File tools/android/prepare-mozilla-native.ps1
-.\gradlew.bat :engine-sherpa:prepareSherpaArchive --console=plain
 .\gradlew.bat :app:assembleDebug
 ```
 
@@ -105,7 +105,6 @@ export RUSTUP_TOOLCHAIN=1.92.0
 python3 tools/android/prepare-tinyasr.py
 python3 tools/android/prepare-tencent-native.py
 python3 tools/android/prepare-mozilla-native.py --installed-tools engine-tencent/.native-cache/tools
-bash ./gradlew :engine-sherpa:prepareSherpaArchive --console=plain
 bash ./gradlew :app:assembleDebug
 ```
 
@@ -127,4 +126,4 @@ Translation runs on the device and the app does not save a transcript history. O
 
 Original project materials are licensed under **[Apache-2.0](LICENSE)**. Copyright 2026 **[Daniil Sterkhov · Ngoroth](https://github.com/Ngoroth)** and contributors. Created with AI-agent assistance in research, implementation, review and verification; product direction and decisions remain human-led.
 
-Third-party runtimes, models, recordings, voices and branding retain their own terms. Before redistribution, read the [third-party notices](THIRD_PARTY_NOTICES.md), [TinyASR distribution notice](engine-tinyasr/THIRD_PARTY.md) and [Sherpa runtime notices](engine-sherpa/THIRD_PARTY.md).
+Third-party runtimes, models, recordings, voices and branding retain their own terms. Before redistribution, read the [third-party notices](THIRD_PARTY_NOTICES.md), [TinyASR distribution notice](engine-tinyasr/THIRD_PARTY.md) and [Silero VAD license](LICENSES/silero-vad-MIT.txt).

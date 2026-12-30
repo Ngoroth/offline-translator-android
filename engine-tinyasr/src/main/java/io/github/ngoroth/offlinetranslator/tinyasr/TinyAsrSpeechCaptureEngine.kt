@@ -1,4 +1,4 @@
-package io.github.ngoroth.offlinetranslator.sherpa
+package io.github.ngoroth.offlinetranslator.tinyasr
 
 import android.content.Context
 import io.github.ngoroth.offlinetranslator.core.ConversationSpeechCaptureListener
@@ -8,13 +8,8 @@ import io.github.ngoroth.offlinetranslator.core.ListeningDraftSnapshot
 import io.github.ngoroth.offlinetranslator.core.SpeechCaptureException
 import io.github.ngoroth.offlinetranslator.core.SpeechCaptureFailure
 import io.github.ngoroth.offlinetranslator.core.SpeechCaptureListener
-import io.github.ngoroth.offlinetranslator.core.SpeechModelRole
 import io.github.ngoroth.offlinetranslator.core.SpeechSegment
-import io.github.ngoroth.offlinetranslator.core.LanguagePair
-import io.github.ngoroth.offlinetranslator.core.ListeningStreamCaptureListener
-import io.github.ngoroth.offlinetranslator.core.ListeningStreamObserver
 import io.github.ngoroth.offlinetranslator.core.VAD_MIN_SILENCE_MS_RANGE
-import io.github.ngoroth.offlinetranslator.speechmodels.SpeechModelStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -35,37 +30,39 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.coroutineContext
 
 /** Emits bounded 16 kHz speech segments while the foreground owner keeps it active. */
-class SherpaSpeechCaptureEngine internal constructor(
+class TinyAsrSpeechCaptureEngine internal constructor(
     private val microphone: AndroidMicrophoneSource,
     private val createSegmenter: suspend ((Long) -> Pair<Long, Boolean>?) -> PcmSegmenter,
-    private val models: SpeechModelStore? = null,
-    private val vadModelId: String = "",
-    private val vadMinSilenceMs: Int = 700,
     private val listening: Boolean = false,
-    private val whisperDirection: LanguagePair? = null,
-    private val streamObserver: ListeningStreamObserver? = null,
+    private val createListeningSegmenter: (suspend (SpeechCaptureListener) -> PcmCaptureCallbacks)? = null,
     private val openPcm: (() -> ListeningPcmSource)? = null,
-    private val whisperModelId: String = WhisperConversationRecognitionEngine.MODEL_ID,
     readerDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val createConversationSegmenter: (suspend ((Long) -> Pair<Long, Boolean>?) -> ConversationSpeechSegmenter)? = null,
 ) : SpeechCaptureEngine {
     constructor(
         context: Context,
-        models: SpeechModelStore,
-        vadModelId: String,
         vadMinSilenceMs: Int,
         listening: Boolean = false,
-        whisperDirection: LanguagePair? = null,
-        streamObserver: ListeningStreamObserver? = null,
         openPcm: (() -> ListeningPcmSource)? = null,
-        whisperModelId: String = WhisperConversationRecognitionEngine.MODEL_ID,
-    ) : this(AndroidMicrophoneSource(context), { speechEndTime ->
-        SherpaSpeechSegmenter.create(models, vadModelId, vadMinSilenceMs, speechEndTime = speechEndTime)
-    }, models, vadModelId, vadMinSilenceMs, listening, whisperDirection, streamObserver, openPcm, whisperModelId,
-        createConversationSegmenter = { speechEndTime ->
-            SherpaSpeechSegmenter.createConversation(models, vadModelId, vadMinSilenceMs, speechEndTime)
+    ) : this(
+        AndroidMicrophoneSource(context),
+        createSegmenter = { TinyAsrVad.createListening(context, vadMinSilenceMs) },
+        listening = listening,
+        createListeningSegmenter = { listener ->
+            PcmCaptureCallbacks.listening(listener) { onDraft, canSplit ->
+                TinyAsrVad.createListening(context, vadMinSilenceMs, onDraft,
+                    earlyBoundaries = true, canSplit = canSplit,
+                    incrementalDrafts = (listener as? ListeningDraftCaptureListener)?.incrementalDrafts == true)
+            }
         },
-    )
+        openPcm = openPcm,
+        createConversationSegmenter = { speechEndTime ->
+            TinyAsrVad.createConversation(context, vadMinSilenceMs, speechEndTime)
+        },
+    ) {
+        require(vadMinSilenceMs in VAD_MIN_SILENCE_MS_RANGE)
+    }
+
     private val scope = CoroutineScope(SupervisorJob() + readerDispatcher)
     private val control = Mutex()
     private val closed = AtomicBoolean(false)
@@ -74,7 +71,6 @@ class SherpaSpeechCaptureEngine internal constructor(
     private var releaseFailure: Throwable? = null
     private var interruptionGeneration = 0L
     @Volatile private var running: Running? = null
-    private var whisper: WhisperWindowRecognizer? = null
 
     private class Running(
         val mic: ListeningPcmSource,
@@ -86,7 +82,6 @@ class SherpaSpeechCaptureEngine internal constructor(
         val conversationStop = if (conversation) CompletableDeferred<Unit>() else null
         var stopping = false // Guarded by microphoneOwnership; stopRequested is for external revocation only.
         lateinit var job: Job
-        var stream: ListeningStreamIngress? = null
         @Volatile var stopRequested = false
         @Volatile var flush = false
         @Volatile var tail: SpeechSegment? = null
@@ -108,24 +103,12 @@ class SherpaSpeechCaptureEngine internal constructor(
         val generation = synchronized(microphoneOwnership) { interruptionGeneration }
         var mic: AndroidMicrophoneSource.Session? = null
         // Load native VAD before acquiring the microphone; Stop can revoke a pending start.
-        val direction = whisperDirection
-        val streamListener = direction?.let { listener as ListeningStreamCaptureListener }
-        val recognizer = direction?.let { pair ->
-            whisper ?: SherpaModelFactories.createWhisperWindowRecognizer(
-                requireNotNull(models), models.catalog.model(whisperModelId), pair,
-            ).also { whisper = it }
-        }
-        var detector = direction?.let { SherpaSpeechSegmenter.createListeningEndpointDetector(requireNotNull(models), vadModelId, vadMinSilenceMs) }
-        val conversation = if (!listening && direction == null && listener is ConversationSpeechCaptureListener) {
+        val conversation = if (!listening && listener is ConversationSpeechCaptureListener) {
             createConversationSegmenter?.invoke { mic?.speechEndTime(it) }
         } else null
         val callbacks = when {
-            direction != null || conversation != null -> null
-            listening -> PcmCaptureCallbacks.listening(listener) { onDraft, canSplit ->
-                SherpaSpeechSegmenter.createListening(requireNotNull(models), vadModelId, vadMinSilenceMs, onDraft,
-                    earlyBoundaries = true, canSplit = canSplit,
-                    incrementalDrafts = (listener as? ListeningDraftCaptureListener)?.incrementalDrafts == true)
-            }
+            conversation != null -> null
+            listening -> requireNotNull(createListeningSegmenter)(listener)
             else -> PcmCaptureCallbacks(createSegmenter { mic?.speechEndTime(it) }, listener)
         }
         val context = coroutineContext
@@ -148,11 +131,6 @@ class SherpaSpeechCaptureEngine internal constructor(
                 val opened = conversationSource ?: openSource()
                 val session = Running(opened, callbacks, listener, conversation != null)
                 if (conversation != null) mic?.onPermissionDenied = session::permissionDenied
-                if (direction != null) {
-                    session.stream = ListeningStreamIngress(scope, direction, requireNotNull(streamListener),
-                        streamObserver, requireNotNull(detector), requireNotNull(recognizer)::decode, opened::stop)
-                    detector = null
-                }
                 running = session
                 session
             }
@@ -164,7 +142,7 @@ class SherpaSpeechCaptureEngine internal constructor(
                 runCatching { source.stop() }.exceptionOrNull()?.let(::retainReleaseFailure)
             }
             cleanup(if (conversation == null) failure else null, { conversationSource?.release() ?: mic?.release() }) {
-                (detector ?: conversation ?: callbacks)?.close()
+                (conversation ?: callbacks)?.close()
             }
             throw failure
         }
@@ -266,7 +244,7 @@ class SherpaSpeechCaptureEngine internal constructor(
                     if (!session.mic.isStopped) continue
                     break
                 }
-                session.stream?.accept(readBuffer, count) ?: session.callbacks?.accept(readBuffer, count)
+                session.callbacks?.accept(readBuffer, count)
             }
             if (session.flush && !closed.get()) session.callbacks?.flush { session.tail = it }
         } catch (error: Exception) {
@@ -274,12 +252,7 @@ class SherpaSpeechCaptureEngine internal constructor(
             if (!isStopped() || session.flush && !closed.get()) failure = error
         } finally {
             readBuffer.fill(0)
-            val released = cleanup(failure, session.mic::release) {}
-            try {
-                withContext(NonCancellable) { session.stream?.finish(released && session.flush && !closed.get()) }
-            } finally {
-                cleanup(failure, { session.stream?.close() }, { session.callbacks?.close() })
-            }
+            cleanup(failure, session.mic::release) { session.callbacks?.close() }
             failure?.let {
                 session.listener.onFailure((it as? SpeechCaptureException)?.reason ?: SpeechCaptureFailure.READ_FAILED)
             }
@@ -362,19 +335,11 @@ class SherpaSpeechCaptureEngine internal constructor(
                 running?.job?.join()
                 scope.coroutineContext[Job]?.join()
                 synchronized(microphoneOwnership) { running = null }
-                whisper?.close()
-                whisper = null
             }
         }
         throwIfReleaseFailed()
     }
 
-    init {
-        if (models != null) {
-            require(vadMinSilenceMs in VAD_MIN_SILENCE_MS_RANGE)
-            require(models.catalog.model(vadModelId).role == SpeechModelRole.VAD) { "Selected model is not a VAD" }
-        }
-    }
 }
 
 /** Physical input or a paced test reader, with the same stop/release lifecycle. */

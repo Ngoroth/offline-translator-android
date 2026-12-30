@@ -213,7 +213,6 @@
     <string name="language_name_uk">Украјински</string>
     <string name="language_name_ur">Урду</string>
     <string name="language_name_uz">Узбечки</string>
-    <string name="model_vad_silero">Silero VAD 6.2.2</string>
     <string name="translation_verifying">Провера интегритета модела превођења…</string>
     <string name="translation_loading">Претраживање и загревање локалног превођења…</string>
     <string name="speech_downloading">Даљи преузимање ресурса говора…</string>
