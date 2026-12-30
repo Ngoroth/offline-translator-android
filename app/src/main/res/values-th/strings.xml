@@ -141,16 +141,10 @@
     <string name="settings_output_system">เสียงระบบออฟไลน์</string>
     <string name="settings_output_piper">เสียงในเครื่องของ Piper · เฉพาะรัสเซีย/อังกฤษ</string>
     <string name="settings_teardown_error">หยุดระบบการทำงานก่อนหน้าอย่างปลอดภัยไม่ได้ ไม่มีการบันทึกใด ๆ เริ่มแอปใหม่ก่อนใช้การตั้งค่า</string>
-    <string name="conversation_recognition_ready">โมเดลการรู้จำออฟไลน์ที่เลือกพร้อมแล้ว</string>
     <string name="conversation_recognition_missing_model">ขาดโมเดลการรู้จำออฟไลน์ เตรียมภาษาที่เลือก</string>
-    <string name="conversation_recognition_unsupported">การรู้จำออฟไลน์ของ Android ไม่รองรับคู่นี้ ไม่มีการเลือกเอนจินอื่นโดยอัตโนมัติ</string>
-    <string name="conversation_recognition_engine_unavailable">การรู้จำบนอุปกรณ์ของ Android ไม่พร้อมใช้งาน ไม่มีการใช้คลาวด์หรือเอนจินอื่น</string>
-    <string name="conversation_recognition_scheduled">กำหนดเวลาดาวน์โหลดของ Android แล้ว ยังไม่พร้อม ตรวจสอบอีกครั้งเมื่อเสร็จ</string>
-    <string name="conversation_recognition_downloading">Android กำลังดาวน์โหลดโมเดลการรู้จำ รอแล้วตรวจสอบอีกครั้ง</string>
     <string name="conversation_recognition_download_failed">ดาวน์โหลดโมเดลการรู้จำไม่สำเร็จ ตรวจสอบการเชื่อมต่อแล้วลองเตรียมอีกครั้ง</string>
     <string name="conversation_recognition_check_failed">ตรวจสอบการรู้จำไม่สำเร็จ ตรวจสอบอีกครั้งก่อนเริ่ม</string>
     <string name="conversation_recognition_settings_action">เปิดการตั้งค่าขั้นสูง</string>
-    <string name="conversation_recheck_recognition">ตรวจสอบการรู้จำออฟไลน์อีกครั้ง</string>
     <string name="settings_interface_language">ภาษาอินเทอร์เฟซ</string>
     <string name="settings_interface_language_immediate">ใช้ทันที</string>
     <string name="settings_interface_language_error">เปลี่ยนภาษาอินเทอร์เฟซไม่ได้ เลือกอีกครั้งเพื่อลองใหม่</string>
@@ -172,9 +166,6 @@
     <string name="language_name_ja">ญี่ปุ่น</string>
     <string name="language_name_nl">ดัตช์</string>
     <string name="model_vad_silero">Silero VAD 6.2.2</string>
-    <string name="model_asr_gigaam">GigaAM v1 CTC · รัสเซีย · ออฟไลน์</string>
-    <string name="model_tts_denis">Piper Denis medium · รัสเซีย</string>
-    <string name="model_tts_joe">Piper Joe medium · อังกฤษ</string>
     <string name="translation_verifying">กำลังตรวจสอบความสมบูรณ์ของโมเดลแปล…</string>
     <string name="translation_loading">กำลังโหลดและเตรียมเครื่องแปลภายในอุปกรณ์…</string>
     <string name="speech_downloading">กำลังดาวน์โหลดทรัพยากรเสียงพูด…</string>
@@ -195,11 +186,6 @@
     <string name="translation_artifact_update_action">อัปเดตโมเดล</string>
     <string name="mozilla_model_download_hint">โมเดลภาษาที่เลือก · ดาวน์โหลดผ่าน Wi-Fi</string>
     <string name="mozilla_model_explanation">เตรียมโมเดลสำหรับทั้งสองทิศทางของภาษาที่เลือกผ่าน Wi-Fi คู่ภาษาที่ไม่มีภาษาอังกฤษจะแปลผ่านภาษาอังกฤษ การเปลี่ยนผู้ให้บริการจะเก็บโมเดลที่ดาวน์โหลดไว้และไม่เปลี่ยนข้อความที่รู้จำ</string>
-    <string name="conversation_recognition_incompatible_service">บริการรู้จำเสียงที่เลือกยังไม่ได้รับการยืนยันว่าเหมาะสำหรับการสนทนาออฟไลน์ เลือกบริการที่เข้ากันได้ในการตั้งค่าขั้นสูง</string>
-    <string name="conversation_install_recognition_data">ติดตั้งข้อมูลภาษาสำหรับการรู้จำเสียง</string>
-    <string name="conversation_recognition_install_error">ไม่สามารถเปิดตัวติดตั้งภาษาของบริการรู้จำเสียงที่เลือกได้</string>
-    <string name="conversation_recognition_install_hint">ติดตั้งภาษาที่ขาดอยู่ แล้วกลับมาตรวจสอบความพร้อมอีกครั้ง</string>
-    <string name="conversation_recognition_service_unavailable">บริการรู้จำเสียงที่เลือกไม่พร้อมใช้งาน เลือกบริการที่ติดตั้งไว้ในการตั้งค่าขั้นสูง</string>
     <string name="mode_listening">ฟัง</string>
     <string name="listening_source">ภาษาที่พูด</string>
     <string name="listening_target">ภาษาที่แปล</string>
@@ -224,4 +210,7 @@
     <string name="recognition_remove">ลบ</string>
     <string name="recognition_remove_confirm">ลบแพ็กเกจสำหรับ %1$s ไหม ต้องใช้ Wi-Fi เพื่อดาวน์โหลดอีกครั้ง</string>
     <string name="recognition_models_error">อัปเดตแพ็กเกจไม่สำเร็จ โปรดลองอีกครั้ง</string>
+    <string name="recognition_total">แพ็กเกจที่ดาวน์โหลด: %1$s</string>
+    <string name="recognition_restore">กู้คืน</string>
+    <string name="recognition_restore_confirm">ตรวจสอบแพ็กเกจ (%1$s) และดาวน์โหลดอีกครั้งผ่าน Wi-Fi หากจำเป็นไหม</string>
 </resources>

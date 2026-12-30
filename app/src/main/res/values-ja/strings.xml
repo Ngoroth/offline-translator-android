@@ -141,16 +141,10 @@
     <string name="settings_output_system">システムのオフライン読み上げ</string>
     <string name="settings_output_piper">Piperのローカル音声 · ロシア語/英語のみ</string>
     <string name="settings_teardown_error">前の実行環境を安全に停止できませんでした。何も保存されていません。設定を適用する前にアプリを再起動してください。</string>
-    <string name="conversation_recognition_ready">選択したオフライン認識モデルの準備ができています。</string>
     <string name="conversation_recognition_missing_model">オフライン認識モデルがありません。選択した言語データを準備してください。</string>
-    <string name="conversation_recognition_unsupported">Androidのオフライン認識はこの組み合わせに対応していません。他のエンジンは自動で選択されません。</string>
-    <string name="conversation_recognition_engine_unavailable">Androidの端末内音声認識は使用できません。クラウドや他のエンジンは使用されません。</string>
-    <string name="conversation_recognition_scheduled">Androidのダウンロードが予約されました。まだ準備できていません。完了後に再確認してください。</string>
-    <string name="conversation_recognition_downloading">Androidが認識モデルをダウンロードしています。完了を待って再確認してください。</string>
     <string name="conversation_recognition_download_failed">認識モデルのダウンロードに失敗しました。接続を確認して準備を再試行してください。</string>
     <string name="conversation_recognition_check_failed">音声認識の確認に失敗しました。開始する前に再確認してください。</string>
     <string name="conversation_recognition_settings_action">詳細設定を開く</string>
-    <string name="conversation_recheck_recognition">オフライン認識を再確認</string>
     <string name="settings_interface_language">表示言語</string>
     <string name="settings_interface_language_immediate">すぐに適用されます</string>
     <string name="settings_interface_language_error">表示言語を変更できませんでした。もう一度選択して再試行してください。</string>
@@ -172,9 +166,6 @@
     <string name="language_name_ja">日本語</string>
     <string name="language_name_nl">オランダ語</string>
     <string name="model_vad_silero">Silero VAD 6.2.2</string>
-    <string name="model_asr_gigaam">GigaAM v1 CTC · ロシア語 · オフライン</string>
-    <string name="model_tts_denis">Piper Denis medium · ロシア語</string>
-    <string name="model_tts_joe">Piper Joe medium · 英語</string>
     <string name="translation_verifying">翻訳モデルの整合性を確認しています…</string>
     <string name="translation_loading">ローカル翻訳を読み込み、ウォームアップしています…</string>
     <string name="speech_downloading">音声リソースをダウンロード中…</string>
@@ -195,11 +186,6 @@
     <string name="translation_artifact_update_action">モデルを更新</string>
     <string name="mozilla_model_download_hint">選択した言語のモデル・Wi-Fiでダウンロード</string>
     <string name="mozilla_model_explanation">選択した言語の双方向モデルをWi-Fiで準備してください。英語を含まない言語ペアは英語を経由して翻訳します。プロバイダーを変更してもダウンロード済みモデルは保持され、認識した原文は変わりません。</string>
-    <string name="conversation_recognition_incompatible_service">選択した認識サービスは、オフライン会話での動作が確認されていません。詳細設定で互換性のあるサービスを選択してください。</string>
-    <string name="conversation_install_recognition_data">音声認識の言語データをインストール</string>
-    <string name="conversation_recognition_install_error">選択した認識サービスの言語インストール画面を開けませんでした。</string>
-    <string name="conversation_recognition_install_hint">不足している言語をインストールしてから戻り、準備状態を再確認してください。</string>
-    <string name="conversation_recognition_service_unavailable">選択した認識サービスは利用できません。詳細設定でインストール済みのサービスを選択してください。</string>
     <string name="mode_listening">聞く</string>
     <string name="listening_source">話される言語</string>
     <string name="listening_target">翻訳先の言語</string>
@@ -224,4 +210,7 @@
     <string name="recognition_remove">削除</string>
     <string name="recognition_remove_confirm">%1$s のパッケージを削除しますか？再ダウンロードには Wi-Fi が必要です。</string>
     <string name="recognition_models_error">更新できません。もう一度お試しください。</string>
+    <string name="recognition_total">ダウンロード済みのパッケージ：%1$s</string>
+    <string name="recognition_restore">復元</string>
+    <string name="recognition_restore_confirm">パッケージ（%1$s）を確認し、必要に応じて Wi-Fi で再ダウンロードしますか？</string>
 </resources>

@@ -7,7 +7,6 @@ import io.github.ngoroth.offlinetranslator.core.LanguagePair
 import io.github.ngoroth.offlinetranslator.core.SpeechModelInstallState
 import io.github.ngoroth.offlinetranslator.core.SpeechModelRole
 import io.github.ngoroth.offlinetranslator.core.SpeechOutputBackend
-import io.github.ngoroth.offlinetranslator.core.SpeechRecognitionBackend
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -178,8 +177,7 @@ class SelectedSpeechResourcesTest {
     @Test fun systemRecognitionAndSystemOutputDoNotInventDownloadPackages() = runBlocking<Unit> {
         val fixture = fixture()
         val store = store(fixture.catalog, SpeechModelDownloader { error("checking must not download") })
-        val config = AppSettings(speechRecognitionBackend = SpeechRecognitionBackend.SYSTEM_OFFLINE,
-            speechOutputBackend = SpeechOutputBackend.SYSTEM_OFFLINE).conversationConfig()
+        val config = AppSettings(speechOutputBackend = SpeechOutputBackend.SYSTEM_OFFLINE).conversationConfig()
         val resources = SelectedSpeechResources.forConversation(store, config, emptySet())
         val pair = config.pairFor(config.languages.first())
         val listening = SelectedSpeechResources.forListening(store, pair, VAD, null, rolling = false)
@@ -237,11 +235,11 @@ class SelectedSpeechResourcesTest {
             exchange.responseBody.use { it.write(bytes) }
         }.use { https ->
             val recognitionSelections = listOf(emptySet(), setOf("multilingual"), setOf("asr-en", "asr-ru"))
-            for (backend in SpeechRecognitionBackend.entries) for (output in SpeechOutputBackend.entries) {
+            for (output in SpeechOutputBackend.entries) {
                 for (recognitionIds in recognitionSelections) {
                     requested.clear()
                     val store = store(fixture.catalog, SpeechModelDownloader(https::openConnection))
-                    val config = AppSettings(speechRecognitionBackend = backend, speechOutputBackend = output).conversationConfig()
+                    val config = AppSettings(speechOutputBackend = output).conversationConfig()
                     val resources = SelectedSpeechResources.forConversation(store, config, recognitionIds)
                     try {
                         val owned = setOf(config.vadModelId) + config.ttsModelIds.values

@@ -34,18 +34,6 @@ internal fun languageNameResource(id: LanguageId): Int? = when (id.value) {
 }
 
 @Composable
-internal fun speechModelName(id: String, fallback: String): String {
-    val resource = when (id) {
-        "vad-silero-6.2.2" -> R.string.model_vad_silero
-        "asr-ru-gigaam-v1" -> R.string.model_asr_gigaam
-        "tts-ru-piper-denis-medium" -> R.string.model_tts_denis
-        "tts-en-piper-joe-medium" -> R.string.model_tts_joe
-        else -> return fallback
-    }
-    return stringResource(resource)
-}
-
-@Composable
 fun configurationProblemMessage(problem: ConfigurationProblem): String = stringResource(when (problem) {
     ConfigurationProblem.UNKNOWN_LANGUAGE -> R.string.configuration_unknown_language
     ConfigurationProblem.UNKNOWN_ENGINE -> R.string.configuration_unknown_engine

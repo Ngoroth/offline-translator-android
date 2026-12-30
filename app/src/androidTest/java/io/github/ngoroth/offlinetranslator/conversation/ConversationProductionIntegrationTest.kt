@@ -1,5 +1,7 @@
 package io.github.ngoroth.offlinetranslator.conversation
 
+import io.github.ngoroth.offlinetranslator.tinyasr.TinyAsr
+import io.github.ngoroth.offlinetranslator.runtime.speechModelCatalog
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -8,10 +10,8 @@ import io.github.ngoroth.offlinetranslator.core.*
 import io.github.ngoroth.offlinetranslator.tencent.TencentArtifactPreparation
 import io.github.ngoroth.offlinetranslator.tencent.TencentTranslationEngine
 import io.github.ngoroth.offlinetranslator.speechmodels.SelectedSpeechResources
-import io.github.ngoroth.offlinetranslator.sherpa.WhisperConversationRecognitionEngine
 import io.github.ngoroth.offlinetranslator.sherpa.SherpaConversationSpeechOutput
 import io.github.ngoroth.offlinetranslator.speechmodels.SpeechModelStore
-import io.github.ngoroth.offlinetranslator.sherpa.SherpaSpeechModelCatalog
 import io.github.ngoroth.offlinetranslator.runtime.appendReleaseFailure
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
@@ -29,7 +29,6 @@ class ConversationProductionIntegrationTest {
     private val defaultConfig = ConversationSessionConfig(
         languages = listOf(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH),
         engineId = "tencent",
-        speechRecognitionBackend = SpeechRecognitionBackend.TINY_ASR,
         vadModelId = "vad-silero-6.2.2",
         vadMinSilenceMs = 700,
         ttsSpeedPercent = 100,
@@ -39,11 +38,11 @@ class ConversationProductionIntegrationTest {
     @Test fun prepareLanguagesThroughProductionInstaller() = runBlocking<Unit> {
         requireOptIn()
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val store = SpeechModelStore(context, SherpaSpeechModelCatalog.fromAssets(context))
+        val store = SpeechModelStore(context, speechModelCatalog(context))
         val translation = TencentTranslationEngine(defaultConfig.pairs, TencentArtifactPreparation(context))
         val models = SelectedSpeechResources.forConversation(store, defaultConfig,
-            setOf(WhisperConversationRecognitionEngine.MODEL_ID))
-        val recognition = WhisperConversationRecognitionEngine(store, defaultConfig.pairFor(defaultConfig.languages.first()))
+                TinyAsr.modelIds(store.catalog, defaultConfig.languages), TinyAsr.bundledLanguages)
+        val recognition = TinyAsr.createEngine(context, store, defaultConfig.pairFor(defaultConfig.languages.first()), listening = false)
         try {
             withTimeout(1_200_000) {
                 models.install(speechOutputRequired = true)
@@ -51,7 +50,7 @@ class ConversationProductionIntegrationTest {
             }
             assertEquals(ModelAvailability.READY, translation.prepare())
             assertTrue("Selected native VAD/Piper resources must be verified", models.isConversationReady(speechOutputRequired = true))
-            assertEquals("Selected joint Whisper recognition must also be installed", SpeechRecognitionReadiness.READY, recognition.readiness())
+            assertEquals("Selected joint TinyASR recognition must also be installed", SpeechRecognitionReadiness.READY, recognition.readiness())
         } finally {
             try { recognition.closeAndJoin() } finally {
                 try { translation.closeAndJoin() } finally {
@@ -82,12 +81,12 @@ class ConversationProductionIntegrationTest {
             .filter { it.getString("cohort") == "smoke" && it.getString("id") in ConversationProofFixtures.CASE_ORDER }
             .associateBy { it.getString("id") }
         assertEquals(ConversationProofFixtures.CASE_ORDER.toSet(), cases.keys)
-        val store = SpeechModelStore(context, SherpaSpeechModelCatalog.fromAssets(context))
+        val store = SpeechModelStore(context, speechModelCatalog(context))
         val translation = TencentTranslationEngine(defaultConfig.pairs, TencentArtifactPreparation(context))
-        val recognition = WhisperConversationRecognitionEngine(store, defaultConfig.pairFor(defaultConfig.languages.first()))
+        val recognition = TinyAsr.createEngine(context, store, defaultConfig.pairFor(defaultConfig.languages.first()), listening = false)
         val output = SherpaConversationSpeechOutput(context, store, defaultConfig)
         val models = SelectedSpeechResources.forConversation(store, defaultConfig,
-            setOf(WhisperConversationRecognitionEngine.MODEL_ID))
+                TinyAsr.modelIds(store.catalog, defaultConfig.languages), TinyAsr.bundledLanguages)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val capture = ConversationProofFixtures.PacedCapture(scope, store)
         val timing = ConversationProofFixtures.TurnTiming()

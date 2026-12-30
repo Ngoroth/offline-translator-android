@@ -64,7 +64,7 @@ class TinyAsrLiveTest {
         val args = InstrumentationRegistry.getArguments()
         org.junit.Assume.assumeTrue(args.getString("tinySoak") == "true")
         check(context.getSystemService(android.net.ConnectivityManager::class.java)!!.activeNetwork == null)
-        val store = SpeechModelStore(context, SherpaSpeechModelCatalog.fromAssets(context))
+        val store = SpeechModelStore(context, speechModelCatalog(context))
         val samples = pcm("en_2")
         val segment = SpeechSegment.fromPcm(samples)
         try {
@@ -100,7 +100,7 @@ class TinyAsrLiveTest {
     }
 
     @Test fun incrementalThenStop() = runBlocking {
-        val store = SpeechModelStore(context, SherpaSpeechModelCatalog.fromAssets(context))
+        val store = SpeechModelStore(context, speechModelCatalog(context))
         val settings = AppSettings(listeningLanguagePair = pair)
         val input = Input(pcm("en_4"))
         val recognition = TinyAsr.createEngine(context, store, pair, true)
@@ -130,7 +130,7 @@ class TinyAsrLiveTest {
     }
 
     @Test fun switchModesWithOneRetainedModel() = runBlocking<Unit> {
-        val store = SpeechModelStore(context, SherpaSpeechModelCatalog.fromAssets(context))
+        val store = SpeechModelStore(context, speechModelCatalog(context))
         val lifetime = TinyAsr.ModelLifetime(store)
         val segment = SpeechSegment.fromPcm(pcm("en-2"))
         var baseline: String? = null
@@ -167,7 +167,7 @@ class TinyAsrLiveTest {
     }
 
     @Test fun reuseAndRebuild() = runBlocking {
-        val store = SpeechModelStore(context, SherpaSpeechModelCatalog.fromAssets(context))
+        val store = SpeechModelStore(context, speechModelCatalog(context))
         val cache = File(context.cacheDir,"tinyasr-v1")
         suspend fun prepare(): Long {
             val engine = TinyAsr.createEngine(context,store,pair,false)

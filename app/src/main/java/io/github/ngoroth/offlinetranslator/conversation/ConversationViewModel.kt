@@ -176,19 +176,6 @@ class ConversationViewModel(
         }
     }
 
-    internal suspend fun <T> withIdleRecognition(
-        isFresh: () -> Boolean, action: suspend (ConversationRecognitionEngine) -> T?,
-    ): T? {
-        fun allowed() = !disposed && foreground && hasCurrentOwner && !owners.artifactUpdateReserved.value && isFresh() &&
-            !state.value.sessionActive && preparationJob?.isActive != true && !readinessJob.isActive
-        if (!allowed()) return null
-        return owners.use(owner) {
-            if (!allowed()) return@use null
-            val result = action(owner.recognition)
-            currentCoroutineContext().ensureActive()
-            if (allowed()) result else null
-        }
-    }
     private val mutablePermissionDenied = MutableStateFlow(false)
     val permissionDenied = mutablePermissionDenied.asStateFlow()
     private var foreground = true

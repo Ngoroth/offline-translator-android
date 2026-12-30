@@ -30,7 +30,6 @@ import io.github.ngoroth.offlinetranslator.core.TranslationPreparationState
 import io.github.ngoroth.offlinetranslator.core.TranslationPreparationPhase
 import io.github.ngoroth.offlinetranslator.core.SpeechOutputBackend
 import io.github.ngoroth.offlinetranslator.core.SpeechOutputReadiness
-import io.github.ngoroth.offlinetranslator.core.SpeechRecognitionBackend
 import io.github.ngoroth.offlinetranslator.core.SpeechRecognitionReadiness
 import io.github.ngoroth.offlinetranslator.runtime.ConversationRuntimeOwner
 import io.github.ngoroth.offlinetranslator.runtime.RuntimeOwnerController
@@ -282,7 +281,7 @@ class ConversationViewModelTest {
         val pair = LanguagePair(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH)
         val owner = controller.replace {
             ConversationRuntimeOwner(
-                config = ConversationSessionConfig(listOf(pair.source, pair.target), "tencent", SpeechRecognitionBackend.SYSTEM_OFFLINE,
+                config = ConversationSessionConfig(listOf(pair.source, pair.target), "tencent",
                     "vad", 900, 100, SpeechOutputBackend.SYSTEM_OFFLINE),
                 models = models, capture = capture, recognition = recognition,
                 translation = lifetime.lease("tencent", setOf(pair, pair.reverse())), output = FakeOutput(),
@@ -2212,8 +2211,6 @@ class ConversationViewModelTest {
             vadMinSilenceMs = 900,
             ttsSpeedPercent = 100,
             speechOutputBackend = speechOutputBackend,
-            speechRecognitionBackend = if (recognition is JoinedRecognition) SpeechRecognitionBackend.TINY_ASR
-                else SpeechRecognitionBackend.SYSTEM_OFFLINE,
         )
         val owner = controller.replace {
             ConversationRuntimeOwner(

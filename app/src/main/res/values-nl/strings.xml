@@ -141,16 +141,10 @@
     <string name="settings_output_system">Offline systeemspraak</string>
     <string name="settings_output_piper">Lokale Piper-stemmen · alleen Russisch/Engels</string>
     <string name="settings_teardown_error">De vorige runtime kon niet veilig worden gestopt. Er is niets opgeslagen. Start de app opnieuw voordat je instellingen toepast.</string>
-    <string name="conversation_recognition_ready">De geselecteerde modellen voor offline spraakherkenning zijn gereed.</string>
     <string name="conversation_recognition_missing_model">Een model voor offline spraakherkenning ontbreekt. Bereid de geselecteerde talen voor.</string>
-    <string name="conversation_recognition_unsupported">De offline spraakherkenning van Android ondersteunt dit talenpaar niet. Er wordt niet automatisch een andere engine gekozen.</string>
-    <string name="conversation_recognition_engine_unavailable">Android-spraakherkenning op het apparaat is niet beschikbaar. Er wordt geen cloudservice of andere engine gebruikt.</string>
-    <string name="conversation_recognition_scheduled">De Android-download is ingepland. Nog niet gereed. Controleer opnieuw zodra de download is voltooid.</string>
-    <string name="conversation_recognition_downloading">Android downloadt modellen voor spraakherkenning. Wacht en controleer daarna opnieuw.</string>
     <string name="conversation_recognition_download_failed">Het downloaden van spraakherkenningsgegevens is mislukt. Controleer je verbinding en probeer de voorbereiding opnieuw.</string>
     <string name="conversation_recognition_check_failed">De controle van spraakherkenning is mislukt. Controleer opnieuw voordat je start.</string>
     <string name="conversation_recognition_settings_action">Geavanceerde instellingen openen</string>
-    <string name="conversation_recheck_recognition">Offline spraakherkenning opnieuw controleren</string>
     <string name="settings_interface_language">Interfacetaal</string>
     <string name="settings_interface_language_immediate">Wordt direct toegepast</string>
     <string name="settings_interface_language_error">De interfacetaal kon niet worden gewijzigd. Selecteer de taal opnieuw om het nogmaals te proberen.</string>
@@ -172,14 +166,6 @@
     <string name="language_name_ja">Japans</string>
     <string name="language_name_nl">Nederlands</string>
     <string name="model_vad_silero">Silero VAD 6.2.2</string>
-    <string name="model_asr_gigaam">GigaAM v1 CTC · Russisch · offline</string>
-    <string name="model_tts_denis">Piper Denis medium · Russisch</string>
-    <string name="model_tts_joe">Piper Joe medium · Engels</string>
-    <string name="conversation_recognition_incompatible_service">De geselecteerde spraakherkenningsservice is niet gekwalificeerd voor offline gesprekken. Kies een compatibele service in de geavanceerde instellingen.</string>
-    <string name="conversation_install_recognition_data">Taalgegevens voor spraakherkenning installeren</string>
-    <string name="conversation_recognition_install_error">Het taalinstallatieprogramma van de geselecteerde spraakherkenningsservice kon niet worden geopend.</string>
-    <string name="conversation_recognition_install_hint">Installeer de ontbrekende taal en keer dan terug om opnieuw te controleren of alles gereed is.</string>
-    <string name="conversation_recognition_service_unavailable">De geselecteerde spraakherkenningsservice is niet beschikbaar. Kies een geïnstalleerde service in de geavanceerde instellingen.</string>
     <string name="translation_verifying">Integriteit van het vertaalmodel controleren…</string>
     <string name="translation_loading">Lokale vertaling laden en opwarmen…</string>
     <string name="speech_downloading">Spraakbronnen downloaden…</string>
@@ -224,4 +210,7 @@
     <string name="recognition_remove">Verwijderen</string>
     <string name="recognition_remove_confirm">Pakket voor %1$s verwijderen? Opnieuw downloaden vereist wifi.</string>
     <string name="recognition_models_error">Bijwerken van pakketten mislukt. Probeer het opnieuw.</string>
+    <string name="recognition_total">Gedownloade pakketten: %1$s</string>
+    <string name="recognition_restore">Herstellen</string>
+    <string name="recognition_restore_confirm">Pakket (%1$s) controleren en zo nodig opnieuw downloaden via wifi?</string>
 </resources>

@@ -46,7 +46,6 @@ skill: ubiquitous-language
 - **Pivot translation** `Pivot` kind:value
 - **Playback start** `SpeechPlaybackStart` kind:value
 - **Prepare** `Prepare` kind:command
-- **Recognition backend** `SpeechRecognitionBackend` kind:policy
 - **Recognition readiness** `SpeechRecognitionReadiness` kind:state
 - **Recognition result** `ConversationRecognitionResult` kind:value
 - **Recognized utterance** `RecognizedUtterance` kind:value
@@ -178,16 +177,10 @@ skill: ubiquitous-language
 - **Related**: Conversation preparation.
 - **Evidence**: `core/src/main/java/io/github/ngoroth/offlinetranslator/core/TranslationEngine.kt` (`prepare`), `ConversationEngines.kt:49,66` in the same directory.
 
-### Recognition backend
-- **Definition**: The recognition implementation for speech input. The application uses TinyASR, including when reading a previous schema 7 selection.
-- **NOT**: Speech output backend or Translation engine; this choice neither replaces speech output nor enables automatic switching between backends.
-- **Related**: Utterance recognition, Speech output backend, Recognition readiness.
-- **Evidence**: `core/src/main/java/io/github/ngoroth/offlinetranslator/core/AppSettings.kt` (`SpeechRecognitionBackend`).
-
 ### Recognition readiness
-- **Definition**: The state of the selected recognition backend and its selected resources for the current language pair: ready, missing local model, unsupported, engine unavailable, scheduled, downloading, download failed or check failed.
+- **Definition**: The state of the recognizer and its selected resources for the current language pair: ready, missing local model, unsupported, engine unavailable, scheduled, downloading, download failed or check failed.
 - **NOT**: Language identification quality, Speech output readiness or Translation model readiness.
-- **Related**: Recognition backend, Conversation preparation.
+- **Related**: TinyASR, Conversation preparation.
 - **Evidence**: `core/src/main/java/io/github/ngoroth/offlinetranslator/core/ConversationEngines.kt:38-42`.
 
 ### Recognition result
@@ -231,7 +224,7 @@ skill: ubiquitous-language
 
 ### Speech output backend
 - **Definition**: The explicit choice between Android system offline speech output and local Piper voices.
-- **NOT**: Translation provider or Recognition backend; system speech output does not move the entire speech path to system components, and Piper is not its automatic fallback.
+- **NOT**: Translation provider or TinyASR; system speech output does not move the entire speech path to system components, and Piper is not its automatic fallback.
 - **Evidence**: `core/src/main/java/io/github/ngoroth/offlinetranslator/core/AppSettings.kt:3-6`, `app/src/main/res/values-ru/strings.xml:136,140-144`.
 
 ### Speech output readiness
@@ -338,12 +331,11 @@ meaning rather than mechanically substituting an arbitrary Index term.
 
 ## Legacy
 
+- `SpeechRecognitionBackend` → — (see `TinyAsr`, `ConversationRecognitionEngine`) — retired backend selection. Schema 7 retains the serialized field only.
+
 - `SpeechTranscriber` → — (see `ConversationRecognitionEngine`) in: `core` — retired with the removed Parakeet-only unconditioned transcription strategy.
 - `TextLanguageIdentifier` → — (see `ConversationRecognitionEngine`) in: `core`, `engine-mlkit` — retired with the removed Parakeet-only text classifier.
-The evaluation `SpeechToTextPipeline` is not the user-facing Text mode:
-the application uses `ConversationPipeline` and `TranslationRoute`, while the
-separate speech pipeline is used by `engine-sherpa-model-smoke`. Do not declare
-it legacy without a decision about its purpose.
+The active `SpeechToTextPipeline` serves Listening and model evaluation. It is not Text mode.
 
 ## Unresolved
 

@@ -4,7 +4,6 @@ import io.github.ngoroth.offlinetranslator.core.AppSettings
 import io.github.ngoroth.offlinetranslator.core.LanguageCatalog
 import io.github.ngoroth.offlinetranslator.core.LanguagePair
 import io.github.ngoroth.offlinetranslator.core.SpeechOutputBackend
-import io.github.ngoroth.offlinetranslator.core.SpeechRecognitionBackend
 import androidx.datastore.core.Serializer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CompletableDeferred
@@ -330,7 +329,6 @@ internal object AppSettingsTestFixtures {
     val selected = AppSettings(
         languagePair = LanguagePair(LanguageCatalog.ENGLISH, LanguageCatalog.RUSSIAN),
         speechOutputBackend = SpeechOutputBackend.PIPER,
-        speechRecognitionBackend = SpeechRecognitionBackend.TINY_ASR,
         translationEngineId = "tencent",
         translationSetupComplete = true,
         vadMinSilenceMs = 900,

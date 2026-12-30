@@ -141,16 +141,10 @@
     <string name="settings_output_system">System offline speech</string>
     <string name="settings_output_piper">Piper local voices · Russian/English only</string>
     <string name="settings_teardown_error">The previous runtime could not stop safely. Nothing was saved. Restart the app before applying settings.</string>
-    <string name="conversation_recognition_ready">Selected offline recognition models are ready.</string>
     <string name="conversation_recognition_missing_model">An offline recognition model is missing. Prepare the selected languages.</string>
-    <string name="conversation_recognition_unsupported">Android offline recognition does not support this pair. No other engine is chosen automatically.</string>
-    <string name="conversation_recognition_engine_unavailable">Android on-device recognition is unavailable. No cloud or other engine is used.</string>
-    <string name="conversation_recognition_scheduled">Android download scheduled. Not ready yet; recheck when it finishes.</string>
-    <string name="conversation_recognition_downloading">Android is downloading recognition models. Wait, then recheck.</string>
     <string name="conversation_recognition_download_failed">Recognition download failed. Check your connection and retry preparation.</string>
     <string name="conversation_recognition_check_failed">Recognition check failed. Recheck before starting.</string>
     <string name="conversation_recognition_settings_action">Open advanced settings</string>
-    <string name="conversation_recheck_recognition">Recheck offline recognition</string>
     <string name="settings_interface_language">Interface language</string>
     <string name="settings_interface_language_immediate">Applies immediately</string>
     <string name="settings_interface_language_error">Could not change the interface language. Select it again to retry.</string>
@@ -172,9 +166,6 @@
     <string name="language_name_ja">Japanese</string>
     <string name="language_name_nl">Dutch</string>
     <string name="model_vad_silero">Silero VAD 6.2.2</string>
-    <string name="model_asr_gigaam">GigaAM v1 CTC · Russian · offline</string>
-    <string name="model_tts_denis">Piper Denis medium · Russian</string>
-    <string name="model_tts_joe">Piper Joe medium · English</string>
     <string name="translation_verifying">Verifying translation model integrity…</string>
     <string name="translation_loading">Loading and warming up local translation…</string>
     <string name="speech_downloading">Downloading speech resources…</string>
@@ -195,11 +186,6 @@
     <string name="translation_artifact_update_action">Update model</string>
     <string name="mozilla_model_download_hint">Models for selected languages · Wi-Fi download</string>
     <string name="mozilla_model_explanation">Prepare models for both directions of your selected languages over Wi-Fi. Pairs without English translate through English. Switching providers keeps downloaded models; recognized words stay unchanged.</string>
-    <string name="conversation_recognition_incompatible_service">The selected recognition service is not qualified for offline conversation. Choose a compatible service in advanced settings.</string>
-    <string name="conversation_install_recognition_data">Install recognition language data</string>
-    <string name="conversation_recognition_install_error">Could not open the selected recognition service\'s language installer.</string>
-    <string name="conversation_recognition_install_hint">Install the missing language, then return to recheck readiness.</string>
-    <string name="conversation_recognition_service_unavailable">The selected recognition service is unavailable. Choose an installed service in advanced settings.</string>
     <string name="mode_listening">Listening</string>
     <string name="listening_source">Speech language</string>
     <string name="listening_target">Translation language</string>
@@ -224,4 +210,7 @@
     <string name="recognition_remove">Remove</string>
     <string name="recognition_remove_confirm">Remove the package for %1$s? You will need Wi-Fi to download it again.</string>
     <string name="recognition_models_error">Could not update packages. Try again.</string>
+    <string name="recognition_total">Downloaded packages: %1$s</string>
+    <string name="recognition_restore">Restore</string>
+    <string name="recognition_restore_confirm">Check %1$s and download again over Wi-Fi if needed?</string>
 </resources>

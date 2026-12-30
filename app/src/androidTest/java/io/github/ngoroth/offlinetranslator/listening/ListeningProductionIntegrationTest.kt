@@ -34,10 +34,8 @@ import io.github.ngoroth.offlinetranslator.runtime.ListeningCaptureRequest
 import io.github.ngoroth.offlinetranslator.runtime.ListeningSelection
 import io.github.ngoroth.offlinetranslator.runtime.ListeningRuntimeOwner
 import io.github.ngoroth.offlinetranslator.runtime.ListeningTranslationLease
-import io.github.ngoroth.offlinetranslator.runtime.RecognitionSelection
 import io.github.ngoroth.offlinetranslator.runtime.requireNoNetworks
 import io.github.ngoroth.offlinetranslator.sherpa.*
-import io.github.ngoroth.offlinetranslator.speech.AndroidRecognitionServices
 import io.github.ngoroth.offlinetranslator.speechmodels.SpeechModelStore
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
@@ -86,7 +84,6 @@ class ListeningProductionIntegrationTest {
         val settings = runBlocking { runtime.settings.current() }
         assertEquals(if (lecture) pair else pair.reverse(), settings.listeningLanguagePair)
         assertEquals("tencent", settings.translationEngineId)
-        assertEquals(SpeechRecognitionBackend.TINY_ASR, settings.speechRecognitionBackend)
         val network = context.getSystemService(ConnectivityManager::class.java)
         assertNull(network.activeNetwork)
         var capture: PacedCapture? = null
@@ -174,9 +171,8 @@ class ListeningProductionIntegrationTest {
         }
     }
 
-    @Test fun whisperForcedSilenceSeamAndOrderedAisleTail() = shortWhisper(flushOnly = false)
-    @Test fun whisperImmediateStopRetainsPostCheckpointVoice() = shortWhisper(flushOnly = true)
-    @Test fun qualifiedSystemTranslatesWhileAcceptingAndDrainsAisle() = exercise(SpeechRecognitionBackend.SYSTEM_OFFLINE, immediate = false)
+    @Test fun tinyAsrForcedSilenceSeamAndOrderedAisleTail() = shortTinyAsr(flushOnly = false)
+    @Test fun tinyAsrImmediateStopRetainsPostCheckpointVoice() = shortTinyAsr(flushOnly = true)
     @Test fun whisperStreamPerformance() = streamPerformance()
     @Test fun whisperStreamLecture() = streamPerformance(lecture = true)
     @Test fun earlyBoundaryLecture() = streamPerformance(lecture = true, earlyBoundaries = true)
@@ -191,7 +187,6 @@ class ListeningProductionIntegrationTest {
         assertSilent()
         val selected = runBlocking { runtime.settings.current() }
         assertEquals(pair, selected.listeningLanguagePair)
-        assertEquals(SpeechRecognitionBackend.TINY_ASR, selected.speechRecognitionBackend)
         assertEquals("vad-silero-6.2.2", selected.vadModelId)
         assertEquals(700, selected.vadMinSilenceMs)
         val modelId = io.github.ngoroth.offlinetranslator.sherpa.WhisperConversationRecognitionEngine.MODEL_ID
@@ -318,7 +313,7 @@ class ListeningProductionIntegrationTest {
         }
     }
 
-    private fun shortWhisper(flushOnly: Boolean, evict: Boolean = false) {
+    private fun shortTinyAsr(flushOnly: Boolean, evict: Boolean = false) {
         val trace = DraftPerformanceEvidence(File(context.filesDir, "listening-proof/whisper-short-$flushOnly.jsonl"))
         val closures = java.util.concurrent.CopyOnWriteArrayList<String>()
         var mounted by mutableStateOf(true)
@@ -339,7 +334,6 @@ class ListeningProductionIntegrationTest {
                         listening = true, whisperDirection = config.pair, openPcm = { paced.also { it.begin() } },
                         whisperModelId = requireNotNull(config.modelId), streamObserver = config.observer)
                 }, null, true, { mounted }, {}, {}) { settings, factory, fresh ->
-                    check(settings.speechRecognitionBackend == SpeechRecognitionBackend.TINY_ASR)
                     runtime.createListeningOwner(settings, factory, fresh).also { owner = it }
                 }
             }
@@ -475,7 +469,6 @@ class ListeningProductionIntegrationTest {
             assertTrue(audio.activePlaybackConfigurations.isEmpty())
             val selected = runBlocking { runtime.settings.current() }
             assertEquals(pair, selected.listeningLanguagePair)
-            assertEquals(SpeechRecognitionBackend.TINY_ASR, selected.speechRecognitionBackend)
             assertEquals("vad-silero-6.2.2", selected.vadModelId)
             assertEquals(700, selected.vadMinSilenceMs)
             val modelId = io.github.ngoroth.offlinetranslator.sherpa.WhisperConversationRecognitionEngine.MODEL_ID
@@ -668,12 +661,10 @@ class ListeningProductionIntegrationTest {
     @Test fun compareAisleRecognitionContexts() = runBlocking {
         context.getSystemService(ConnectivityManager::class.java).requireNoNetworks { AssertionError("Listening proof requires an offline device") }
         val selected = runtime.settings.current()
-        assertEquals(SpeechRecognitionBackend.TINY_ASR, selected.speechRecognitionBackend)
         assertEquals(pair, selected.listeningLanguagePair)
         assertEquals(700, selected.vadMinSilenceMs)
         val config = ListeningSelection(selected, runtime.listeningCaptureFactory, runtime.registry::supportsOverlappedListening)
-        val engine = config.recognition.createEngine(context, runtime.speechModels, config.pair,
-            config.speechRecognitionService, listening = true)
+        val engine = io.github.ngoroth.offlinetranslator.tinyasr.TinyAsr.createEngine(context, runtime.speechModels, config.pair, listening = true)
         try {
             engine.prepare()
             suspend fun observe(case: String, segment: SpeechSegment) {
@@ -702,214 +693,7 @@ class ListeningProductionIntegrationTest {
         } finally { engine.closeAndJoin() }
     }
 
-    @Test fun foregroundEvictionInterruptsTranslationAndPermitsLocalRestart() = shortWhisper(flushOnly = false, evict = true)
-
-    private fun exercise(backend: SpeechRecognitionBackend, immediate: Boolean, evict: Boolean = false) {
-        val network = context.getSystemService(ConnectivityManager::class.java)
-        assertNull(network.activeNetwork)
-        network.requireNoNetworks { AssertionError("Listening proof requires an offline device") }
-        assertEquals(PackageManager.PERMISSION_GRANTED, context.checkSelfPermission(Manifest.permission.RECORD_AUDIO))
-        assertTrue(audio.activePlaybackConfigurations.isEmpty())
-        val selected = runBlocking { runtime.settings.current() }
-        assertEquals(pair, selected.listeningLanguagePair)
-        assertEquals(backend, selected.speechRecognitionBackend)
-        if (backend == SpeechRecognitionBackend.SYSTEM_OFFLINE) {
-            assertEquals(AndroidRecognitionServices.GOOGLE_COMPONENT, selected.speechRecognitionService)
-            val identity = requireNotNull(AndroidRecognitionServices.status(context, AndroidRecognitionServices.GOOGLE_COMPONENT).identity)
-            assertTrue(AndroidRecognitionServices.isQualified(identity))
-            record("serviceIdentity" to identity.toString())
-        }
-        assertTrue(selected.translationSetupComplete)
-        assertTrue("Set endpoint silence to at least 700 ms", selected.vadMinSilenceMs >= 700)
-        record("backend" to backend.name, "service" to selected.speechRecognitionService.orEmpty(), "engine" to selected.translationEngineId,
-            "silenceMs" to selected.vadMinSilenceMs, "immediate" to immediate, "crossfadeSamples" to 128, "trimAmplitude" to 256)
-        var capture: PacedCapture? = null
-        var owner: io.github.ngoroth.offlinetranslator.runtime.ListeningRuntimeOwner? = null
-        var mounted by mutableStateOf(true)
-        compose.setContent { if (mounted) MaterialTheme {
-            ListeningRoute(runtime, ListeningCaptureRequest.Segmented { store, config -> PacedCapture(store, config).also { capture = it } },
-                null, true, { mounted }, {}, {}) { settings, factory, fresh ->
-                runtime.createListeningOwner(settings, factory, fresh) { real ->
-                    object : ConversationRecognitionEngine by real {
-                        override suspend fun recognize(segment: SpeechSegment): ConversationRecognitionResult = try {
-                            real.recognize(segment).also { record("samples" to segment.sampleCount, "original" to it.text.take(2048),
-                                "recognizedDirection" to ((it as? RecognizedUtterance)?.direction.toString())) }
-                        } catch (failure: Throwable) { record("recognitionException" to failure.javaClass.name); throw failure }
-                    }
-                }.also { owner = it }
-            }
-        } }
-        try {
-            compose.waitUntil(300_000) { compose.onAllNodes(hasTestTag("listening_action") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
-            action.performClick()
-            compose.waitUntil(180_000) { capture?.open == true }
-            val c = requireNotNull(capture)
-            if (evict) {
-                val fixture = pcm("short-human-en-right.wav")
-                fun utterance() {
-                    val before = c.boundaries.size
-                    replay(c, fixture)
-                    val silence = ShortArray(512)
-                    repeat(60) { if (c.boundaries.size == before) c.feed(silence) }
-                    assertTrue(c.boundaries.size > before)
-                }
-                val selectedOwner = requireNotNull(owner)
-                runBlocking {
-                    // Queue the trim when translation starts, not after Compose goes idle.
-                    val trim = async(Dispatchers.Main, start = CoroutineStart.UNDISPATCHED) {
-                        withTimeout(120_000) { selectedOwner.pipeline.state.first { it.phase == SpeechPipelinePhase.TRANSLATING } }
-                        assertTrue(c.open)
-                        assertEquals(SpeechPipelinePhase.TRANSLATING, selectedOwner.pipeline.state.value.phase)
-                        runtime.trimMemory()
-                    }
-                    utterance()
-                    trim.await()
-                }
-                compose.waitUntil(120_000) { !c.open && !selectedOwner.pipeline.state.value.sessionActive }
-                assertEquals(SpeechFailureStage.TRANSLATION, selectedOwner.pipeline.state.value.error?.stage)
-                assertTrue(selectedOwner.pipeline.state.value.transcripts.none { it.translation != null })
-                action.assertIsNotEnabled()
-                compose.onNodeWithText(context.getString(R.string.retry_action)).performScrollTo().performClick()
-                compose.waitUntil(300_000) { compose.onAllNodes(hasTestTag("listening_action") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
-                assertFalse(c.open); assertSame(selectedOwner, owner)
-                action.performClick(); compose.waitUntil(120_000) { c.open }
-                utterance()
-                compose.waitUntil(180_000) { visibleTranslations().any { meaningful(it, true) } }
-                action.performClick(); awaitDrained(); assertFalse(c.open)
-                return
-            }
-            val system = backend == SpeechRecognitionBackend.SYSTEM_OFFLINE
-            val clip = pcm(if (system) "short-human-en-right.wav" else "speech-en-fixture.wav")
-            val aisle = pcm("short-human-en-aisle.wav")
-            if (!immediate && !system) runBlocking {
-                SherpaSpeechSegmenter.create(runtime.speechModels, selected.vadModelId, selected.vadMinSilenceMs).use { vad ->
-                    fun emit(s: SpeechSegment) { record("comparison" to "Conversation", "startWithPreroll" to vad.currentSegmentStartSample,
-                        "nativeEnd" to vad.currentNativeSegmentEndSample, "samples" to s.sampleCount, "inputSamples" to aisle.size) }
-                    vad.accept(aisle, onSegment = ::emit); vad.flush(::emit)
-                }
-                SherpaSpeechSegmenter.createListening(runtime.speechModels, selected.vadModelId, selected.vadMinSilenceMs).use { vad ->
-                    fun emit(s: SpeechSegment) { record("comparison" to "Listening", "start" to vad.segmentStart, "samples" to s.sampleCount, "inputSamples" to aisle.size) }
-                    vad.accept(aisle, onSegment = ::emit); vad.flush(::emit)
-                }
-            }
-            val silence = ShortArray(512)
-            val loop = crossfadeLoop(clip)
-            var index = 0
-            val next = ShortArray(512)
-            // Place a real voiced phrase fragment across the immediate-Stop seam, not synthetic tone.
-            val seamLead = 16 * 512
-            val seamOffset = if (immediate) (0 until loop.size - 2 * seamLead step 512).maxBy { start ->
-                (start until start + 2 * seamLead step 16).sumOf { abs(loop[it].toInt()) }
-            } else 0
-            fun frame() {
-                if (immediate && c.untilCheckpoint() == seamLead.toLong()) index = seamOffset
-                for (i in next.indices) { next[i] = loop[index]; index = (index + 1) % loop.size }
-                val left = c.untilCheckpoint()
-                c.feed(if (!immediate && !system && c.boundaries.none { it.forced } && left in 1..6144) silence else next)
-            }
-            if (system) {
-                replay(c, clip); repeat(52) { c.feed(silence) }
-            } else {
-                val deadline = SystemClock.elapsedRealtime() + 35_000
-                while (c.boundaries.none { it.forced } && SystemClock.elapsedRealtime() < deadline) frame()
-                val split = c.boundaries.first { it.forced }
-                assertEquals(ListeningSegmenter.CHECKPOINT.toLong(), split.end - split.start)
-                assertEquals("Natural endpoints cannot stand in for the first forced checkpoint", split, c.boundaries.first())
-                if (immediate) {
-                    repeat(2) { frame() }
-                    action.performClick()
-                    compose.waitUntil(5_000) { !c.open }
-                    assertTrue("Stop must be requested within 250 ms of forced emission", c.stopTime - split.time in 0..250)
-                    awaitDrained()
-                    val tail = c.boundaries.last()
-                    assertEquals(split.end, tail.start); assertTrue(tail.terminal && tail.end > tail.start)
-                    assertTrue(tail.end <= split.end + 4000)
-                    assertSilent(); return
-                }
-                assertTrue("The real forced checkpoint must fall in pending endpoint silence", split.silence > 0)
-            }
-            val finished = java.util.concurrent.atomic.AtomicBoolean(false)
-            val producer = java.util.concurrent.FutureTask<Unit> {
-                while (!finished.get()) {
-                    if (system) { replay(c, clip); repeat(52) { c.feed(silence) } } else frame()
-                }
-            }
-            val pipeline = requireNotNull(owner).pipeline
-            val timeline = if (system) null else CoroutineScope(Dispatchers.Default).launch(start = CoroutineStart.UNDISPATCHED) {
-                var previous: Triple<Long?, SpeechTranscriptStatus?, SpeechPipelinePhase>? = null
-                var remaining = 64
-                pipeline.state.collect { state ->
-                    val row = state.transcripts.lastOrNull()
-                    val key = Triple(row?.id, row?.status, state.phase)
-                    if (key != previous && remaining > 0) {
-                        previous = key
-                        remaining--
-                        record("event" to "pipelineTransition", "elapsedMs" to SystemClock.elapsedRealtime(),
-                            "rowId" to (row?.id ?: -1), "rowStatus" to row?.status.toString(), "phase" to state.phase.name,
-                            "error" to (row?.error ?: state.error).toString(), "accepted" to c.accepted)
-                    }
-                }
-            }
-            Thread(producer, "fixed-listening-pcm").start()
-            try {
-                var previousSamples = c.accepted
-                for (required in 1..2) {
-                    try {
-                        compose.waitUntil(240_000) {
-                            if (producer.isDone) producer.get()
-                            visibleTranslations().count { meaningful(it, system) } >= required && c.accepted > previousSamples
-                        }
-                    } catch (failure: Throwable) {
-                        if (!system) try {
-                            val state = pipeline.state.value
-                            record("event" to "progressWaitFailed", "required" to required, "exception" to failure.javaClass.name,
-                                "phase" to state.phase.name, "error" to state.error.toString(), "accepted" to c.accepted,
-                                "elapsedMs" to SystemClock.elapsedRealtime(), "maxLateMs" to c.maxLateMs,
-                                "captureOpen" to c.open, "queued" to state.queuedSegments, "dropped" to state.droppedSegments)
-                            for (row in state.transcripts) record("event" to "pipelineRow", "rowId" to row.id,
-                                "status" to row.status.name, "error" to row.error.toString(), "original" to row.original.take(2048),
-                                "translation" to row.translation.orEmpty().take(4096), "matches" to meaningful(row.translation.orEmpty(), false))
-                            for (node in translationNodes()) {
-                                val text = node.config[SemanticsProperties.Text].joinToString(" ") { it.text }
-                                record("event" to "viewportRow", "tag" to node.config[SemanticsProperties.TestTag],
-                                    "bounds" to node.boundsInRoot.toString(), "visible" to !node.boundsInRoot.isEmpty,
-                                    "matches" to meaningful(text, false), "text" to text.take(4096))
-                            }
-                        } catch (diagnostic: Throwable) { if (diagnostic !== failure) failure.addSuppressed(diagnostic) }
-                        throw failure
-                    }
-                    previousSamples = c.accepted
-                    record("orderedBeforeStopNewestFirst" to visibleTranslations().toString(), "captureOpen" to c.open,
-                        "accepted" to previousSamples, "elapsedMs" to SystemClock.elapsedRealtime())
-                }
-            } finally {
-                timeline?.cancel()
-                finished.set(true)
-                producer.get(15, java.util.concurrent.TimeUnit.SECONDS)
-            }
-            repeat(55) { c.feed(silence) }
-            assertTrue(c.open)
-            if (!system) assertTrue(c.boundaries.any { it.start == c.boundaries.first().end && it.end > it.start })
-            val previous = c.boundaries.size
-            val start = c.accepted
-            record("aisleInputStart" to start, "aisleInputSamples" to aisle.size)
-            replay(c, aisle)
-            assertEquals("Aisle must still be pending at Stop", previous, c.boundaries.size)
-            assertTrue(c.accepted > start)
-            action.performClick(); compose.waitUntil(5_000) { !c.open }
-            awaitDrained()
-            assertEquals(previous + 1, c.boundaries.size)
-            val tail = c.boundaries.last(); assertTrue(tail.terminal && tail.end > start && tail.start >= start)
-            val results = visibleTranslations()
-            record("rendered" to results.toString(), "pipelineRows" to owner?.pipeline?.state?.value?.transcripts.toString(), "maxLateMs" to c.maxLateMs)
-            val aisleText = results.filter(::aisleSeven)
-            assertEquals("The final meaningful aisle translation must appear exactly once", 1, aisleText.size)
-            assertEquals("The bottommost visible translation must be the drained aisle", aisleText.single(), results.first())
-            record("afterStop" to aisleText.single(), "terminalResults" to aisleText.size,
-                "gapVisible" to compose.onAllNodesWithText(context.getString(R.string.listening_gap)).fetchSemanticsNodes().isNotEmpty())
-            assertSilent()
-        } finally { compose.runOnIdle { mounted = false }; compose.waitForIdle(); runBlocking { runtime.closeAndJoin() } }
-    }
+    @Test fun foregroundEvictionInterruptsTranslationAndPermitsLocalRestart() = shortTinyAsr(flushOnly = false, evict = true)
 
     private fun assertSilent() {
         assertTrue(audio.activePlaybackConfigurations.isEmpty())

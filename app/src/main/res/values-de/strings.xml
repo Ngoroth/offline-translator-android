@@ -141,16 +141,10 @@
     <string name="settings_output_system">Offline-Systemsprachausgabe</string>
     <string name="settings_output_piper">Lokale Piper-Stimmen · nur Russisch/Englisch</string>
     <string name="settings_teardown_error">Die vorherige Laufzeitumgebung konnte nicht sicher gestoppt werden. Es wurde nichts gespeichert. Starte die App neu, bevor du Einstellungen anwendest.</string>
-    <string name="conversation_recognition_ready">Die ausgewählten Offline-Erkennungsmodelle sind bereit.</string>
     <string name="conversation_recognition_missing_model">Ein Offline-Erkennungsmodell fehlt. Bereite die ausgewählten Sprachen vor.</string>
-    <string name="conversation_recognition_unsupported">Die Offline-Erkennung von Android unterstützt dieses Sprachpaar nicht. Es wird nicht automatisch eine andere Engine ausgewählt.</string>
-    <string name="conversation_recognition_engine_unavailable">Die Spracherkennung auf dem Gerät durch Android ist nicht verfügbar. Weder die Cloud noch eine andere Engine wird verwendet.</string>
-    <string name="conversation_recognition_scheduled">Der Android-Download ist geplant. Noch nicht bereit. Prüfe erneut, wenn er abgeschlossen ist.</string>
-    <string name="conversation_recognition_downloading">Android lädt Erkennungsmodelle herunter. Warte und prüfe dann erneut.</string>
     <string name="conversation_recognition_download_failed">Der Download für die Spracherkennung ist fehlgeschlagen. Prüfe deine Verbindung und versuche die Vorbereitung erneut.</string>
     <string name="conversation_recognition_check_failed">Die Prüfung der Spracherkennung ist fehlgeschlagen. Prüfe erneut, bevor du startest.</string>
     <string name="conversation_recognition_settings_action">Erweiterte Einstellungen öffnen</string>
-    <string name="conversation_recheck_recognition">Offline-Erkennung erneut prüfen</string>
     <string name="settings_interface_language">Oberflächensprache</string>
     <string name="settings_interface_language_immediate">Wird sofort angewendet</string>
     <string name="settings_interface_language_error">Die Oberflächensprache konnte nicht geändert werden. Wähle sie erneut, um es noch einmal zu versuchen.</string>
@@ -172,9 +166,6 @@
     <string name="language_name_ja">Japanisch</string>
     <string name="language_name_nl">Niederländisch</string>
     <string name="model_vad_silero">Silero VAD 6.2.2</string>
-    <string name="model_asr_gigaam">GigaAM v1 CTC · Russisch · offline</string>
-    <string name="model_tts_denis">Piper Denis medium · Russisch</string>
-    <string name="model_tts_joe">Piper Joe medium · Englisch</string>
     <string name="translation_verifying">Integrität des Übersetzungsmodells wird geprüft…</string>
     <string name="translation_loading">Lokale Übersetzung wird geladen und aufgewärmt…</string>
     <string name="speech_downloading">Sprachressourcen werden heruntergeladen…</string>
@@ -195,11 +186,6 @@
     <string name="translation_artifact_update_action">Modell aktualisieren</string>
     <string name="mozilla_model_download_hint">Modelle für ausgewählte Sprachen · WLAN-Download</string>
     <string name="mozilla_model_explanation">Bereite Modelle für beide Richtungen der gewählten Sprachen über WLAN vor. Paare ohne Englisch werden über Englisch übersetzt. Beim Anbieterwechsel bleiben heruntergeladene Modelle und die erkannten Worte unverändert erhalten.</string>
-    <string name="conversation_recognition_incompatible_service">Der ausgewählte Erkennungsdienst wurde nicht für Offline-Gespräche qualifiziert. Wähle in den erweiterten Einstellungen einen kompatiblen Dienst.</string>
-    <string name="conversation_install_recognition_data">Sprachdaten für die Erkennung installieren</string>
-    <string name="conversation_recognition_install_error">Das Sprachinstallationsprogramm des ausgewählten Erkennungsdienstes konnte nicht geöffnet werden.</string>
-    <string name="conversation_recognition_install_hint">Installiere die fehlende Sprache und kehre dann zurück, um die Bereitschaft erneut zu prüfen.</string>
-    <string name="conversation_recognition_service_unavailable">Der ausgewählte Erkennungsdienst ist nicht verfügbar. Wähle in den erweiterten Einstellungen einen installierten Dienst.</string>
     <string name="mode_listening">Zuhören</string>
     <string name="listening_source">Gesprochene Sprache</string>
     <string name="listening_target">Zielsprache</string>
@@ -224,4 +210,7 @@
     <string name="recognition_remove">Entfernen</string>
     <string name="recognition_remove_confirm">Paket für %1$s entfernen? Zum erneuten Herunterladen ist WLAN erforderlich.</string>
     <string name="recognition_models_error">Pakete konnten nicht aktualisiert werden. Erneut versuchen.</string>
+    <string name="recognition_total">Heruntergeladene Pakete: %1$s</string>
+    <string name="recognition_restore">Wiederherstellen</string>
+    <string name="recognition_restore_confirm">Paket (%1$s) prüfen und bei Bedarf erneut über WLAN herunterladen?</string>
 </resources>

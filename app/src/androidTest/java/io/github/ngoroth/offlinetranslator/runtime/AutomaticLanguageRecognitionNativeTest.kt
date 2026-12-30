@@ -8,7 +8,6 @@ import io.github.ngoroth.offlinetranslator.core.LanguageCatalog
 import io.github.ngoroth.offlinetranslator.core.LanguagePair
 import io.github.ngoroth.offlinetranslator.core.SpeechSegment
 import io.github.ngoroth.offlinetranslator.core.SpeechOutputBackend
-import io.github.ngoroth.offlinetranslator.core.SpeechRecognitionBackend
 import io.github.ngoroth.offlinetranslator.speechmodels.SelectedSpeechResources
 import io.github.ngoroth.offlinetranslator.tinyasr.TinyAsr
 import kotlinx.coroutines.runBlocking
@@ -32,7 +31,6 @@ class AutomaticLanguageRecognitionNativeTest {
             commitNativeSettings(runtime, original.copy(
                 languagePair = LanguagePair(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH),
                 speechOutputBackend = SpeechOutputBackend.PIPER,
-                speechRecognitionBackend = SpeechRecognitionBackend.TINY_ASR,
             ))
             val config = runtime.settings.current().conversationConfig()
             assertEquals(setOf(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH), config.languages.toSet())
@@ -72,8 +70,6 @@ class AutomaticLanguageRecognitionNativeTest {
                             val utterance = withTimeout(120_000) {
                                 engine.recognize(SpeechSegment.fromPcm(pcm))
                             }
-                            assertTrue("TinyASR must establish a paired direction", utterance is io.github.ngoroth.offlinetranslator.core.RecognizedUtterance)
-                            val recognized = utterance as io.github.ngoroth.offlinetranslator.core.RecognizedUtterance
                             val normalized = utterance.text.lowercase(Locale.ROOT)
                                 .replace('ё', 'е')
                                 .replace(Regex("\\p{P}+"), " ")
@@ -88,7 +84,7 @@ class AutomaticLanguageRecognitionNativeTest {
                                     true
                                 }
                             }
-                            val direction = recognized.direction
+                            val direction = utterance.direction
                             Log.i(
                                 TAG,
                                 "fixture=${fixture.asset} model=tinyasr " +

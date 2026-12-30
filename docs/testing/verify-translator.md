@@ -14,6 +14,7 @@ Use a disposable QA installation on an authorized existing emulator. Instrument 
 
 - `runtime.TinyAsrDownloadTest#prepareConversationSpeechCapture` with `-e checkDownload online` checks the default pair in a fresh private directory including the separate Silero capture download. `#prepareMissingFrench` accepts `online` or `offline`; verify the Wi-Fi prompt offline.
 - Prepare the language packs, VAD and selected voices first. For English/Russian, `runtime.TinyAsrQualificationTest#prepareMozilla` with `-e prepareTinyMozilla true` explicitly allows a validated Wi-Fi download. Prepare Hy-MT3 separately. Disconnect all networks and verify the absence of an active default network before inference.
+- `runtime.TinyAsrDownloadTest#removeSharedPackageOffline` with `-e tinyFixtures true` uses the prepared French/German archive in an isolated store. Check rejection of foreign files, failed offline repair, verified replacement, interrupted deletion, actual decoded cache size and both shared languages after removal.
 - `runtime.TinyAsrQualificationTest#offlinePlayback` with `-e tinyPlayback tencent` or `-e tinyPlayback mozilla` runs the packaged negation examples through TinyASR, translation and Piper. It checks a playback callback, not audible output. The microphone is bypassed.
 - `runtime.TinyAsrQualificationTest#mozillaRecoversAfterRejectedDraft` with `-e tinyPlayback mozilla` checks a real native expansion limit on installed Russian → English models. The rejected input must not produce a partial translation. The same engine must translate the next short input offline. The paced lecture below also exercises draft cancellation.
 - Short Conversation inputs: on Windows with licensed Microsoft Irina, David and Zira Desktop SAPI voices, run `python tools/android/make-short-conversation-fixture.py build/short-qa` with a new output directory. Stage its contents under private `files/short-qa/` on the disposable QA installation. Run `runtime.TinyAsrQualificationTest#shortConversationUtterances` with `-e shortTinyFixtures true`. The 144 PCM files cover 24 prompts at normal speed per voice and 12 at each of two alternate rates. Check input hashes when comparing different hosts. Inspect `files/short-results.tsv` for empty results, wrong directions and normalized text differences (digits vs words also count). The assertions on Russian yes/no are regression checks, not a pass threshold for all utterances. Synthetic, presegmented clips bypass the microphone and capture VAD.
@@ -255,10 +256,10 @@ separate authorization and access. Until performed, report that gate as
 
 - Use one verification owner and run instrumentation sequentially. Do not run a competing UI-automation session while instrumentation owns the device.
 - Use an explicitly selected emulator/device. The commands below use the existing documented `emulator-5554` setup; change the serial for your own device.
-- Have both debug APKs built, `platform-tools` installed and `ANDROID_HOME` set. System recognition/output availability depends on the device, provider and installed local resources.
+- Have both debug APKs built, `platform-tools` installed and `ANDROID_HOME` set. System speech output availability depends on the device, provider and installed local resources.
 - Before changing device state, preserve the **current** settings, permissions, connectivity, interface language, font scale and orientation. Keep evidence outside the checkout. Never restore a historical session's snapshot or clear someone else's data/model packs.
 - Use only committed or otherwise approved fixed fixtures. Keep the host microphone disabled for injected-audio checks. Do not collect personal conversations or publish raw logcat.
-- Prepared instrumentation using the production Android recognition adapter requires the application's `android.permission.RECORD_AUDIO` runtime grant for each request. Record its original state, grant it explicitly for that fixture run when needed, keep host audio disabled, and restore the original grant afterward. The [isolated QA continuity procedure](#conversation-speech-continuity-isolated-qa-only) instead requires permission denied and a fixed emulator; its isolation and cleanup rules override the general examples.
+- Grant microphone permission for routes that check it, even when a fixture supplies PCM. Recognition is app-local TinyASR. System voice availability is a separate test prerequisite.
 
 These operations install APKs and can change app/device state. Arrange device access and resource preparation before running them; this guide does not authorize changes to another person's device.
 
@@ -372,10 +373,10 @@ disposable use.
 
 For an actual default-route check, confirm all selected providers, explicitly
 prepare the resources, disable connectivity and restart the process. Exercise
-Whisper → Tencent → genuine local System output in both RU/EN directions, Stop
+TinyASR → Tencent → genuine local System output in both RU/EN directions, Stop
 and idle reentry, plus one Tencent Text request. Inspect fixed input/output
 meaning and non-silent local synthesis; a completed label alone is insufficient.
-Existing System-recognition cases and dated pre-removal evidence below are separate
+Dated pre-removal evidence below describes historical
 checks, not proof of this combined route. Record UI, inference and restoration
 outcomes separately. Insufficient model storage is **BLOCKED**, not a passing
 inference check or permission to delete another owner's model packs.
@@ -386,14 +387,14 @@ inference check or permission to delete another owner's model packs.
 is a separate **opt-in** production pipeline test, not part of the startup gate.
 It requires prepared paired Sherpa/Tencent native distributions in the installed
 app/test APKs, verified Tencent Hy-MT3 Q4_K_M weights (1,348,432,160 bytes), the shared
-Whisper Small INT8 model, native VAD and the selected Russian/English Piper voice
+TinyASR model, native VAD and the selected Russian/English Piper voice
 resources. Prepare these explicitly online before testing offline; allow storage
 headroom and sufficient device memory. A missing resource is BLOCKED, not a reason
 to substitute mocks or another provider.
 
 The test APK must contain the official Russian fixture as `speech-ru-fixture.wav`
 (the pinned `ru-official-0.wav` source recorded in the corpus attribution). The
-test uses fixed paced capture through real VAD → Whisper → Tencent → Piper and
+test uses fixed paced capture through real VAD → TinyASR → Tencent → Piper and
 playback, with production runtime ownership and settings. Capture closes before
 recognition; synthetic replay may stop before its unused tail. A later fixture
 must wait for fresh capture. This is not a physical microphone/acoustic,
@@ -411,7 +412,7 @@ pwsh -NoProfile -File tools/android/run-device-gate.ps1 `
 
 Use a dedicated, idle English-UI emulator. The ordinary app must be stopped,
 with RU→EN selected for Conversation and Text, RU/EN in either order for
-Listening, prepared translation and Whisper models, and microphone permission.
+Listening, prepared translation and TinyASR models, and microphone permission.
 Require airplane mode, Wi-Fi off, no active network, host microphone disabled,
 `ANDROID_HOME`, `grpcio-tools` and an active token-authenticated emulator gRPC
 endpoint. Do not start a second instance or use an active user session.
@@ -443,9 +444,8 @@ Run each selector separately with the app runner and a fresh external evidence d
 
 - `listening.ListeningScreenTest#compactLargeTextKeepsStopAndDirectionVisibleWithoutStealingReadingPosition`: model independent.
 - `runtime.SharedTranslationEngineNativeTest#listeningUsesForwardOnlyMozillaWhileExistingRoutesStillRequireBothDirections`: isolate an explicitly prepared Mozilla EN→RU store with reverse-only resources absent; disconnect all networks. Do not disturb existing packs to meet this prerequisite.
-- `listening.ListeningProductionIntegrationTest#whisperForcedSilenceSeamAndOrderedAisleTail` and `listening.ListeningProductionIntegrationTest#whisperImmediateStopRetainsPostCheckpointVoice`: select Whisper; prepare pinned VAD, Whisper Small INT8 and the selected translator for English speech → Russian translation. Keep endpoint silence at 700 ms, grant microphone permission, disable host microphone injection and disconnect all networks.
-- Before `whisperStreamPerformance`, run `listening.ListeningProductionIntegrationTest#whisperStreamFirstWindowRecoversAndStopDrains` with the same offline Whisper/Hy-MT3 preparation. Preserve the separate growth and immediate-Stop JSONL files even on failure. A valid all-aligned run does not need to reproduce the host anomaly; a degraded run must recover real alignment in the growth session and preserve the complete first cue in both sessions. This prerequisite earns no cue timing credit.
-- `listening.ListeningProductionIntegrationTest#qualifiedSystemTranslatesWhileAcceptingAndDrainsAisle`: same direction and translator; select the qualified Google service in shared Settings, with both local recognition languages installed. No TTS voices required. Missing providers, packs, grants or meaningful results are not passes.
+- `listening.ListeningProductionIntegrationTest#tinyAsrForcedSilenceSeamAndOrderedAisleTail` and `listening.ListeningProductionIntegrationTest#tinyAsrImmediateStopRetainsPostCheckpointVoice`: prepare pinned VAD, TinyASR and the selected translator for English speech → Russian translation. Keep endpoint silence at 700 ms, grant microphone permission, disable host microphone injection and disconnect all networks.
+- **Historical debug comparison only.** Before `whisperStreamPerformance`, run `listening.ListeningProductionIntegrationTest#whisperStreamFirstWindowRecoversAndStopDrains` with the same offline Whisper/Hy-MT3 preparation. Preserve the separate growth and immediate-Stop JSONL files even on failure. A valid all-aligned run does not need to reproduce the host anomaly; a degraded run must recover real alignment in the growth session and preserve the complete first cue in both sessions. This prerequisite earns no cue timing credit.
 - `runtime.RuntimeSettingsRouteTest#textOnlyMainSelectionPersistsWithoutBuildingConversationAndTextRemainsEditable` and actual Home Conversation → Text → Conversation after changing the shared pair.
 
 Pull new app-private `files/listening-proof/*.jsonl` per invocation, including failures. The Whisper checks pace PCM through the production window reader and verify ordered VAD and Stop drain. The System check still requires meaningful live translations and one final aisle translation after capture closes. These are not acoustic microphone or latency proofs. For the continuous-speech gate, use `whisperStreamCalibratesActualDraftAndHistoryInk`, `draftGlyphCoverageRejectsOverhangAndUnverifiedInk`, and `whisperStreamPerformance` with the frozen nine-cue fixture and viewport. Retain the PNG and raw draw and delivery brackets and judge each cue separately.
@@ -466,10 +466,10 @@ offline methods. Missing models must not become a mock-backed pass.
 
 | Suite | Additional preparation and execution boundary |
 | --- | --- |
-| `ConversationProductionIntegrationTest` | Set instrumentation argument `runConversationIntegration=true`; stage the committed corpus and manifest under app-private `files/conversation-proof/fixtures`. Explicit `prepareLanguagesThroughProductionInstaller` installs RU/EN Whisper/VAD/Piper and prepares Tencent online. Offline methods retain real paced VAD/Whisper/Tencent/Piper/AudioTrack and their original latency assertions; running them does not itself qualify phone performance. |
+| `ConversationProductionIntegrationTest` | Set instrumentation argument `runConversationIntegration=true`; stage the committed corpus and manifest under app-private `files/conversation-proof/fixtures`. Explicit `prepareLanguagesThroughProductionInstaller` installs RU/EN TinyASR/VAD/Piper and prepares Tencent online. Offline methods retain real paced VAD/TinyASR/Tencent/Piper/AudioTrack and their original latency assertions; running them does not itself qualify phone performance. |
 | `ExtensibleRuntimeIntegrationTest` | Set `runExtensibilityIntegration=true`; use its explicit online preparation methods for selected text/speech resources. Offline semantic cases require the committed staged fixtures; `addedTextLanguagesOffline` also requires a nonblank `runId`. Prepare only speech resources required by the selected method; unsupported Piper pairs remain unsupported. |
-| `RuntimeSettingsRouteTest` | Requires prepared Tencent even for genuine Text composition. Conversation cases additionally need selected Whisper/VAD/Piper or genuine installed System speech resources; no model downloads occur in the route checks. |
-| `SharedLanguagePairNativeTest` | Full-class execution requires Tencent, selected Whisper/VAD, RU/EN Piper voices, genuine System voices for the exercised languages, and bundled official/fixed fixtures. Choose individual methods for narrower evidence; do not treat the full class as a startup-only check. |
+| `RuntimeSettingsRouteTest` | Requires prepared Tencent even for genuine Text composition. Conversation cases additionally need selected TinyASR/VAD/Piper or genuine installed System speech resources; no model downloads occur in the route checks. |
+| `SharedLanguagePairNativeTest` | Full-class execution requires Tencent, selected TinyASR/VAD, RU/EN Piper voices, genuine System voices for the exercised languages, and bundled official/fixed fixtures. Choose individual methods for narrower evidence; do not treat the full class as a startup-only check. |
 | `InterfaceLanguageNativeTest` | Requires verified installed Tencent weights for real Text output through MainActivity. Its locale checks do not download models or require microphone capture. |
 | `SharedTranslationEngineNativeTest` | Set `runSharedTranslationEngineNative=true` and keep the selected Tencent or Mozilla provider and pair unchanged. Prepare its bidirectional resource union first, disconnect every network, and run with no Activity using AppRuntime. This translator-only suite checks Text/Conversation reuse, reverse-direction guards, background/trim reload and revoked leases; it never prepares speech or starts capture. Pull `files/shared-translation-reuse-proof/result.json` after each provider run into separate evidence; it records the selected engine ID. |
 
@@ -522,7 +522,7 @@ PSS/RSS/native-heap boundary samples are not true memory peaks.
 `MozillaConversationQualificationTest` has its own opt-in:
 `runMozillaConversationQualification=true`. Run `prepareSelectedSpeechResources`
 with `phase=prepare-speech`, a fresh run ID and `allowModelDownload=true` to install
-selected Whisper/VAD/Piper resources, not Mozilla translation packs. Then run
+selected TinyASR/VAD/Piper resources, not Mozilla translation packs. Then run
 `preparedOfflineConversationBothDirectionsWithAndWithoutOutput` with
 `phase=conversation-offline`, another fresh run ID and no download flag.
 Prepare Mozilla RU↔EN beforehand and disconnect every network. Its four fixed
@@ -534,7 +534,7 @@ segment is tied to observed capture closure; retain this evidence separately
 from full WAV identity. `MozillaConversationReplayBoundaryTest` checks full
 delivery, justified truncation, and rejection of unjustified truncation.
 Evidence is under `files/mozilla-conversation-qualification/<runId>/raw.jsonl`.
-This proves the exercised Whisper/Mozilla/Piper path, not other languages' speech
+This proves the exercised TinyASR/Mozilla/Piper path, not other languages' speech
 readiness, physical microphone acoustics, human-certified meaning, or the complete
 two-second goal.
 
@@ -548,7 +548,7 @@ missing resources after opting in must fail, not become skipped success.
 ### Conversation speech continuity (isolated QA only)
 
 This procedure exercises **Conversation**, not Listening. It uses fixed PCM through
-`openPcm`, production Silero, Whisper Small INT8, Tencent Hy-MT3-1.8B Q4_K_M,
+`openPcm`, production Silero, TinyASR, Tencent Hy-MT3-1.8B Q4_K_M,
 Piper (RU Denis, EN Joe), AudioTrack and Compose. Use RU/EN, 700 ms silence
 and 100% speed. No download, fallback, transcript injection or prerecorded answer.
 A request boundary does not end a turn. The limits apply to waiting audio and
@@ -610,7 +610,7 @@ the next command:
 # H1
 .\gradlew.bat --offline :core:testDebugUnitTest --tests '*SpeechSegmentTest' :speech-models:testDebugUnitTest --tests '*NativeConversationRecognitionEngineTest'
 # H2
-.\gradlew.bat --offline :core:testDebugUnitTest --tests '*ConversationPipelineTest' :app:testDebugUnitTest --tests '*ConversationViewModelTest' --tests '*RuntimeOwnerTest' --tests '*AndroidRecognitionPreparationIntegrationTest' --tests '*AndroidConversationRecognitionEngineTest' --tests '*SystemConversationSpeechOutputTest' --tests '*InterfaceLanguageTest'
+.\gradlew.bat --offline :core:testDebugUnitTest --tests '*ConversationPipelineTest' :app:testDebugUnitTest --tests '*ConversationViewModelTest' --tests '*RuntimeOwnerTest' --tests '*SystemConversationSpeechOutputTest' --tests '*InterfaceLanguageTest'
 # H3
 .\gradlew.bat --offline :engine-sherpa:testDebugUnitTest --tests '*ConversationSpeechSegmenterTest' --tests '*SherpaSpeechCaptureEngineTest' --tests '*AndroidMicrophoneSourceTest' --tests '*ListeningSegmenterTest' --tests '*SherpaModelFactoriesTest' --tests '*SherpaConversationSpeechOutputTest' --tests '*AndroidSpeechPlaybackTest' --tests '*SpeechPcmBufferTest'
 # H4
@@ -728,8 +728,6 @@ $methods = 'thirtySeconds','fiveMinutes','overload','longSilent','longSpoken','s
 $selectors = @(
     'conversation.ConversationScreenTest#incompleteTurnRetainsOriginalAndOffersRestart'
     'conversation.ConversationScreenTest#narrowFontTwoPanelKeepsSpeakerStopAttributionAndRecoveryTouchableWhileTextScrolls'
-    'speech.AndroidSpeechPcmWriterNativeTest#writerPreservesExactLittleEndianPcmAndClosesAtEofWithoutPadding'
-    'speech.AndroidSpeechPcmWriterNativeTest#cancellationReleasesWriterEvenWhenConsumerRetainsDuplicatedReadFd'
 )
 
 $entry = Read-Host 'Enter one method name or one additional selector, exactly as listed'
@@ -849,7 +847,7 @@ the production splitter as oracle or assume a part or clip count.
 #### V3 — real backlog saturation
 
 `overload` is the only unpaced stress input. Stream unchanged lecture PCM
-cyclically in bounded reads with real capture, Whisper and speech enabled.
+cyclically in bounded reads with real capture, TinyASR and speech enabled.
 Let the first committed decode succeed. Hold the second in the QA wrapper
 until the production 16 MiB waiting queue refuses a cut. Fail if the reader
 closes early or two complete passes do not saturate it. No smaller quota,
@@ -883,11 +881,7 @@ and `compact-{draining,stopped,restarted}`. Compare every combination of
 `{normal,compact}-{current,previous}-{original,translation}-{begin,middle,end}`
 with the corresponding text, not just the first visible block.
 
-Require both kernel pipe selectors. H2 covers sequential System recognition
-requests (≤240,000 samples including context, 30 s deadline per request),
-writer and terminal completion, and platform-limited System speech through
-controlled clients. Neither those checks nor a successful pipe write establish
-installed-service behavior or remote consumption. Do not grant mic access.
+Verify native recognition teardown and System speech output separately. The retired Android recognition service and PCM pipe are not part of this route.
 
 #### V5 — paired regressions
 
@@ -958,9 +952,9 @@ phone speed, every language or a real System provider.
 
 ### Optional Conversation speech output and actual capture status
 
-For the bounded output-control checks, prepare pinned RU/EN Whisper and VAD,
+For the bounded output-control checks, prepare pinned RU/EN TinyASR and VAD,
 the selected Tencent model, genuine offline System voices and the existing Piper
-RU/EN voices. The unavailable-Piper case also uses prepared Whisper/Tencent
+RU/EN voices. The unavailable-Piper case also uses prepared TinyASR/Tencent
 EN↔NL; it must not install or pretend to support a Dutch Piper voice. Verify no
 active networks. Install and record the exact current app/test APK hashes, keep
 one device operator, and run:
@@ -972,7 +966,7 @@ pwsh -NoProfile -File tools/android/run-device-gate.ps1 `
   -EvidenceDir "$env:TEMP/conversation-output-$([Guid]::NewGuid().ToString('N'))"
 ```
 
-The direct-owner cases use production Whisper/VAD/Tencent/System/Piper and fixed
+The direct-owner cases use production TinyASR/VAD/Tencent/System/Piper and fixed
 paced capture, with only narrow test-local observers. Inspect
 `files/conversation-speech-output-proof/{system-offline,piper}.json`: actual
 translated silent turns with no output preparation/request, genuine new-turn
@@ -987,7 +981,7 @@ The focused Home/Route cases click the actual toggle, preserve the live capture
 owner, reopen with output still off, and continue after unsupported Piper enable
 without changing the selected backend/pair. Inspect idle, active, translation
 wait, playback wait and silent resume in their new
-`files/whisper-recognition-proof/conversation-output-*-ui.{png,txt}` artifacts;
+`files/tinyasr-recognition-proof/conversation-output-*-ui.{png,txt}` artifacts;
 do not confuse them with old proof files or only an isolated composable.
 
 For supported RU/EN Piper with missing/damaged voice data, verify the separate
@@ -1005,7 +999,7 @@ boundary tests do not claim a network download or missing-voice device run.
 
 Run `ConversationScreenTest` through the same runner separately. Also inspect the
 actual full MainActivity/Home window in portrait, landscape and font scale2.
-Only committed parts of the current utterance and a private Whisper attempt
+Only committed parts of the current utterance and a private TinyASR attempt
 during extended silence can overlap capture. If speech resumes, discard the
 pending result. No later utterance is queued. Observe microphone release before
 terminal recognition, translation and playback; fresh capture only after the
@@ -1025,20 +1019,7 @@ declare the exact serial free before another operator uses it.
 
 
 
-First exercise **Prepare languages through the actual app UI**. Record missing, unsupported, scheduled, failed and ready states; Start must not become ready merely because a download was scheduled. Open the actual selected engine's voice-data installer when necessary. Do not replace consumer preparation evidence with preinstalled resources from a helper.
-
-For explicit System recognition, select the installed service in advanced Settings and Apply. Admission requires the canonical Google component in `AndroidRecognitionServices` and a singleton CURRENT signer `d22cc500299fb22873a01a010de1c82fbe4d061119b94814dd301dab50cb7678` or `7ce83c1b71f3d572fed04c8d40c5cb10ff75e6d87d9df6fbd53f0468c2905053`; there is no version allowlist. Wrong components/unknown current signers must remain incompatible. Verify version-only, update-time-only and trusted-signer changes invalidate stale preparation/inventory and release no PCM before fresh readiness, including before package broadcasts arrive. Readiness requires both selected local languages actually installed, not merely online/supported/pending. Check that Close discards the draft, Reset restores the designated route, restart preserves Apply, and an unavailable saved component remains repairable. Inventory and offline request parameters do not certify future provider/network behavior; the signed Google implementation is trusted to honor its offline contract, not sandboxed by this app.
-
-When a qualified selected language is missing, use **Install recognition language data** from Conversation. Observe the actual provider confirmation, cancel once, then use a fresh explicit action to confirm one missing locale. Return must remain nonrecording and only freshly check inventory; supported/pending/download-success are not both-installed readiness. Reuse existing packs and select an additional supported missing language rather than deleting prepared RU/EN. Generic Prepare must not await Google's known nonresponding SDK download callback. The default designated route keeps its separate native preparation semantics.
-
-
-After that public preparation check, the existing selected-resource inventory preparation can run:
-
-```powershell
-& $adb -s emulator-5554 shell am instrument -w -r -e class 'io.github.ngoroth.offlinetranslator.runtime.AndroidConversationRecognitionNativeTest#prepareSelectedLanguages' io.github.ngoroth.offlinetranslator.test/androidx.test.runner.AndroidJUnitRunner
-```
-
-Preparation can download resources and requires connectivity. It is separate from the offline proof. Preserve the original provider errors; do not retry or swap fixtures to turn a failure into a pass.
+Use **Prepare languages**. Exercise missing, failed and ready TinyASR packs. Verify that Restore requires confirmation and only replaces damaged data after validating the downloaded file. System voice data is independent.
 
 ## Selected-pair checks
 
@@ -1233,11 +1214,11 @@ After real UI preparation, verify no active networks and restart the app. The ne
 ```powershell
 pwsh -File tools/android/run-device-gate.ps1 `
   -Adb $adb -Device emulator-5554 `
-  -CaseList 'io.github.ngoroth.offlinetranslator.runtime.TencentTranslationNativeTest,io.github.ngoroth.offlinetranslator.runtime.AndroidConversationRecognitionNativeTest#preparedOfflineTencentRussianEnglishConversation' `
+  -CaseList 'io.github.ngoroth.offlinetranslator.runtime.TencentTranslationNativeTest' `
   -EvidenceDir "$env:TEMP/tencent-app-$([Guid]::NewGuid().ToString('N'))"
 ```
 
-The Text scenarios use the real selected registry/owner/JNI with a runtime restart, cancelled request join, owner replacement and no late delivered text. A runtime reconstruction is not itself OS force-stop/process-restart evidence: additionally force-stop/reopen through the actual app. The Tencent Conversation selector explicitly creates the Tencent provider, real selected System recognition and observed non-silent local System speech for fixed RU/EN synthetic functional input. It is not an ML Kit result, natural-speech claim, full semantic qualification or a substitute for rendered Stop-mid-generation evidence. Retained Sherpa/Piper combinations need their actual installed readiness and separate execution; no speech inventory expansion is implied.
+The Text scenarios use the real selected registry/owner/JNI with a runtime restart, cancelled request join, owner replacement and no late delivered text. A runtime reconstruction is not itself OS force-stop/process-restart evidence: additionally force-stop/reopen through the actual app. Use the TinyASR device checks for Conversation.
 
 `engine-tencent/src/androidTest/.../TencentNativeRuntimeTest.kt` adds real JNI request isolation, approved newline equivalence, Unicode/NUL/literal-marker input, persistent cancellation/reset and original input-limit coverage. Its `frozenChineseToThaiCompletesWithStrictUnicodeAndRetainsNameTimeAndPrice` regression uses the exact frozen Chinese fixture that failed with InvalidEncoding under unconstrained greedy. It requires a successful complete strictly decoded Thai result and tolerant Anna/08:30/25-euro fact checks, allowing Thai digits, common name transliterations and numeric time formatting rather than a sentence snapshot. Successful native return requires the allowed EOS, not partial output. Script/fact checks do not certify target-language confidence or full semantics, including the platform question, price basis or negation.
 
@@ -1302,48 +1283,17 @@ Save both raw runner outputs and their independent connectivity observations. Ea
 
 ### Prepared conversation suites
 
-Run the original human fixture cohort for both designated and explicit routes, and keep synthetic functional coverage separate:
-
-```powershell
-& $adb -s emulator-5554 shell am instrument -w -r -e class 'io.github.ngoroth.offlinetranslator.runtime.AndroidConversationRecognitionNativeTest#preparedOfflineProductionConversation' io.github.ngoroth.offlinetranslator.test/androidx.test.runner.AndroidJUnitRunner
-& $adb -s emulator-5554 shell am instrument -w -r -e class 'io.github.ngoroth.offlinetranslator.runtime.AndroidConversationRecognitionNativeTest#preparedOfflineExplicitGoogleProductionConversation' io.github.ngoroth.offlinetranslator.test/androidx.test.runner.AndroidJUnitRunner
-& $adb -s emulator-5554 shell am instrument -w -r -e class 'io.github.ngoroth.offlinetranslator.runtime.AndroidConversationRecognitionNativeTest#preparedOfflineSyntheticProductionConversation' io.github.ngoroth.offlinetranslator.test/androidx.test.runner.AndroidJUnitRunner
-```
-
-The human cohort checks the pinned RU/EN inputs across the existing orders/directions. The synthetic cohort exercises installed-local-TTS functional coverage and selected translation/output checks. Synthetic completion is not a substitute for a failed human cohort, natural-speech coverage, all-direction semantic quality or microphone acoustics. Record readiness, source resolution, translation meaning and actual non-silent output completion—not merely a phase callback.
-
-The two human methods reuse the same full32 rows, directions, original assets and assertions. Keep complete terminal outcomes and retained per-row failures; do not narrow the explicit cohort, weaken confidence/meaning rules, or substitute synthetic success. A passing prepared-provider probe is not whole-app VAD/ASR/LID/MT/output evidence.
-
-The synthetic method derives its expected turns from the actual catalog-driven pair cohort: currently 34 (each non-English language paired with English, plus French↔Spanish). Emitted expected/unreached totals use that cohort rather than the human32 count, including fatal or unattempted rows. `SystemSpeechOutputNativeTest#allSelectedLocalesHaveGenuineInstalledOfflineVoiceAndCompletedPcm` checks genuine local voices across the catalog, including Dutch; its fixed fixtures do not establish natural human speech quality.
-
-For a controlled missing-ROM-component experiment, use a separate disposable/rootable Android emulator with host audio disabled, the exact qualified Google base/splits, and selected packs prepared through the public installer. Save the effective on-device resource and overlay state, blank only `android:string/config_defaultOnDeviceSpeechRecognitionService` with a scoped fabricated overlay, then verify the actual app's designated route is unavailable while its explicit route still recognizes fixed EN/RU through the production pipeline. Restore the overlay and shut down that emulator afterward. This is an Android resource experiment, not GrapheneOS reproduction, ARM64 qualification or a guarantee of version-atomic service binding.
-
-In the reported GrapheneOS Russian/English setup, Google Speech Recognition and Synthesis was selected both in the app's recognition setting and in Android's **Text-to-speech output → Preferred engine**. Switching Android's TTS default back to GrapheneOS Speech Services was reported to break Conversation; the exact error was not captured. The app has no TTS engine picker.
-
-
-Additional existing boundaries can be checked independently:
-
-```powershell
-& $adb -s emulator-5554 shell am instrument -w -r -e class 'io.github.ngoroth.offlinetranslator.speech.SystemSpeechOutputNativeTest' io.github.ngoroth.offlinetranslator.test/androidx.test.runner.AndroidJUnitRunner
-& $adb -s emulator-5554 shell am instrument -w -r -e class 'io.github.ngoroth.offlinetranslator.runtime.RuntimeSettingsNativeTest#setupCannotStealAnOwnerAndCommitsItsChoiceOnlyOnce' io.github.ngoroth.offlinetranslator.test/androidx.test.runner.AndroidJUnitRunner
-& $adb -s emulator-5554 shell am instrument -w -r -e class 'io.github.ngoroth.offlinetranslator.runtime.SharedLanguagePairNativeTest' io.github.ngoroth.offlinetranslator.test/androidx.test.runner.AndroidJUnitRunner
-& $adb -s emulator-5554 shell am instrument -w -r -e class 'io.github.ngoroth.offlinetranslator.speech.AndroidSpeechPcmWriterNativeTest' io.github.ngoroth.offlinetranslator.test/androidx.test.runner.AndroidJUnitRunner
-```
-
-The whole `SharedLanguagePairNativeTest` class includes the Whisper checks above;
-its full-class invocation requires the actual prepared resources. Select
-individual methods when qualifying only an existing System/Sherpa boundary.
-
+Use the [TinyASR qualification steps](#tinyasr-device-qualification-100). For shared pairs, `runtime.SharedLanguagePairNativeTest#tinyAsrUsesSelectedPairAndRealOfflineVoicesInBothDirectionsForDutchEnglishRussian` needs the shared Dutch recognition pack and genuine local voices. A passing fixture is not microphone evidence. Keep dated Android service results separate.
 These focused commands are not an exhaustive or release-qualifying device suite.
 
 ## Focused Dutch verification
 
-Dutch source integration adds `nl` to the 17-language catalog and maps system recognition/output to `nl-NL`. Catalog integration alone is not a passing device result; this section describes the System/text procedure, while the Whisper gates above exercise a separate selected backend. Keep functional, semantic, memory and physical-device qualification distinct.
+Dutch uses the shared TinyASR package and the system output locale `nl-NL`. A catalog entry does not prove accuracy or voice availability.
 
 - After all source/localization edits settle and host-build access is granted, run the relevant existing host gate once and check Dutch translatable-key/format-signature parity with a throwaway script. Do not add permanent resource-copy tests or duplicate old per-language matrices.
 - After explicit device handoff, preserve current APK identities, private settings/packs, grants, connectivity, app locale, font scale and rotation. Through the actual UI, select Dutch in both ordered pair positions on Conversation and Text, swap, and relaunch. Select the Dutch interface (`Nederlands`) and inspect Conversation, Text, Settings, Help, dialogs, preparation and errors in portrait, landscape and increased font scale. Existing shared-pair/interface tests do not automatically exercise Dutch.
 - Prepare selected English↔Dutch and Russian↔Dutch resources online through the actual app UI, then disconnect, verify connectivity absence and force-stop/reopen. Execute fixed invented text in all four directions with negation, `Anna`, two tickets, tomorrow/yesterday and 15:00 versus 16:00. Retain exact unchanged inputs/outputs and independently assess meaning; do not retry modified inputs or promote method metadata based on fluent text. Tencent reports `Direct` for these pairs, not semantic qualification; earlier ML Kit `Unknown`/`Pivot(en)` observations remain historical.
-- Check actual installed local `nl-NL` recognition and voice readiness through the selected System backends, using the provider's public installer explicitly when missing. Unsupported/missing System resources must stay non-ready; Dutch does not gain Piper coverage. Selecting Whisper is an explicit separate action, not a way to relabel a failed System gate. With genuine selected-backend readiness, run fixed Dutch↔English and Dutch↔Russian audio through production VAD/ASR/source resolution/Tencent/output. Retain detected source, transcript, translation, non-silent output evidence and unchanged errors.
+- Test TinyASR and an installed local `nl-NL` voice separately. Confirm silent Conversation still works without the voice.
 - Keep temporary production-runtime smoke code and captured outputs outside the permanent source changes; remove temporary source afterward. Narrow Dutch evidence does not require running all-language preparation/cohorts. Synthetic functional success is not human-audio, GrapheneOS, ARM64 or phone-acoustic qualification; finish with the state-restoration procedure below.
 
 ## UI, lifecycle and evidence

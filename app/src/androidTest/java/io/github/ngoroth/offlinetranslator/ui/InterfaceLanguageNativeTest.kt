@@ -48,7 +48,6 @@ class InterfaceLanguageNativeTest {
             languagePair = pair,
             translationEngineId = "tencent",
             translationSetupComplete = true,
-            speechRecognitionBackend = SpeechRecognitionBackend.TINY_ASR,
             speechOutputBackend = SpeechOutputBackend.SYSTEM_OFFLINE,
         ))
         val engine = runtime.registry.create("tencent", setOf(pair))

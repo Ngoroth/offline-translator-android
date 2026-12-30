@@ -1,16 +1,15 @@
 package io.github.ngoroth.offlinetranslator.runtime
 
+import io.github.ngoroth.offlinetranslator.tinyasr.TinyAsr
 import android.provider.Settings
 import android.util.Log
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.ngoroth.offlinetranslator.core.LanguageCatalog
 import io.github.ngoroth.offlinetranslator.core.LanguagePair
 import io.github.ngoroth.offlinetranslator.core.SpeechOutputBackend
-import io.github.ngoroth.offlinetranslator.core.SpeechRecognitionBackend
 import io.github.ngoroth.offlinetranslator.speechmodels.SelectedSpeechResources
 import io.github.ngoroth.offlinetranslator.sherpa.SherpaConversationSpeechOutput
 import io.github.ngoroth.offlinetranslator.speechmodels.SpeechModelStore
-import io.github.ngoroth.offlinetranslator.sherpa.SherpaSpeechModelCatalog
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
@@ -29,7 +28,6 @@ class AutomaticLanguageVoicesNativeTest {
         val original = runtime.settings.current()
         try {
             commitNativeSettings(runtime, original.copy(languagePair = selectedPair,
-                speechRecognitionBackend = SpeechRecognitionBackend.TINY_ASR,
                 speechOutputBackend = SpeechOutputBackend.PIPER))
             val owner = runtime.createConversationOwner(runtime.settings.current().conversationConfig())
             try {
@@ -51,13 +49,12 @@ class AutomaticLanguageVoicesNativeTest {
             commitNativeSettings(runtime, original.copy(
                 languagePair = LanguagePair(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH),
                 speechOutputBackend = SpeechOutputBackend.PIPER,
-                speechRecognitionBackend = SpeechRecognitionBackend.TINY_ASR,
             ))
             val config = runtime.settings.current().conversationConfig()
-            val store = SpeechModelStore(context, SherpaSpeechModelCatalog.fromAssets(context))
+            val store = SpeechModelStore(context, speechModelCatalog(context))
             try {
                 val resources = SelectedSpeechResources.forConversation(store, config,
-                    setOf(io.github.ngoroth.offlinetranslator.sherpa.WhisperConversationRecognitionEngine.MODEL_ID))
+                TinyAsr.modelIds(store.catalog, config.languages), TinyAsr.bundledLanguages)
                 try {
                     assertTrue(resources.isConversationReady(speechOutputRequired = true))
                     val output = SherpaConversationSpeechOutput(context, store, config)

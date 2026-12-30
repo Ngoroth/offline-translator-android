@@ -29,15 +29,15 @@
 
 <p align="center">
   <a href="docs/media/google-play/en-US/02-conversation.png"><img src="docs/media/google-play/en-US/02-conversation.png" width="200" alt="Conversation: directions to the station"></a>
-  <a href="docs/media/google-play/en-US/03-listening.png"><img src="docs/media/google-play/en-US/03-listening.png" width="200" alt="Listening: a boarding announcement"></a>
+  <a href="docs/media/google-play/en-US/03-listening.png"><img src="docs/media/google-play/en-US/03-listening.png" width="200" alt="Listening: a museum tour"></a>
   <a href="docs/media/google-play/en-US/01-text.png"><img src="docs/media/google-play/en-US/01-text.png" width="200" alt="Text: a question about a bus stop"></a>
 </p>
 
-[All five phone screenshots](docs/media/google-play/README.md#english-phone-screenshots) show the 0.3.1 candidate offline with Mozilla. The speech examples use synthetic test speech and Whisper.
+[Screenshots, including package management and dark mode](docs/media/google-play/README.md#english-phone-screenshots) show version 1.0.0. The speech examples use synthetic speech on an offline emulator.
 
-**[Watch an offline conversation with sound · 24 seconds](docs/media/tencent/offline-conversation.mp4)**
+**[Watch an offline conversation with sound](docs/media/google-play/offline-conversation.mp4)**
 
-In the recording, Whisper recognizes “Turn to the right,” Tencent translates it into Russian, and Android reads the result aloud. Only this video is from an earlier **Hy-MT2** build. The video uses recorded test speech on a disconnected emulator at original speed; it is not live microphone footage or a Hy-MT3 benchmark. [How it was captured](docs/media/tencent/README.md).
+TinyASR recognizes prepared English and Russian utterances, Tencent Hy-MT3 translates them and Piper reads out the translations. This is not a microphone recording or a phone performance benchmark. [Capture details](docs/media/google-play/README.md#english-phone-screenshots).
 
 ## First run
 
@@ -68,7 +68,7 @@ Chinese (Mainland Simplified Mandarin), Dutch, English, French, German, Hindi, I
 
 - **Tencent Hy-MT3** uses one multilingual model (**1.35 GB** over Wi-Fi). Conversation with Tencent targets **8 GiB RAM or more**. An installed, working Hy-MT2 remains usable until an explicit **Update model** succeeds. [Model identity and terms](engine-tencent/THIRD_PARTY.md) · [Update and verification details](docs/testing/verify-translator.md#tencent-specific-preparation-and-native-checks).
 - **Mozilla** downloads what it needs for the selected pair. It translates directly when English is one of the languages and through English otherwise. [Model provenance and terms](engine-mozilla/THIRD_PARTY.md).
-- **TinyASR** recognizes Russian and English with the included language pack. For other languages, prepare shared packs over Wi-Fi. Open Settings → Advanced settings → Speech recognition packages to remove a downloaded pack. This affects all listed languages; the two built-in languages cannot be removed. Conversation uses TinyLID to select one of the two languages. Listening recognizes the chosen source language incrementally and checks the complete segment before committing it. [Recognition and routing](docs/EXTENSIBILITY.md#selected-recognition-and-request-local-routing).
+- **TinyASR** recognizes Russian and English with the included language pack. For other languages, prepare shared packs over Wi-Fi. Open Settings → Advanced settings → Speech recognition packages to check, restore or remove a downloaded pack. The size includes its decoded cache if present. Restore verifies the files and downloads a replacement over Wi-Fi only if needed. Removing a shared pack affects all listed languages; the two built-in languages cannot be removed. Conversation uses TinyLID to select one of the two languages. Listening recognizes the chosen source language incrementally and checks the complete segment before committing it. [Recognition and routing](docs/EXTENSIBILITY.md#selected-recognition-and-request-local-routing).
 - **Appearance** follows the phone by default. Choose Light, Dark or the system setting in Settings. It applies immediately and persists independently of translation settings.
 - **Speech output** uses installed offline voices from Android's default text-to-speech engine, or optional Piper voices for Russian (Denis) and US English (Joe). If you used Irina and Lessac in 0.3.0, prepare the new pair over Wi-Fi before going offline (126.4 MB). Keep enough free space for both pairs during the update. Speech output is independent of recognition. [Speech output details](docs/EXTENSIBILITY.md#selected-speech-output-and-truthful-timing).
 
@@ -122,10 +122,10 @@ To test alongside the Google Play installation, add `-PqaInstall=true` to `:app:
 - [Contributing](CONTRIBUTING.md) · [Device verification](docs/testing/verify-translator.md) · [Changelog](docs/CHANGELOG.md)
 - [Privacy policy](docs/privacy-policy.md) · [Security reporting](SECURITY.md)
 
-Translation runs on the device and the app does not save a transcript history. Optional Android speech services have their own privacy terms. Do not post private recordings or raw logs.
+Translation runs on the device and the app does not save a transcript history. Optional Android text-to-speech services have their own privacy terms. Do not post private recordings or raw logs.
 
 ## License and attribution
 
 Original project materials are licensed under **[Apache-2.0](LICENSE)**. Copyright 2026 **[Daniil Sterkhov · Ngoroth](https://github.com/Ngoroth)** and contributors. Created with AI-agent assistance in research, implementation, review and verification; product direction and decisions remain human-led.
 
-Third-party runtimes, models, recordings, voices and branding retain their own terms. Before redistribution, read the [third-party notices](THIRD_PARTY_NOTICES.md) and the [conditions for redistributing the speech runtime or an APK containing it](engine-sherpa/THIRD_PARTY.md#conditions-before-redistributing-this-aar-or-an-apk-containing-it).
+Third-party runtimes, models, recordings, voices and branding retain their own terms. Before redistribution, read the [third-party notices](THIRD_PARTY_NOTICES.md) and the [TinyASR distribution notice](engine-tinyasr/THIRD_PARTY.md) and the [conditions for redistributing the speech runtime or an APK containing it](engine-sherpa/THIRD_PARTY.md#conditions-before-redistributing-this-aar-or-an-apk-containing-it).

@@ -1,5 +1,7 @@
 package io.github.ngoroth.offlinetranslator.runtime
 
+import io.github.ngoroth.offlinetranslator.speechmodels.NativeConversationRecognitionEngine
+import io.github.ngoroth.offlinetranslator.tinyasr.TinyAsr
 import android.net.ConnectivityManager
 import android.os.Debug
 import android.os.Process
@@ -12,9 +14,7 @@ import io.github.ngoroth.offlinetranslator.core.*
 import io.github.ngoroth.offlinetranslator.mozilla.MozillaTranslationEngine
 import io.github.ngoroth.offlinetranslator.mozilla.MozillaTranslationPreparation
 import io.github.ngoroth.offlinetranslator.sherpa.SherpaConversationSpeechOutput
-import io.github.ngoroth.offlinetranslator.sherpa.SherpaSpeechModelCatalog
 import io.github.ngoroth.offlinetranslator.sherpa.SherpaSpeechSegmenter
-import io.github.ngoroth.offlinetranslator.sherpa.WhisperConversationRecognitionEngine
 import io.github.ngoroth.offlinetranslator.speechmodels.SelectedSpeechResources
 import io.github.ngoroth.offlinetranslator.speechmodels.SpeechModelStore
 import kotlinx.coroutines.*
@@ -34,7 +34,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicInteger
 
-/** Fixed PCM through real VAD/Whisper transcribe/Mozilla/Piper; never microphone or acoustic proof. */
+/** Fixed PCM through real VAD/TinyASR transcribe/Mozilla/Piper; never microphone or acoustic proof. */
 class MozillaConversationQualificationTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
@@ -50,21 +50,20 @@ class MozillaConversationQualificationTest {
         execute("prepare-speech", 0) { run ->
             var store: SpeechModelStore? = null
             var models: ConversationModelRepository? = null
-            var recognition: WhisperConversationRecognitionEngine? = null
+            var recognition: NativeConversationRecognitionEngine? = null
             try {
                 val config = configuration()
-                val selectedStore = SpeechModelStore(context, SherpaSpeechModelCatalog.fromAssets(context)).also { store = it }
+                val selectedStore = SpeechModelStore(context, speechModelCatalog(context)).also { store = it }
                 val selectedModels = SelectedSpeechResources.forConversation(selectedStore, config,
-                    setOf(WhisperConversationRecognitionEngine.MODEL_ID)).also { models = it }
-                val selectedRecognition = WhisperConversationRecognitionEngine(selectedStore,
-                    config.pairFor(config.languages.first())).also { recognition = it }
+                TinyAsr.modelIds(selectedStore.catalog, config.languages), TinyAsr.bundledLanguages).also { models = it }
+                val selectedRecognition = TinyAsr.createEngine(context, selectedStore, config.pairFor(config.languages.first()), listening = false).also { recognition = it }
                 run.event(resourceDescription(config, selectedStore).put("kind", "speech_preparation_start").put("memory", run.memory()))
                 val started = SystemClock.elapsedRealtimeNanos()
                 withTimeout(1_200_000) {
                     selectedModels.install(speechOutputRequired = true)
                     selectedRecognition.install()
                     check(selectedModels.isConversationReady(speechOutputRequired = true)) { "VAD/Piper installation incomplete" }
-                    check(selectedRecognition.readiness() == SpeechRecognitionReadiness.READY) { "Whisper installation incomplete" }
+                    check(selectedRecognition.readiness() == SpeechRecognitionReadiness.READY) { "TinyASR installation incomplete" }
                 }
                 run.event(JSONObject().put("kind", "speech_preparation_complete")
                     .put("elapsedNs", SystemClock.elapsedRealtimeNanos() - started).put("memory", run.memory())
@@ -88,7 +87,7 @@ class MozillaConversationQualificationTest {
             try {
                 // Existing debug ui-test-manifest activity: no MainActivity/AppRuntime/settings route is mounted.
                 activity = ActivityScenario.launch(ComponentActivity::class.java)
-                val selectedStore = SpeechModelStore(context, SherpaSpeechModelCatalog.fromAssets(context)).also { store = it }
+                val selectedStore = SpeechModelStore(context, speechModelCatalog(context)).also { store = it }
                 run.event(resourceDescription(config, selectedStore).put("kind", "selected_resources")
                     .put("foregroundActivity", ComponentActivity::class.java.name).put("memory", run.memory()))
                 for (enabled in listOf(false, true)) runOwner(run, controller, selectedStore, config, pcm, enabled)
@@ -111,7 +110,7 @@ class MozillaConversationQualificationTest {
         val invocations = mutableListOf<Invocation>()
         var models: ConversationModelRepository? = null
         var capture: QualifiedCapture? = null
-        var recognition: WhisperConversationRecognitionEngine? = null
+        var recognition: NativeConversationRecognitionEngine? = null
         var translation: MozillaTranslationEngine? = null
         var output: SherpaConversationSpeechOutput? = null
         var owner: ConversationRuntimeOwner? = null
@@ -120,10 +119,9 @@ class MozillaConversationQualificationTest {
         try {
             if (startupFailure == null) try {
                 val selectedModels = SelectedSpeechResources.forConversation(store, config,
-                    setOf(WhisperConversationRecognitionEngine.MODEL_ID)).also { models = it }
+                TinyAsr.modelIds(store.catalog, config.languages), TinyAsr.bundledLanguages).also { models = it }
                 val selectedCapture = QualifiedCapture(run, ownerScope, store, config, observation).also { capture = it }
-                val selectedRecognition = WhisperConversationRecognitionEngine(store,
-                    config.pairFor(config.languages.first())).also { recognition = it }
+                val selectedRecognition = TinyAsr.createEngine(context, store, config.pairFor(config.languages.first()), listening = false).also { recognition = it }
                 val selectedTranslation = MozillaTranslationEngine(config.pairs, MozillaTranslationPreparation(context)).also { translation = it }
                 val selectedOutput = SherpaConversationSpeechOutput(context, store, config).also { output = it }
                 val created = controller.replace {
@@ -132,14 +130,14 @@ class MozillaConversationQualificationTest {
                         observedOutput(run, selectedOutput, observation), ownerScope, speechOutputEnabled = enabled)
                 }.also { owner = it; observation.pipeline = it.pipeline; run.ownersCreated++ }
                 val started = SystemClock.elapsedRealtimeNanos()
-                check(created.models.isConversationReady(speechOutputRequired = enabled)) { "Prepare selected VAD/Whisper/Piper resources explicitly first" }
+                check(created.models.isConversationReady(speechOutputRequired = enabled)) { "Prepare selected VAD/TinyASR/Piper resources explicitly first" }
                 check(created.translation.prepareLocal() == ModelAvailability.READY) { "Prepare Mozilla RU/EN packs explicitly first" }
                 startListening(controller, created)
                 if (!enabled) check(observation.noOutputAdmissions()) { "Disabled startup admitted TTS readiness/preparation/synthesis" }
                 run.event(JSONObject().put("kind", "owner_ready").put("speechOutputEnabled", enabled)
                     .put("startupElapsedNs", SystemClock.elapsedRealtimeNanos() - started).put("state", stateJson(created.pipeline.state.value))
                     .put("outputAdmissions", observation.admissions()).put("memory", run.memory())
-                    .put("coexistence", if (enabled) "Prepared real Whisper + Mozilla bidirectional owner + both Piper voices" else "Prepared real Whisper + Mozilla; Piper not admitted"))
+                    .put("coexistence", if (enabled) "Prepared real TinyASR + Mozilla bidirectional owner + both Piper voices" else "Prepared real TinyASR + Mozilla; Piper not admitted"))
             } catch (failure: Throwable) {
                 startupFailure = failure
                 run.failures.incrementAndGet()
@@ -319,7 +317,7 @@ class MozillaConversationQualificationTest {
     }
 
     private fun JSONObject.text(key: String): String? = if (has(key) && !isNull(key)) getString(key) else null
-    private fun observedRecognition(run: Evidence, actual: WhisperConversationRecognitionEngine, observation: Observation) =
+    private fun observedRecognition(run: Evidence, actual: NativeConversationRecognitionEngine, observation: Observation) =
         object : ConversationRecognitionEngine by actual {
             override suspend fun prepare() {
                 val row = JSONObject().put("kind", "recognition_prepare").put("memoryBefore", run.memory())
@@ -618,7 +616,7 @@ class MozillaConversationQualificationTest {
                 .put("driverRevision", 2).put("utteranceDenominator", "Observed real VAD deliveries and pipeline transcript IDs; never one utterance per WAV")
                 .put("captureTiming", "Per-native-segment end mapped to replay schedule; estimated, not a measured physical speech-end clock")
                 .put("pid", Process.myPid()).put("processStartElapsedRealtimeMs", Process.getStartElapsedRealtime())
-                .put("physicalMicrophoneOrAcousticEvidence", false).put("recognitionTask", "production Whisper transcribe; no English-pivot recognition")
+                .put("physicalMicrophoneOrAcousticEvidence", false).put("recognitionTask", "production TinyASR transcribe; no English-pivot recognition")
                 .put("output", "Actual selected Piper voices and production AndroidSpeechPlayback; no fake synthesis or playback completion")
                 .put("playbackEvidence", "Actual callback timestamp/measured flag and successful public drain return; raw PCM/head counters are private, not fabricated")
                 .put("memoryEvidence", "Boundary PSS/RSS/native heap; not a true peak or isolated component attribution")
@@ -724,14 +722,14 @@ class MozillaConversationQualificationTest {
 
     private fun configuration() = ConversationSessionConfig(
         languages = listOf(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH), engineId = "mozilla",
-        speechRecognitionBackend = SpeechRecognitionBackend.TINY_ASR, vadModelId = "vad-silero-6.2.2",
+        vadModelId = "vad-silero-6.2.2",
         vadMinSilenceMs = 700, ttsSpeedPercent = 100, speechOutputBackend = SpeechOutputBackend.PIPER,
     )
 
     private fun resourceDescription(config: ConversationSessionConfig, store: SpeechModelStore): JSONObject {
-        val ids = setOf(config.vadModelId, WhisperConversationRecognitionEngine.MODEL_ID) + config.ttsModelIds.values
+        val ids = setOf(config.vadModelId) + TinyAsr.modelIds(store.catalog, config.languages) + config.ttsModelIds.values
         return JSONObject().put("translationProvider", config.engineId).put("languages", JSONArray(config.languages.map { it.value }))
-            .put("recognitionBackend", config.speechRecognitionBackend.persistedId).put("speechOutputBackend", config.speechOutputBackend.persistedId)
+            .put("recognitionBackend", "tinyasr").put("speechOutputBackend", config.speechOutputBackend.persistedId)
             .put("selectedModelIds", JSONArray(ids.toList())).put("selectedPackageIds", JSONArray(store.catalog.requiredPackages(ids).toList()))
             .put("vadMinSilenceMs", config.vadMinSilenceMs).put("ttsSpeedPercent", config.ttsSpeedPercent)
     }

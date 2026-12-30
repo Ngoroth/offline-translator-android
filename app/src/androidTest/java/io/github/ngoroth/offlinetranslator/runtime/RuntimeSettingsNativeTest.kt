@@ -24,7 +24,6 @@ class RuntimeSettingsNativeTest {
         original = runtime.settings.current()
         val config = AppSettings(
             speechOutputBackend = SpeechOutputBackend.PIPER,
-            speechRecognitionBackend = SpeechRecognitionBackend.TINY_ASR,
             translationEngineId = "tencent",
         )
         commitNativeSettings(runtime, config)
@@ -104,16 +103,23 @@ class RuntimeSettingsNativeTest {
 
     @Test fun obsoleteRecognitionSettingsDoNotReplaceTinyAsrOrOpenStaleCapture() = runBlocking {
         val originalSettings = runtime.settings.current()
-        val obsolete = originalSettings.copy(speechRecognitionBackend = SpeechRecognitionBackend.SYSTEM_OFFLINE,
-            speechRecognitionService = "missing.provider/.RecognitionService")
-        val owner = runtime.createConversationOwner(originalSettings.conversationConfig())
+        val serializer = io.github.ngoroth.offlinetranslator.settings.AppSettingsSerializer()
+        val bytes = java.io.ByteArrayOutputStream()
+        serializer.writeTo(originalSettings, bytes)
+        val legacy = org.json.JSONObject(bytes.toString("UTF-8"))
+            .put("speechRecognitionBackend", "system-offline")
+            .put("speechRecognitionService", "missing.provider/.RecognitionService")
+        val obsolete = serializer.readFrom(legacy.toString().byteInputStream())
+        assertEquals(originalSettings, obsolete)
+        val owner = runtime.createConversationOwner(obsolete.conversationConfig())
         try {
             assertTrue(runtime.applySettings(obsolete))
             assertEquals(originalSettings, runtime.settings.current())
             assertTrue(runtime.owners.isCurrent(owner))
         } finally { runtime.release(owner) }
-        assertNull(runtime.createConversationOwnerIfUnowned(obsolete.conversationConfig()) { _, _ ->
-            error("Stale system capture must not open")
+        val stale = obsolete.copy(vadMinSilenceMs = if (obsolete.vadMinSilenceMs == 700) 800 else 700)
+        assertNull(runtime.createConversationOwnerIfUnowned(stale.conversationConfig()) { _, _ ->
+            error("Stale capture must not open")
         })
         runtime.closeAndJoin()
         runtime = AppRuntime.get(context)

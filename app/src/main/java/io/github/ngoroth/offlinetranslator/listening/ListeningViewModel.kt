@@ -11,8 +11,7 @@ import kotlinx.coroutines.flow.first
 internal class ListeningViewModel(private val runtime: AppRuntime, private val fresh: () -> Boolean) {
     var owner by mutableStateOf<ListeningRuntimeOwner?>(null); private set
     private var confirmed by mutableStateOf(false)
-    val ready get() = confirmed && owner?.translation?.preparation?.value?.phase == TranslationPreparationPhase.READY &&
-        owner?.serviceReadiness?.let { it.value == SpeechRecognitionReadiness.READY } != false
+    val ready get() = confirmed && owner?.translation?.preparation?.value?.phase == TranslationPreparationPhase.READY
     var checked by mutableStateOf(false); private set
     var speechReady by mutableStateOf(false); private set
     var installing by mutableStateOf(false); private set

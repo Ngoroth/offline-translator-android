@@ -1,6 +1,6 @@
 package io.github.ngoroth.offlinetranslator.core
 
-data class LanguageMetadata(val id: LanguageId, val englishName: String, val russianName: String, val warmUpText: String)
+data class LanguageMetadata(val id: LanguageId, val englishName: String, val warmUpText: String)
 
 object LanguageCatalog {
     val RUSSIAN = LanguageId("ru")
@@ -21,23 +21,23 @@ object LanguageCatalog {
     val JAPANESE = LanguageId("ja")
     val DUTCH = LanguageId("nl")
     val entries = listOf(
-        LanguageMetadata(ENGLISH, "English", "Английский", "Good afternoon."),
-        LanguageMetadata(VIETNAMESE, "Vietnamese", "Вьетнамский", "Chào buổi chiều."),
-        LanguageMetadata(SPANISH, "Spanish", "Испанский", "Buenas tardes."),
-        LanguageMetadata(INDONESIAN, "Indonesian", "Индонезийский", "Selamat siang."),
-        LanguageMetadata(ITALIAN, "Italian", "Итальянский", "Buon pomeriggio."),
-        LanguageMetadata(CHINESE, "Chinese (Simplified Mandarin)", "Китайский (мандаринский, упрощённый)", "下午好。"),
-        LanguageMetadata(KOREAN, "Korean", "Корейский", "안녕하세요."),
-        LanguageMetadata(GERMAN, "German", "Немецкий", "Guten Tag."),
-        LanguageMetadata(POLISH, "Polish", "Польский", "Dzień dobry."),
-        LanguageMetadata(PORTUGUESE, "Portuguese", "Португальский", "Boa tarde."),
-        LanguageMetadata(RUSSIAN, "Russian", "Русский", "Добрый день."),
-        LanguageMetadata(THAI, "Thai", "Тайский", "สวัสดี"),
-        LanguageMetadata(TURKISH, "Turkish", "Турецкий", "İyi günler."),
-        LanguageMetadata(FRENCH, "French", "Французский", "Bonjour."),
-        LanguageMetadata(HINDI, "Hindi", "Хинди", "नमस्ते।"),
-        LanguageMetadata(JAPANESE, "Japanese", "Японский", "こんにちは。"),
-        LanguageMetadata(DUTCH, "Dutch", "Нидерландский", "Goedendag."),
+        LanguageMetadata(ENGLISH, "English", "Good afternoon."),
+        LanguageMetadata(VIETNAMESE, "Vietnamese", "Chào buổi chiều."),
+        LanguageMetadata(SPANISH, "Spanish", "Buenas tardes."),
+        LanguageMetadata(INDONESIAN, "Indonesian", "Selamat siang."),
+        LanguageMetadata(ITALIAN, "Italian", "Buon pomeriggio."),
+        LanguageMetadata(CHINESE, "Chinese (Simplified Mandarin)", "下午好。"),
+        LanguageMetadata(KOREAN, "Korean", "안녕하세요."),
+        LanguageMetadata(GERMAN, "German", "Guten Tag."),
+        LanguageMetadata(POLISH, "Polish", "Dzień dobry."),
+        LanguageMetadata(PORTUGUESE, "Portuguese", "Boa tarde."),
+        LanguageMetadata(RUSSIAN, "Russian", "Добрый день."),
+        LanguageMetadata(THAI, "Thai", "สวัสดี"),
+        LanguageMetadata(TURKISH, "Turkish", "İyi günler."),
+        LanguageMetadata(FRENCH, "French", "Bonjour."),
+        LanguageMetadata(HINDI, "Hindi", "नमस्ते।"),
+        LanguageMetadata(JAPANESE, "Japanese", "こんにちは。"),
+        LanguageMetadata(DUTCH, "Dutch", "Goedendag."),
     )
     private val byId = entries.associateBy { it.id }
     fun find(id: LanguageId): LanguageMetadata? = byId[id]

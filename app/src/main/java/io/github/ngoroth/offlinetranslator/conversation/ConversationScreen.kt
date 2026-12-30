@@ -79,7 +79,6 @@ import io.github.ngoroth.offlinetranslator.core.LanguageId
 import io.github.ngoroth.offlinetranslator.core.ConfigurationProblem
 import io.github.ngoroth.offlinetranslator.core.LanguagePair
 import io.github.ngoroth.offlinetranslator.core.SpeechOutputReadiness
-import io.github.ngoroth.offlinetranslator.core.SpeechRecognitionReadiness
 import io.github.ngoroth.offlinetranslator.ui.CaptureStatus
 import io.github.ngoroth.offlinetranslator.ui.LanguagePairControls
 import io.github.ngoroth.offlinetranslator.core.TranslationArtifactUpdateState
@@ -116,11 +115,7 @@ object ConversationTestTags {
     const val INSTALL_VOICES = "conversation_install_voices"
     const val RECHECK = "conversation_recheck"
     const val INSTALL_ERROR = "conversation_install_error"
-    const val RECOGNITION_READINESS = "conversation_recognition_readiness"
-    const val RECHECK_RECOGNITION = "conversation_recheck_recognition"
     const val OPEN_ADVANCED_SETTINGS = "conversation_open_advanced_settings"
-    const val INSTALL_RECOGNITION_DATA = "conversation_install_recognition_data"
-    const val RECOGNITION_INSTALL_ERROR = "conversation_recognition_install_error"
     const val CAPTURE_STATUS = "conversation_capture_status"
     const val CAPTURE_REASON = "conversation_capture_reason"
     const val SPEECH_OUTPUT = "conversation_speech_output"
@@ -159,16 +154,9 @@ fun ConversationScreen(
     onInstallVoiceData: () -> Unit = {},
     onRecheck: () -> Unit = {},
     ownerAvailable: Boolean = true,
-    systemRecognition: Boolean = false,
-    recognitionReadiness: SpeechRecognitionReadiness? = null,
-    canChooseLocalRecognition: Boolean = false,
     onOpenAdvancedSettings: () -> Unit = {},
     translationPreparation: io.github.ngoroth.offlinetranslator.core.TranslationPreparationState? = null,
     preparationFailure: io.github.ngoroth.offlinetranslator.core.TranslationFailure? = null,
-    canInstallRecognitionData: Boolean = false,
-    recognitionInstallError: Boolean = false,
-    onInstallRecognitionData: () -> Unit = {},
-    speechRecognitionService: String? = null,
     speechOutputEnabled: Boolean = true,
     speechOutputChanging: Boolean = false,
     speechOutputUnavailable: Boolean = false,
@@ -205,15 +193,14 @@ fun ConversationScreen(
         outputReadiness != null && outputReadiness != SpeechOutputReadiness.READY
     val preparationRecoveryVisible = confirmedMissing || preparation == ConversationPreparation.ERROR ||
         visibleTranslationPreparation || preparationFailure != null || translationPreparation?.lastFailure != null ||
-        preparation == ConversationPreparation.INSTALLING || preparingSpeechOutput ||
-        (systemRecognition && recognitionReadiness != null && recognitionReadiness != SpeechRecognitionReadiness.READY)
+        preparation == ConversationPreparation.INSTALLING || preparingSpeechOutput
     val recoveryVisible = preparationRecoveryVisible || artifactUpdate?.offerAvailable == true || artifactUpdating ||
         configurationProblem != null || permissionDenied ||
         languageChangeError != null || (outputRecoveryVisible && installError) || state.failure != null ||
         state.translationFailure != null || state.phase == ConversationPhase.ERROR ||
         speechOutputUnavailable || speechOutputSaveError || speechOutputChanging ||
         (outputRecoveryVisible && (speechOutputProblem != null ||
-            (outputReadiness != null && outputReadiness != SpeechOutputReadiness.READY))) || recognitionInstallError
+            (outputReadiness != null && outputReadiness != SpeechOutputReadiness.READY)))
     val captureActive = state.captureActive && state.sessionActive && ownerAvailable &&
         !languageChanging && !languageBlocked
     val draining = state.phase == ConversationPhase.DRAINING
@@ -307,38 +294,6 @@ fun ConversationScreen(
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.testTag(ConversationTestTags.LANGUAGE_CHANGE_ERROR),
                     )
-                }
-                if (systemRecognition && recognitionReadiness != null && recognitionReadiness != SpeechRecognitionReadiness.READY) {
-                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        recognitionReadiness?.let {
-                            Text(stringResource(recognitionReadinessLabel(it, speechRecognitionService != null)),
-                                modifier = Modifier.testTag(ConversationTestTags.RECOGNITION_READINESS))
-                        }
-                        if (canInstallRecognitionData) {
-                            Text(stringResource(R.string.conversation_recognition_install_hint))
-                            TextButton(onInstallRecognitionData,
-                                enabled = ownerAvailable && !preparing && !languageChanging && !controlsBlocked && !state.sessionActive,
-                                modifier = Modifier.heightIn(min = 48.dp).testTag(ConversationTestTags.INSTALL_RECOGNITION_DATA)) {
-                                Text(stringResource(R.string.conversation_install_recognition_data))
-                            }
-                        }
-                        if (recognitionInstallError) Text(stringResource(R.string.conversation_recognition_install_error),
-                            color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.testTag(ConversationTestTags.RECOGNITION_INSTALL_ERROR))
-                        TextButton(onRecheck,
-                            enabled = ownerAvailable && !preparing && !languageChanging && !controlsBlocked && !state.sessionActive,
-                            modifier = Modifier.heightIn(min = 48.dp).testTag(ConversationTestTags.RECHECK_RECOGNITION)) {
-                            Text(stringResource(R.string.conversation_recheck_recognition))
-                        }
-                        if (canChooseLocalRecognition || recognitionReadiness == SpeechRecognitionReadiness.INCOMPATIBLE_SERVICE ||
-                            recognitionReadiness == SpeechRecognitionReadiness.ENGINE_UNAVAILABLE) {
-                            TextButton(onOpenAdvancedSettings,
-                                enabled = !preparing && !languageChanging && !controlsBlocked && !state.sessionActive,
-                                modifier = Modifier.heightIn(min = 48.dp).testTag(ConversationTestTags.OPEN_ADVANCED_SETTINGS)) {
-                                Text(stringResource(R.string.conversation_recognition_settings_action))
-                            }
-                        }
-                    }
                 }
                 if (permissionDenied) {
                     Text(stringResource(R.string.conversation_permission_denied), color = MaterialTheme.colorScheme.error,
@@ -443,15 +398,11 @@ fun ConversationScreen(
                                 Text(message, color = MaterialTheme.colorScheme.error)
                             }
                             if (speechWorkVisible) {
-                                val systemDownload = systemRecognition &&
-                                    recognitionReadiness == SpeechRecognitionReadiness.DOWNLOADING
-                                val verifying = !systemDownload &&
-                                    downloadPackages.any { it.state == SpeechModelInstallState.VERIFYING }
-                                val downloading = systemDownload ||
-                                    downloadPackages.any { it.state == SpeechModelInstallState.DOWNLOADING }
+                                val verifying = downloadPackages.any { it.state == SpeechModelInstallState.VERIFYING }
+                                val downloading = downloadPackages.any { it.state == SpeechModelInstallState.DOWNLOADING }
                                 var total = 0.0
                                 var downloaded = 0.0
-                                var known = downloadPackages.isNotEmpty() && !systemDownload
+                                var known = downloadPackages.isNotEmpty()
                                 downloadPackages.forEach { resource ->
                                     known = known && resource.sizeBytes > 0 &&
                                         (resource.state != SpeechModelInstallState.DOWNLOADING || resource.downloadedBytes >= 0)
@@ -477,9 +428,6 @@ fun ConversationScreen(
                             Button(
                                 onClick = onPrepare,
                                 enabled = ownerAvailable && !preparing && !speechOutputChanging && !state.sessionActive &&
-                                    recognitionReadiness != SpeechRecognitionReadiness.UNSUPPORTED &&
-                                    recognitionReadiness != SpeechRecognitionReadiness.INCOMPATIBLE_SERVICE &&
-                                    recognitionReadiness != SpeechRecognitionReadiness.ENGINE_UNAVAILABLE &&
                                     !languageChanging && !controlsBlocked,
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(ConversationTestTags.PREPARE),
                             ) { Text(stringResource(R.string.conversation_prepare)) }
@@ -559,7 +507,6 @@ fun ConversationScreen(
                                 contentPadding = if (compactHeight) PaddingValues(horizontal = 4.dp, vertical = 8.dp)
                                     else androidx.compose.material3.ButtonDefaults.ContentPadding,
                                 enabled = state.sessionActive || (ownerAvailable && configurationProblem == null && ready && !preparing &&
-                                    (!systemRecognition || recognitionReadiness == SpeechRecognitionReadiness.READY) &&
                                     !languageChanging && !controlsBlocked),
                                 modifier = Modifier.widthIn(max = 244.dp).fillMaxWidth().heightIn(min = 56.dp)
                                     .testTag(ConversationTestTags.SESSION_ACTION).semantics {
@@ -767,17 +714,4 @@ private fun failureLabel(value: ConversationFailure) = when (value) {
     ConversationFailure.RECOGNITION_FAILED -> R.string.conversation_failure_recognition
     ConversationFailure.TRANSLATION_FAILED -> R.string.conversation_failure_translation
     ConversationFailure.PLAYBACK_FAILED -> R.string.conversation_failure_playback
-}
-
-internal fun recognitionReadinessLabel(readiness: SpeechRecognitionReadiness, explicitService: Boolean): Int = when (readiness) {
-    SpeechRecognitionReadiness.READY -> R.string.conversation_recognition_ready
-    SpeechRecognitionReadiness.MISSING_LOCAL_MODEL -> R.string.conversation_recognition_missing_model
-    SpeechRecognitionReadiness.UNSUPPORTED -> R.string.conversation_recognition_unsupported
-    SpeechRecognitionReadiness.INCOMPATIBLE_SERVICE -> R.string.conversation_recognition_incompatible_service
-    SpeechRecognitionReadiness.ENGINE_UNAVAILABLE -> if (explicitService) R.string.conversation_recognition_service_unavailable
-        else R.string.conversation_recognition_engine_unavailable
-    SpeechRecognitionReadiness.SCHEDULED -> R.string.conversation_recognition_scheduled
-    SpeechRecognitionReadiness.DOWNLOADING -> R.string.conversation_recognition_downloading
-    SpeechRecognitionReadiness.DOWNLOAD_FAILED -> R.string.conversation_recognition_download_failed
-    SpeechRecognitionReadiness.CHECK_FAILED -> R.string.conversation_recognition_check_failed
 }

@@ -6,7 +6,6 @@ import io.github.ngoroth.offlinetranslator.core.AppSettings
 import io.github.ngoroth.offlinetranslator.core.LanguageId
 import io.github.ngoroth.offlinetranslator.core.LanguagePair
 import io.github.ngoroth.offlinetranslator.core.SpeechOutputBackend
-import io.github.ngoroth.offlinetranslator.core.SpeechRecognitionBackend
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
@@ -38,8 +37,8 @@ class AppSettingsSerializer : Serializer<AppSettings> {
             val recognitionId = identifier(root, "speechRecognitionBackend")
             // Schema 7 also shipped with Whisper and Android recognition. Validate the
             // old fields, but never activate a saved service or discard unrelated settings.
-            require(recognitionId == SpeechRecognitionBackend.TINY_ASR.persistedId ||
-                recognitionId == "whisper" || recognitionId == SpeechRecognitionBackend.SYSTEM_OFFLINE.persistedId) {
+            require(recognitionId == "tinyasr" ||
+                recognitionId == "whisper" || recognitionId == "system-offline") {
                 "Unknown speech recognition backend"
             }
             val service = root.get("speechRecognitionService")
@@ -67,13 +66,12 @@ class AppSettingsSerializer : Serializer<AppSettings> {
     }
 
     override suspend fun writeTo(t: AppSettings, output: OutputStream) {
-        require(t.speechRecognitionBackend == SpeechRecognitionBackend.TINY_ASR && t.speechRecognitionService == null)
         val root = JSONObject()
             .put("schemaVersion", 7)
             .put("languagePair", JSONObject().put("source", t.languagePair.source.value).put("target", t.languagePair.target.value))
             .put("speechOutputBackend", t.speechOutputBackend.persistedId)
             .put("speechOutputEnabled", t.speechOutputEnabled)
-            .put("speechRecognitionBackend", t.speechRecognitionBackend.persistedId)
+            .put("speechRecognitionBackend", "tinyasr")
             .put("speechRecognitionService", JSONObject.NULL)
             .put("translationEngineId", t.translationEngineId)
             .put("translationSetupComplete", t.translationSetupComplete)

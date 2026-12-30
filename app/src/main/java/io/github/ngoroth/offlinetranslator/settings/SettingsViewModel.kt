@@ -58,8 +58,6 @@ class SettingsViewModel(
         val current = state.value
         if (!current.editable || current.loading || current.saving || current.loadError) return
         val frozen = value.copy(
-            speechRecognitionBackend = current.draft.speechRecognitionBackend,
-            speechRecognitionService = null,
             languagePair = committed?.languagePair ?: current.draft.languagePair,
             translationSetupComplete = committed?.translationSetupComplete ?: false,
             speechOutputEnabled = committed?.speechOutputEnabled ?: current.draft.speechOutputEnabled,

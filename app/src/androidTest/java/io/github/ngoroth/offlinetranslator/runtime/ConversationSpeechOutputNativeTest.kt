@@ -1,5 +1,6 @@
 package io.github.ngoroth.offlinetranslator.runtime
 
+import io.github.ngoroth.offlinetranslator.tinyasr.TinyAsr
 import android.media.AudioFormat
 import android.net.ConnectivityManager
 import android.provider.Settings
@@ -8,8 +9,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.ngoroth.offlinetranslator.conversation.ConversationProofFixtures
 import io.github.ngoroth.offlinetranslator.core.*
 import io.github.ngoroth.offlinetranslator.sherpa.SherpaConversationSpeechOutput
-import io.github.ngoroth.offlinetranslator.sherpa.SherpaSpeechModelCatalog
-import io.github.ngoroth.offlinetranslator.sherpa.WhisperConversationRecognitionEngine
 import io.github.ngoroth.offlinetranslator.speech.*
 import io.github.ngoroth.offlinetranslator.speechmodels.SelectedSpeechResources
 import io.github.ngoroth.offlinetranslator.speechmodels.SpeechModelStore
@@ -58,25 +57,24 @@ class ConversationSpeechOutputNativeTest {
 
     private suspend fun proveOutputControl(backend: SpeechOutputBackend) {
         val selected = original.copy(languagePair = pair, translationEngineId = "tencent",
-            translationSetupComplete = true, speechRecognitionBackend = SpeechRecognitionBackend.TINY_ASR,
-            speechOutputBackend = backend, speechOutputEnabled = false)
+            translationSetupComplete = true, speechOutputBackend = backend, speechOutputEnabled = false)
         commitNativeSettings(runtime, selected)
         val config = selected.conversationConfig()
-        val store = SpeechModelStore(context, SherpaSpeechModelCatalog.fromAssets(context))
+        val store = SpeechModelStore(context, speechModelCatalog(context))
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val capture = ConversationProofFixtures.PacedCapture(scope, store, config.vadModelId, config.vadMinSilenceMs)
         val output = observedOutput(backend, store, config)
-        val recognition = WhisperConversationRecognitionEngine(store, pair)
+        val recognition = TinyAsr.createEngine(context, store, pair, listening = false)
         val translation = runtime.registry.create(config.engineId, config.pairs)
         val nativeModels = SelectedSpeechResources.forConversation(store, config,
-            setOf(WhisperConversationRecognitionEngine.MODEL_ID))
+                TinyAsr.modelIds(store.catalog, config.languages), TinyAsr.bundledLanguages)
         val owner = runtime.owners.replace {
             ConversationRuntimeOwner(config, nativeModels, capture, recognition, translation, output, scope,
                 speechOutputEnabled = false)
         }
         val pipeline = owner.pipeline
         try {
-            assertTrue("BLOCKED: pinned VAD and selected Whisper data must already be installed",
+            assertTrue("BLOCKED: pinned VAD and selected TinyASR data must already be installed",
                 owner.models.isConversationReady(speechOutputRequired = false))
             assertEquals("BLOCKED: explicitly prepared Tencent weights are required; this test never installs",
                 ModelAvailability.READY, translation.prepare())
@@ -165,7 +163,7 @@ class ConversationSpeechOutputNativeTest {
             assertOffline()
 
             val evidence = JSONObject().put("backend", backend.persistedId).put("translator", config.engineId)
-                .put("recognition", config.speechRecognitionBackend.persistedId)
+                .put("recognition", "tinyasr")
                 .put("silentCapturePacing", firstPacing.toJson()).put("spokenCapturePacing", spokenPacing.toJson())
                 .put("firstSilentOriginal", first.original).put("firstSilentTranslation", first.translation)
                 .put("neverPlayedLatencyNull", first.latencyMillis == null)

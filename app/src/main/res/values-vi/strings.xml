@@ -141,16 +141,10 @@
     <string name="settings_output_system">Giọng đọc ngoại tuyến của hệ thống</string>
     <string name="settings_output_piper">Giọng đọc cục bộ Piper · chỉ tiếng Nga/tiếng Anh</string>
     <string name="settings_teardown_error">Môi trường thực thi trước đó không thể dừng an toàn. Chưa lưu gì. Hãy khởi động lại ứng dụng trước khi áp dụng cài đặt.</string>
-    <string name="conversation_recognition_ready">Các mô hình nhận dạng ngoại tuyến đã chọn đã sẵn sàng.</string>
     <string name="conversation_recognition_missing_model">Thiếu mô hình nhận dạng ngoại tuyến. Hãy chuẩn bị các ngôn ngữ đã chọn.</string>
-    <string name="conversation_recognition_unsupported">Nhận dạng ngoại tuyến của Android không hỗ trợ cặp ngôn ngữ này. Không tự động chọn bộ máy khác.</string>
-    <string name="conversation_recognition_engine_unavailable">Nhận dạng trên thiết bị của Android không khả dụng. Không sử dụng đám mây hoặc bộ máy khác.</string>
-    <string name="conversation_recognition_scheduled">Đã lên lịch tải xuống trên Android. Chưa sẵn sàng; hãy kiểm tra lại khi hoàn tất.</string>
-    <string name="conversation_recognition_downloading">Android đang tải các mô hình nhận dạng. Hãy chờ rồi kiểm tra lại.</string>
     <string name="conversation_recognition_download_failed">Tải mô hình nhận dạng thất bại. Kiểm tra kết nối rồi thử chuẩn bị lại.</string>
     <string name="conversation_recognition_check_failed">Kiểm tra nhận dạng thất bại. Hãy kiểm tra lại trước khi bắt đầu.</string>
     <string name="conversation_recognition_settings_action">Mở cài đặt nâng cao</string>
-    <string name="conversation_recheck_recognition">Kiểm tra lại nhận dạng ngoại tuyến</string>
     <string name="settings_interface_language">Ngôn ngữ giao diện</string>
     <string name="settings_interface_language_immediate">Áp dụng ngay</string>
     <string name="settings_interface_language_error">Không thể đổi ngôn ngữ giao diện. Hãy chọn lại để thử lại.</string>
@@ -172,9 +166,6 @@
     <string name="language_name_ja">Tiếng Nhật</string>
     <string name="language_name_nl">Tiếng Hà Lan</string>
     <string name="model_vad_silero">Silero VAD 6.2.2</string>
-    <string name="model_asr_gigaam">GigaAM v1 CTC · tiếng Nga · ngoại tuyến</string>
-    <string name="model_tts_denis">Piper Denis medium · tiếng Nga</string>
-    <string name="model_tts_joe">Piper Joe medium · tiếng Anh</string>
     <string name="translation_verifying">Đang kiểm tra tính toàn vẹn của mô hình dịch…</string>
     <string name="translation_loading">Đang tải và khởi động mô hình dịch cục bộ…</string>
     <string name="speech_downloading">Đang tải tài nguyên giọng nói…</string>
@@ -195,11 +186,6 @@
     <string name="translation_artifact_update_action">Cập nhật mô hình</string>
     <string name="mozilla_model_download_hint">Mô hình cho ngôn ngữ đã chọn · tải qua Wi-Fi</string>
     <string name="mozilla_model_explanation">Chuẩn bị mô hình cho cả hai chiều của ngôn ngữ đã chọn qua Wi-Fi. Các cặp không có tiếng Anh được dịch qua tiếng Anh. Đổi nhà cung cấp vẫn giữ mô hình đã tải và không thay đổi lời đã nhận dạng.</string>
-    <string name="conversation_recognition_incompatible_service">Dịch vụ nhận dạng đã chọn chưa được xác nhận phù hợp cho hội thoại ngoại tuyến. Hãy chọn dịch vụ tương thích trong cài đặt nâng cao.</string>
-    <string name="conversation_install_recognition_data">Cài đặt dữ liệu ngôn ngữ nhận dạng</string>
-    <string name="conversation_recognition_install_error">Không thể mở trình cài đặt ngôn ngữ của dịch vụ nhận dạng đã chọn.</string>
-    <string name="conversation_recognition_install_hint">Hãy cài đặt ngôn ngữ còn thiếu, rồi quay lại để kiểm tra trạng thái sẵn sàng.</string>
-    <string name="conversation_recognition_service_unavailable">Dịch vụ nhận dạng đã chọn không khả dụng. Hãy chọn một dịch vụ đã cài đặt trong cài đặt nâng cao.</string>
     <string name="mode_listening">Nghe</string>
     <string name="listening_source">Ngôn ngữ nói</string>
     <string name="listening_target">Ngôn ngữ dịch</string>
@@ -224,4 +210,7 @@
     <string name="recognition_remove">Xóa</string>
     <string name="recognition_remove_confirm">Xóa gói cho %1$s? Cần Wi-Fi để tải lại.</string>
     <string name="recognition_models_error">Không thể cập nhật gói. Hãy thử lại.</string>
+    <string name="recognition_total">Các gói đã tải: %1$s</string>
+    <string name="recognition_restore">Khôi phục</string>
+    <string name="recognition_restore_confirm">Kiểm tra gói (%1$s) và tải lại qua Wi-Fi nếu cần?</string>
 </resources>

@@ -43,6 +43,11 @@ internal object TinyAsrCache {
         checkSpace(directory.usableSpace, selected.sumOf { if (File(directory, it.digest).length() == it.bytes) 0L else it.bytes })
     }
 
+    @Synchronized fun size(context: Context, model: TinyAsrModel): Long {
+        val file = File(directory(context), model.decodedSha256)
+        return if (file.isFile && file.canonicalFile == file.absoluteFile) file.length() else 0L
+    }
+
     @Synchronized fun remove(context: Context, model: TinyAsrModel) {
         val file = File(directory(context), model.decodedSha256)
         if (file.exists()) check(file.canonicalFile == file.absoluteFile && file.isFile && file.delete())

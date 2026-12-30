@@ -141,16 +141,10 @@
     <string name="settings_output_system">Sistemin çevrimdışı konuşması</string>
     <string name="settings_output_piper">Piper yerel sesleri · yalnızca Rusça/İngilizce</string>
     <string name="settings_teardown_error">Önceki çalışma ortamı güvenli biçimde durdurulamadı. Hiçbir şey kaydedilmedi. Ayarları uygulamadan önce uygulamayı yeniden başlatın.</string>
-    <string name="conversation_recognition_ready">Seçilen çevrimdışı tanıma modelleri hazır.</string>
     <string name="conversation_recognition_missing_model">Bir çevrimdışı tanıma modeli eksik. Seçilen dilleri hazırlayın.</string>
-    <string name="conversation_recognition_unsupported">Android çevrimdışı tanıma bu çifti desteklemiyor. Başka bir motor otomatik olarak seçilmez.</string>
-    <string name="conversation_recognition_engine_unavailable">Android cihaz içi tanıma kullanılamıyor. Bulut veya başka bir motor kullanılmaz.</string>
-    <string name="conversation_recognition_scheduled">Android indirmesi planlandı. Henüz hazır değil; tamamlandığında yeniden kontrol edin.</string>
-    <string name="conversation_recognition_downloading">Android tanıma modellerini indiriyor. Bekleyip yeniden kontrol edin.</string>
     <string name="conversation_recognition_download_failed">Tanıma indirmesi başarısız oldu. Bağlantınızı kontrol edip hazırlığı yeniden deneyin.</string>
     <string name="conversation_recognition_check_failed">Tanıma kontrolü başarısız oldu. Başlatmadan önce yeniden kontrol edin.</string>
     <string name="conversation_recognition_settings_action">Gelişmiş ayarları aç</string>
-    <string name="conversation_recheck_recognition">Çevrimdışı tanımayı yeniden kontrol et</string>
     <string name="settings_interface_language">Arayüz dili</string>
     <string name="settings_interface_language_immediate">Hemen uygulanır</string>
     <string name="settings_interface_language_error">Arayüz dili değiştirilemedi. Tekrar denemek için yeniden seçin.</string>
@@ -172,9 +166,6 @@
     <string name="language_name_ja">Japonca</string>
     <string name="language_name_nl">Felemenkçe</string>
     <string name="model_vad_silero">Silero VAD 6.2.2</string>
-    <string name="model_asr_gigaam">GigaAM v1 CTC · Rusça · çevrimdışı</string>
-    <string name="model_tts_denis">Piper Denis medium · Rusça</string>
-    <string name="model_tts_joe">Piper Joe medium · İngilizce</string>
     <string name="translation_verifying">Çeviri modelinin bütünlüğü doğrulanıyor…</string>
     <string name="translation_loading">Yerel çeviri yükleniyor ve ısıtılıyor…</string>
     <string name="speech_downloading">Konuşma kaynakları indiriliyor…</string>
@@ -195,11 +186,6 @@
     <string name="translation_artifact_update_action">Modeli güncelle</string>
     <string name="mozilla_model_download_hint">Seçilen dillerin modelleri · Wi-Fi ile indirme</string>
     <string name="mozilla_model_explanation">Seçilen dillerin iki yönlü modellerini Wi-Fi üzerinden hazırlayın. İngilizce içermeyen çiftler İngilizce üzerinden çevrilir. Sağlayıcı değiştirildiğinde indirilen modeller korunur, tanınan sözcükler değişmez.</string>
-    <string name="conversation_recognition_incompatible_service">Seçilen tanıma hizmetinin çevrimdışı konuşma için uygunluğu doğrulanmamıştır. Gelişmiş ayarlardan uyumlu bir hizmet seçin.</string>
-    <string name="conversation_install_recognition_data">Tanıma dili verilerini yükle</string>
-    <string name="conversation_recognition_install_error">Seçilen tanıma hizmetinin dil yükleyicisi açılamadı.</string>
-    <string name="conversation_recognition_install_hint">Eksik dili yükleyin, ardından hazır olma durumunu yeniden kontrol etmek için geri dönün.</string>
-    <string name="conversation_recognition_service_unavailable">Seçilen tanıma hizmeti kullanılamıyor. Gelişmiş ayarlardan yüklü bir hizmet seçin.</string>
     <string name="mode_listening">Dinle</string>
     <string name="listening_source">Konuşma dili</string>
     <string name="listening_target">Çeviri dili</string>
@@ -224,4 +210,7 @@
     <string name="recognition_remove">Sil</string>
     <string name="recognition_remove_confirm">%1$s paketi silinsin mi? Yeniden indirmek için Wi-Fi gerekir.</string>
     <string name="recognition_models_error">Paketler güncellenemedi. Tekrar deneyin.</string>
+    <string name="recognition_total">İndirilen paketler: %1$s</string>
+    <string name="recognition_restore">Onar</string>
+    <string name="recognition_restore_confirm">Paket (%1$s) kontrol edilsin ve gerekirse Wi-Fi üzerinden yeniden indirilsin mi?</string>
 </resources>

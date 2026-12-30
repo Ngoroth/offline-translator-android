@@ -27,7 +27,6 @@ import io.github.ngoroth.offlinetranslator.runtime.*
 import io.github.ngoroth.offlinetranslator.sherpa.ListeningPcmSource
 import io.github.ngoroth.offlinetranslator.sherpa.SherpaSpeechCaptureEngine
 import io.github.ngoroth.offlinetranslator.sherpa.WhisperConversationRecognitionEngine
-import io.github.ngoroth.offlinetranslator.speech.AndroidConversationRecognitionEngine
 import io.github.ngoroth.offlinetranslator.speechmodels.SpeechModelStore
 import io.github.ngoroth.offlinetranslator.translation.TranslationTestTags
 import io.github.ngoroth.offlinetranslator.ui.TranslatorHelpTestTags
@@ -102,10 +101,9 @@ class ListeningRuntimeTest {
         network.requireNoNetworks { AssertionError("Disconnect all networks before the Listening runtime proof") }
     }
 
-    @Test fun staleSystemRequestsCannotStartListening() = runBlocking {
+    @Test fun staleLanguagePairCannotStartListening() = runBlocking {
         commitNativeSettings(runtime, selected)
-        val stale = selected.copy(speechRecognitionBackend = SpeechRecognitionBackend.SYSTEM_OFFLINE,
-            speechRecognitionService = "offline.fixture/offline.fixture.MissingRecognitionService")
+        val stale = selected.copy(listeningLanguagePair = selected.listeningLanguagePair!!.reverse())
         assertNull(runtime.createListeningOwner(stale, segmented, { true }))
         assertTrue(captures.isEmpty())
         assertEquals(selected, runtime.settings.current())

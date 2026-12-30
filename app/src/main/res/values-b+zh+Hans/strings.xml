@@ -141,16 +141,10 @@
     <string name="settings_output_system">系统离线语音</string>
     <string name="settings_output_piper">Piper 本地语音 · 仅俄语/英语</string>
     <string name="settings_teardown_error">之前的运行实例无法安全停止。未保存任何更改。请重启应用后再应用设置。</string>
-    <string name="conversation_recognition_ready">所选离线识别模型已就绪。</string>
     <string name="conversation_recognition_missing_model">缺少离线识别模型。请准备所选语言资源。</string>
-    <string name="conversation_recognition_unsupported">Android 离线识别不支持此语言对。不会自动选择其他引擎。</string>
-    <string name="conversation_recognition_engine_unavailable">Android 设备端识别不可用。不会使用云端或其他引擎。</string>
-    <string name="conversation_recognition_scheduled">Android 已安排下载。尚未就绪，请在下载完成后重新检查。</string>
-    <string name="conversation_recognition_downloading">Android 正在下载识别模型。请等待后重新检查。</string>
     <string name="conversation_recognition_download_failed">识别模型下载失败。请检查网络连接后重试准备。</string>
     <string name="conversation_recognition_check_failed">识别检查失败。请重新检查后再开始。</string>
     <string name="conversation_recognition_settings_action">打开高级设置</string>
-    <string name="conversation_recheck_recognition">重新检查离线识别</string>
     <string name="settings_interface_language">界面语言</string>
     <string name="settings_interface_language_immediate">立即生效</string>
     <string name="settings_interface_language_error">无法更改界面语言。请再次选择以重试。</string>
@@ -172,9 +166,6 @@
     <string name="language_name_ja">日语</string>
     <string name="language_name_nl">荷兰语</string>
     <string name="model_vad_silero">Silero VAD 6.2.2</string>
-    <string name="model_asr_gigaam">GigaAM v1 CTC · 俄语 · 离线</string>
-    <string name="model_tts_denis">Piper Denis medium · 俄语</string>
-    <string name="model_tts_joe">Piper Joe medium · 英语</string>
     <string name="translation_verifying">正在验证翻译模型的完整性…</string>
     <string name="translation_loading">正在加载并预热本地翻译…</string>
     <string name="speech_downloading">正在下载语音资源…</string>
@@ -195,11 +186,6 @@
     <string name="translation_artifact_update_action">更新模型</string>
     <string name="mozilla_model_download_hint">所选语言的模型 · 通过 Wi-Fi 下载</string>
     <string name="mozilla_model_explanation">请通过 Wi-Fi 准备所选语言双向翻译的模型。不含英语的语言对通过英语中转。切换翻译器会保留已下载的模型，识别出的原文保持不变。</string>
-    <string name="conversation_recognition_incompatible_service">所选识别服务尚未通过离线对话验证。请在高级设置中选择兼容的服务。</string>
-    <string name="conversation_install_recognition_data">安装语音识别语言数据</string>
-    <string name="conversation_recognition_install_error">无法打开所选识别服务的语言安装程序。</string>
-    <string name="conversation_recognition_install_hint">请安装缺少的语言，然后返回重新检查就绪状态。</string>
-    <string name="conversation_recognition_service_unavailable">所选识别服务不可用。请在高级设置中选择已安装的服务。</string>
     <string name="mode_listening">听译</string>
     <string name="listening_source">讲话语言</string>
     <string name="listening_target">翻译语言</string>
@@ -224,4 +210,7 @@
     <string name="recognition_remove">删除</string>
     <string name="recognition_remove_confirm">删除以下语言的识别包：%1$s？重新下载需要 Wi-Fi。</string>
     <string name="recognition_models_error">无法更新识别包。请重试。</string>
+    <string name="recognition_total">已下载的语言包：%1$s</string>
+    <string name="recognition_restore">修复</string>
+    <string name="recognition_restore_confirm">检查语言包（%1$s）并在必要时通过 Wi-Fi 重新下载？</string>
 </resources>

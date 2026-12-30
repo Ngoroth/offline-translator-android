@@ -141,16 +141,10 @@
     <string name="settings_output_system">Voix système hors connexion</string>
     <string name="settings_output_piper">Voix locales Piper · russe/anglais uniquement</string>
     <string name="settings_teardown_error">L’environnement d’exécution précédent n’a pas pu être arrêté en toute sécurité. Rien n’a été enregistré. Redémarrez l’application avant d’appliquer les paramètres.</string>
-    <string name="conversation_recognition_ready">Les modèles de reconnaissance hors connexion sélectionnés sont prêts.</string>
     <string name="conversation_recognition_missing_model">Un modèle de reconnaissance hors connexion est manquant. Préparez les langues sélectionnées.</string>
-    <string name="conversation_recognition_unsupported">La reconnaissance Android hors connexion ne prend pas en charge cette paire. Aucun autre moteur n’est choisi automatiquement.</string>
-    <string name="conversation_recognition_engine_unavailable">La reconnaissance Android sur l’appareil est indisponible. Ni le cloud ni un autre moteur ne sont utilisés.</string>
-    <string name="conversation_recognition_scheduled">Téléchargement Android planifié. Pas encore prêt ; vérifiez à nouveau une fois terminé.</string>
-    <string name="conversation_recognition_downloading">Android télécharge les modèles de reconnaissance. Patientez, puis vérifiez à nouveau.</string>
     <string name="conversation_recognition_download_failed">Échec du téléchargement pour la reconnaissance. Vérifiez votre connexion et réessayez la préparation.</string>
     <string name="conversation_recognition_check_failed">Échec de la vérification de la reconnaissance. Vérifiez à nouveau avant de démarrer.</string>
     <string name="conversation_recognition_settings_action">Ouvrir les paramètres avancés</string>
-    <string name="conversation_recheck_recognition">Revérifier la reconnaissance hors connexion</string>
     <string name="settings_interface_language">Langue de l’interface</string>
     <string name="settings_interface_language_immediate">S’applique immédiatement</string>
     <string name="settings_interface_language_error">La langue de l’interface n’a pas pu être changée. Sélectionnez-la à nouveau pour réessayer.</string>
@@ -172,9 +166,6 @@
     <string name="language_name_ja">Japonais</string>
     <string name="language_name_nl">Néerlandais</string>
     <string name="model_vad_silero">Silero VAD 6.2.2</string>
-    <string name="model_asr_gigaam">GigaAM v1 CTC · russe · hors connexion</string>
-    <string name="model_tts_denis">Piper Denis medium · russe</string>
-    <string name="model_tts_joe">Piper Joe medium · anglais</string>
     <string name="translation_verifying">Vérification de l’intégrité du modèle de traduction…</string>
     <string name="translation_loading">Chargement et préchauffage de la traduction locale…</string>
     <string name="speech_downloading">Téléchargement des ressources vocales…</string>
@@ -195,11 +186,6 @@
     <string name="translation_artifact_update_action">Mettre le modèle à jour</string>
     <string name="mozilla_model_download_hint">Modèles des langues choisies · téléchargement Wi-Fi</string>
     <string name="mozilla_model_explanation">Préparez en Wi-Fi les modèles pour les deux sens des langues choisies. Les paires sans anglais passent par l’anglais. Changer de fournisseur conserve les modèles téléchargés et ne modifie pas les mots reconnus.</string>
-    <string name="conversation_recognition_incompatible_service">Le service de reconnaissance sélectionné n’a pas été validé pour les conversations hors connexion. Choisissez un service compatible dans les paramètres avancés.</string>
-    <string name="conversation_install_recognition_data">Installer les données linguistiques de reconnaissance</string>
-    <string name="conversation_recognition_install_error">Impossible d’ouvrir le programme d’installation des langues du service de reconnaissance sélectionné.</string>
-    <string name="conversation_recognition_install_hint">Installez la langue manquante, puis revenez vérifier si le service est prêt.</string>
-    <string name="conversation_recognition_service_unavailable">Le service de reconnaissance sélectionné est indisponible. Choisissez un service installé dans les paramètres avancés.</string>
     <string name="mode_listening">Écouter</string>
     <string name="listening_source">Langue parlée</string>
     <string name="listening_target">Langue de traduction</string>
@@ -224,4 +210,7 @@
     <string name="recognition_remove">Supprimer</string>
     <string name="recognition_remove_confirm">Supprimer le pack pour %1$s ? Le téléchargement nécessite une connexion Wi-Fi.</string>
     <string name="recognition_models_error">Échec de la mise à jour des packs. Réessayez.</string>
+    <string name="recognition_total">Paquets téléchargés : %1$s</string>
+    <string name="recognition_restore">Restaurer</string>
+    <string name="recognition_restore_confirm">Vérifier le paquet (%1$s) et le télécharger à nouveau par Wi-Fi si nécessaire ?</string>
 </resources>

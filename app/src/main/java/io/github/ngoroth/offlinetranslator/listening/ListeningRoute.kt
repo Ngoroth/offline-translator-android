@@ -20,7 +20,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ngoroth.offlinetranslator.R
-import io.github.ngoroth.offlinetranslator.conversation.recognitionReadinessLabel
 import io.github.ngoroth.offlinetranslator.core.*
 import io.github.ngoroth.offlinetranslator.runtime.AppRuntime
 import io.github.ngoroth.offlinetranslator.runtime.ListeningRuntimeOwner
@@ -208,8 +207,12 @@ internal fun ListeningRoute(runtime: AppRuntime, captureFactory: ListeningCaptur
                     if (vm.checked && preparation?.phase == TranslationPreparationPhase.MISSING && provider != null) {
                         Text(stringResource(if (provider.id == "tencent") R.string.tencent_model_download_hint else R.string.mozilla_model_download_hint))
                     }
-                    if ((vm.checked || vm.installing) && recognition != null && recognition != SpeechRecognitionReadiness.READY) {
-                        Text(stringResource(recognitionReadinessLabel(recognition, settings.speechRecognitionService != null)))
+                    if (vm.checked && !vm.installing && recognition != null && recognition != SpeechRecognitionReadiness.READY) {
+                        Text(stringResource(when (recognition) {
+                            SpeechRecognitionReadiness.MISSING_LOCAL_MODEL -> R.string.conversation_recognition_missing_model
+                            SpeechRecognitionReadiness.DOWNLOAD_FAILED -> R.string.conversation_recognition_download_failed
+                            else -> R.string.conversation_recognition_check_failed
+                        }))
                     }
                     if (vm.checked || vm.error != null) {
                         Button({ vm.checkReady(true) }, enabled = editable,

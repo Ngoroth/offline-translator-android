@@ -197,21 +197,10 @@ These model licenses are distinct from the Apache-2.0 sherpa-onnx conversion/run
 license. Host native controls informed the model selection; they do not establish
 Android latency acceptance or a pass of the historical corpus quality gates.
 
-## TinyASR speech recognition
+## Historical comparison: shared multilingual Whisper Small
 
-The application uses [TinyASR and TinyLID](https://github.com/dkaraush/tinyasr/tree/8bdecc4d2bdd3eb53f3c7961372f8b102ea86dd0)
-and the [pinned model release](https://huggingface.co/TelegramMessenger/TinyASR/tree/fd84d0d9d53869464859e521b7e783ddae89f056).
-The GPL-3.0-or-later license and additional permission are in the APK under
-`assets/tinyasr/LICENSE` and `assets/tinyasr/LICENSE-EXCEPTION.md`. The permission
-does not remove the requirement to provide corresponding source on distribution.
-Silero VAD is used under MIT. The bundled English/Russian pack, TinyLID and internal
-VAD are distinct from optional downloaded language packs and the capture detector.
-Whisper is retained for historical comparisons, not selected by this build's UI.
-
-### Historical comparison: shared multilingual Whisper Small
-
-The explicit Whisper recognition choice uses one Small INT8 definition across
-the current17 app codes and three raw packages, not one model per language.
+The historical Whisper comparison uses one Small INT8 definition across
+the current 17 app codes and three raw packages, not one model per language.
 Source: [Sherpa's OpenAI Whisper ONNX export documentation](https://k2-fsa.github.io/sherpa/onnx/pretrained_models/whisper/export-onnx.html),
 which identifies `csukuangfj/sherpa-onnx-whisper-small`.
 Immutable revision: `8f3c18b358db4d1f2fc1eae49d75cd20989e4309`.

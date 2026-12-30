@@ -13,6 +13,7 @@ val generateLicenseAssets = tasks.register<Sync>("generateLicenseAssets") {
     from(rootProject.layout.projectDirectory.file("THIRD_PARTY_NOTICES.md"))
     from(rootProject.layout.projectDirectory.dir("LICENSES")) { into("LICENSES") }
     from(rootProject.layout.projectDirectory.file("engine-sherpa/THIRD_PARTY.md")) { into("engine-sherpa") }
+    from(rootProject.layout.projectDirectory.file("engine-tinyasr/THIRD_PARTY.md")) { into("engine-tinyasr") }
     from(rootProject.layout.projectDirectory.file("engine-tencent/THIRD_PARTY.md")) { into("engine-tencent") }
     from(rootProject.layout.projectDirectory.file("engine-mozilla/THIRD_PARTY.md")) { into("engine-mozilla") }
     from(rootProject.layout.projectDirectory.dir("engine-mozilla/LICENSES")) { into("engine-mozilla/LICENSES") }

@@ -141,16 +141,10 @@
     <string name="settings_output_system">Системная офлайн-озвучка</string>
     <string name="settings_output_piper">Локальные голоса Piper · только русский и английский</string>
     <string name="settings_teardown_error">Не удалось безопасно завершить предыдущую работу. Ничего не сохранено. Перезапустите приложение перед применением настроек.</string>
-    <string name="conversation_recognition_ready">Выбранные офлайн-модели распознавания готовы.</string>
     <string name="conversation_recognition_missing_model">Нет офлайн-модели распознавания. Подготовьте выбранные языки.</string>
-    <string name="conversation_recognition_unsupported">Офлайн-распознавание Android не поддерживает эту пару. Другой движок не выбирается автоматически.</string>
-    <string name="conversation_recognition_engine_unavailable">Распознавание Android на устройстве недоступно. Облачное распознавание и другие движки не используются.</string>
-    <string name="conversation_recognition_scheduled">Android запланировал загрузку. Ещё не готово; проверьте после её завершения.</string>
-    <string name="conversation_recognition_downloading">Android загружает модели распознавания. Подождите и проверьте снова.</string>
     <string name="conversation_recognition_download_failed">Загрузка распознавания не удалась. Проверьте сеть и повторите подготовку.</string>
     <string name="conversation_recognition_check_failed">Проверка распознавания не удалась. Проверьте снова перед началом.</string>
     <string name="conversation_recognition_settings_action">Открыть расширенные настройки</string>
-    <string name="conversation_recheck_recognition">Проверить офлайн-распознавание</string>
     <string name="settings_interface_language">Язык интерфейса</string>
     <string name="settings_interface_language_immediate">Применяется сразу</string>
     <string name="settings_interface_language_error">Не удалось изменить язык интерфейса. Выберите его снова, чтобы повторить.</string>
@@ -172,9 +166,6 @@
     <string name="language_name_ja">Японский</string>
     <string name="language_name_nl">Нидерландский</string>
     <string name="model_vad_silero">Silero VAD 6.2.2</string>
-    <string name="model_asr_gigaam">GigaAM v1 CTC · русский · офлайн</string>
-    <string name="model_tts_denis">Piper Denis medium · русский</string>
-    <string name="model_tts_joe">Piper Joe medium · английский</string>
     <string name="translation_verifying">Проверка целостности модели перевода…</string>
     <string name="translation_loading">Загрузка и прогрев локального перевода…</string>
     <string name="speech_downloading">Скачиваем речевые ресурсы…</string>
@@ -195,11 +186,6 @@
     <string name="translation_artifact_update_action">Обновить модель</string>
     <string name="mozilla_model_download_hint">Модели выбранных языков · загрузка по Wi-Fi</string>
     <string name="mozilla_model_explanation">Подготовьте модели для обоих направлений выбранных языков по Wi-Fi. Пары без английского переводятся через английский. При смене переводчика загруженные модели сохраняются, а распознанные слова не меняются.</string>
-    <string name="conversation_recognition_incompatible_service">Выбранная служба распознавания не прошла проверку для офлайн-разговора. Выберите совместимую службу в расширенных настройках.</string>
-    <string name="conversation_install_recognition_data">Установить языковые данные распознавания</string>
-    <string name="conversation_recognition_install_error">Не удалось открыть установщик языков выбранной службы распознавания.</string>
-    <string name="conversation_recognition_install_hint">Установите недостающий язык, затем вернитесь и проверьте готовность снова.</string>
-    <string name="conversation_recognition_service_unavailable">Выбранная служба распознавания недоступна. Выберите установленную службу в расширенных настройках.</string>
     <string name="mode_listening">Слушать</string>
     <string name="listening_source">Язык речи</string>
     <string name="listening_target">Язык перевода</string>
@@ -224,4 +210,7 @@
     <string name="recognition_remove">Удалить</string>
     <string name="recognition_remove_confirm">Удалить пакет для языков: %1$s? Для повторной загрузки нужен Wi-Fi.</string>
     <string name="recognition_models_error">Не удалось обновить пакеты. Повторите попытку.</string>
+    <string name="recognition_total">Загруженные пакеты: %1$s</string>
+    <string name="recognition_restore">Восстановить</string>
+    <string name="recognition_restore_confirm">Проверить пакет (%1$s) и при необходимости скачать заново по Wi-Fi?</string>
 </resources>

@@ -20,7 +20,7 @@ class TinyAsrDownloadTest {
             override fun getNoBackupFilesDir() = File(base.noBackupFilesDir, "test-remove").apply { mkdirs() }
             override fun getCacheDir() = File(noBackupFilesDir, "cache").apply { mkdirs() }
         }
-        val catalog = SherpaSpeechModelCatalog.fromAssets(base)
+        val catalog = speechModelCatalog(base)
         val source = SpeechModelStore(base, catalog)
         val store = SpeechModelStore(context, catalog)
         try {
@@ -32,9 +32,36 @@ class TinyAsrDownloadTest {
             val stage = File(context.noBackupFilesDir, "speech-models/staging/${pkg.id}").apply { mkdirs() }
             archive.copyTo(File(stage, "archive.complete"), overwrite = true)
             store.install(setOf(pkg.id))
-            check(TinyAsr.installedModels(store).single().languages == setOf(french, german))
+            check(TinyAsr.installedModels(context, store).single().languages == setOf(french, german))
+            val file = store.modelFile(pkg.id, pkg.files.single().path)
+            val directory = requireNotNull(file.parentFile)
+            val foreign = File(directory, "unknown.txt").apply { writeText("preserve") }
+            file.writeText("damaged")
+            check(runCatching { store.install(setOf(pkg.id)) }.isFailure)
+            check(runCatching { TinyAsr.removeModel(context, store, id) }.isFailure)
+            check(foreign.readText() == "preserve" && foreign.delete())
+            check(TinyAsr.installedModels(context, store).single().state == SpeechModelInstallState.ERROR)
+            check(runCatching { store.install(setOf(pkg.id)) }.isFailure)
+            check(file.readText() == "damaged")
+            fun stageCopy() = archive.copyTo(File(stage, "archive.complete"), overwrite = true)
+            stageCopy()
+            store.install(setOf(pkg.id))
+            check(store.availability(setOf(pkg.id)))
+            // Simulate a process exit immediately after unlink, before pointer cleanup.
+            check(file.delete())
+            stageCopy()
+            store.install(setOf(pkg.id))
+            check(store.availability(setOf(pkg.id)))
+            val pair = LanguagePair(LanguageId("ru"), french)
+            val engine = TinyAsr.createEngine(context, store, pair, false)
+            try {
+                check(engine.readiness() == SpeechRecognitionReadiness.READY)
+                engine.prepare()
+                val adapter = catalog.model(id).adapter as io.github.ngoroth.offlinetranslator.speechmodels.TinyAsrModel
+                check(TinyAsr.installedModels(context, store).single().sizeBytes == file.length() + adapter.decodedBytes)
+            } finally { engine.closeAndJoin() }
             TinyAsr.removeModel(context, store, id)
-            check(TinyAsr.installedModels(store).isEmpty())
+            check(TinyAsr.installedModels(context, store).isEmpty())
             for (language in listOf(french, german, LanguageId("en"))) {
                 val pair = LanguagePair(LanguageId("ru"), language)
                 val engine = TinyAsr.createEngine(context, store, pair, false)
@@ -60,7 +87,7 @@ class TinyAsrDownloadTest {
             override fun getNoBackupFilesDir() = File(baseContext.noBackupFilesDir, "test-capture").apply { mkdirs() }
         }
         val config = AppSettings().conversationConfig()
-        val store = SpeechModelStore(context, SherpaSpeechModelCatalog.fromAssets(context))
+        val store = SpeechModelStore(context, speechModelCatalog(context))
         val models = SelectedSpeechResources.forConversation(store, config, TinyAsr.modelIds(store.catalog, config.languages), TinyAsr.bundledLanguages)
         val engine = TinyAsr.createEngine(context, store, AppSettings().languagePair, listening = false)
         try {
@@ -84,7 +111,7 @@ class TinyAsrDownloadTest {
         val context = object : ContextWrapper(base) {
             override fun getNoBackupFilesDir() = File(base.noBackupFilesDir, "test-french-${params.getString("checkDownload")}").apply { mkdirs() }
         }
-        val store = SpeechModelStore(context, SherpaSpeechModelCatalog.fromAssets(context))
+        val store = SpeechModelStore(context, speechModelCatalog(context))
         val pair = LanguagePair(LanguageId("ru"),LanguageId("fr"))
         val engine = TinyAsr.createEngine(context,store,pair,false)
         try {

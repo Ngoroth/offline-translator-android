@@ -158,7 +158,7 @@ internal fun TranslatorHome(
             interfaceLanguageError = interfaceLanguageError,
             recognitionModels = { enabled ->
                 io.github.ngoroth.offlinetranslator.settings.RecognitionModels(
-                    enabled, { io.github.ngoroth.offlinetranslator.tinyasr.TinyAsr.installedModels(runtime.speechModels) },
+                    enabled, runtime::recognitionModels, runtime::restoreRecognitionModel,
                     runtime::removeRecognitionModel,
                 )
             },

@@ -122,7 +122,6 @@ class SettingsViewModelTest {
             runCurrent()
             assertEquals(AppSettingsTestFixtures.freshInstall.copy(languagePair = frenchSpanish), repo.current())
             assertEquals(SpeechOutputBackend.SYSTEM_OFFLINE, vm.state.value.draft.speechOutputBackend)
-            assertEquals(SpeechRecognitionBackend.TINY_ASR, vm.state.value.draft.speechRecognitionBackend)
         } finally { repo.closeAndJoin(); Dispatchers.resetMain() }
     }
 
@@ -182,7 +181,7 @@ class SettingsViewModelTest {
         } finally { repo.closeAndJoin(); Dispatchers.resetMain() }
     }
 
-    @Test fun outputAndResetCannotReactivateAStaleRecognitionChoice() = runTest {
+    @Test fun outputAndResetPreserveOtherSettings() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
         val file = File(temp.root, "settings.json")
@@ -195,8 +194,7 @@ class SettingsViewModelTest {
             repo.save(selected)
             runCurrent()
             vm.beginEditing()
-            vm.updateDraft(selected.copy(speechRecognitionBackend = SpeechRecognitionBackend.SYSTEM_OFFLINE,
-                speechRecognitionService = "installed.provider/.RecognitionService", speechOutputBackend = SpeechOutputBackend.PIPER))
+            vm.updateDraft(selected.copy(speechOutputBackend = SpeechOutputBackend.PIPER))
             vm.apply()
             runCurrent()
             val expected = selected.copy(speechOutputBackend = SpeechOutputBackend.PIPER)

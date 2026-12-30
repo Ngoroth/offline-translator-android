@@ -141,16 +141,10 @@
     <string name="settings_output_system">सिस्टम का ऑफ़लाइन वाक् आउटपुट</string>
     <string name="settings_output_piper">Piper की स्थानीय आवाज़ें · केवल रूसी/अंग्रेज़ी</string>
     <string name="settings_teardown_error">पिछला कार्य परिवेश सुरक्षित रूप से रुक नहीं सका। कुछ भी सहेजा नहीं गया। सेटिंग लागू करने से पहले ऐप दोबारा शुरू करें।</string>
-    <string name="conversation_recognition_ready">चुने हुए ऑफ़लाइन पहचान मॉडल तैयार हैं।</string>
     <string name="conversation_recognition_missing_model">ऑफ़लाइन पहचान मॉडल गायब है। चुनी हुई भाषाएँ तैयार करें।</string>
-    <string name="conversation_recognition_unsupported">Android की ऑफ़लाइन पहचान इस जोड़ी का समर्थन नहीं करती। कोई दूसरा इंजन अपने आप नहीं चुना जाता।</string>
-    <string name="conversation_recognition_engine_unavailable">Android की डिवाइस पर वाक् पहचान उपलब्ध नहीं है। क्लाउड या दूसरा इंजन इस्तेमाल नहीं होता।</string>
-    <string name="conversation_recognition_scheduled">Android डाउनलोड निर्धारित है। अभी तैयार नहीं है; पूरा होने पर दोबारा जाँचें।</string>
-    <string name="conversation_recognition_downloading">Android पहचान मॉडल डाउनलोड कर रहा है। प्रतीक्षा करें, फिर दोबारा जाँचें।</string>
     <string name="conversation_recognition_download_failed">पहचान मॉडल का डाउनलोड विफल हुआ। कनेक्शन जाँचें और तैयारी की फिर कोशिश करें।</string>
     <string name="conversation_recognition_check_failed">पहचान की जाँच विफल हुई। शुरू करने से पहले दोबारा जाँचें।</string>
     <string name="conversation_recognition_settings_action">उन्नत सेटिंग खोलें</string>
-    <string name="conversation_recheck_recognition">ऑफ़लाइन पहचान दोबारा जाँचें</string>
     <string name="settings_interface_language">इंटरफ़ेस भाषा</string>
     <string name="settings_interface_language_immediate">तुरंत लागू होती है</string>
     <string name="settings_interface_language_error">इंटरफ़ेस भाषा बदली नहीं जा सकी। फिर कोशिश करने के लिए दोबारा चुनें।</string>
@@ -172,9 +166,6 @@
     <string name="language_name_ja">जापानी</string>
     <string name="language_name_nl">डच</string>
     <string name="model_vad_silero">Silero VAD 6.2.2</string>
-    <string name="model_asr_gigaam">GigaAM v1 CTC · रूसी · ऑफ़लाइन</string>
-    <string name="model_tts_denis">Piper Denis medium · रूसी</string>
-    <string name="model_tts_joe">Piper Joe medium · अंग्रेज़ी</string>
     <string name="translation_verifying">अनुवाद मॉडल की अखंडता जाँची जा रही है…</string>
     <string name="translation_loading">स्थानीय अनुवाद लोड और तैयार किया जा रहा है…</string>
     <string name="speech_downloading">वाक् संसाधन डाउनलोड हो रहे हैं…</string>
@@ -195,11 +186,6 @@
     <string name="translation_artifact_update_action">मॉडल अपडेट करें</string>
     <string name="mozilla_model_download_hint">चुनी गई भाषाओं के मॉडल · वाई-फ़ाई से डाउनलोड</string>
     <string name="mozilla_model_explanation">चुनी गई भाषाओं की दोनों दिशाओं के मॉडल वाई-फ़ाई से तैयार करें। अंग्रेज़ी के बिना वाली जोड़ियों का अनुवाद अंग्रेज़ी के माध्यम से होता है। प्रदाता बदलने पर डाउनलोड किए गए मॉडल बने रहते हैं और पहचाने गए शब्द नहीं बदलते।</string>
-    <string name="conversation_recognition_incompatible_service">चुनी गई पहचान सेवा ऑफ़लाइन बातचीत के लिए सत्यापित नहीं है। बेहतर सेटिंग में कोई संगत सेवा चुनें।</string>
-    <string name="conversation_install_recognition_data">वाक् पहचान की भाषा का डेटा इंस्टॉल करें</string>
-    <string name="conversation_recognition_install_error">चुनी गई पहचान सेवा का भाषा इंस्टॉलर नहीं खोला जा सका।</string>
-    <string name="conversation_recognition_install_hint">अनुपलब्ध भाषा इंस्टॉल करें, फिर तैयारी की स्थिति दोबारा जाँचने के लिए वापस आएँ।</string>
-    <string name="conversation_recognition_service_unavailable">चुनी गई पहचान सेवा उपलब्ध नहीं है। बेहतर सेटिंग में कोई इंस्टॉल की गई सेवा चुनें।</string>
     <string name="mode_listening">सुनें</string>
     <string name="listening_source">बोली की भाषा</string>
     <string name="listening_target">अनुवाद की भाषा</string>
@@ -224,4 +210,7 @@
     <string name="recognition_remove">हटाएँ</string>
     <string name="recognition_remove_confirm">%1$s का पैकेज हटाएँ? दोबारा डाउनलोड करने के लिए वाई-फ़ाई चाहिए।</string>
     <string name="recognition_models_error">पैकेज अपडेट नहीं हुए। फिर कोशिश करें।</string>
+    <string name="recognition_total">डाउनलोड किए गए पैकेज: %1$s</string>
+    <string name="recognition_restore">बहाल करें</string>
+    <string name="recognition_restore_confirm">पैकेज (%1$s) की जाँच करें और ज़रूरत पड़ने पर वाई-फ़ाई से फिर डाउनलोड करें?</string>
 </resources>

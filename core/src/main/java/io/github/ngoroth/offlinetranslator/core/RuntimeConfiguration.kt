@@ -19,12 +19,10 @@ object RecommendedConversationVoices {
 class ConversationSessionConfig(
     languages: List<LanguageId>,
     val engineId: String,
-    val speechRecognitionBackend: SpeechRecognitionBackend,
     val vadModelId: String,
     val vadMinSilenceMs: Int,
     val ttsSpeedPercent: Int,
     val speechOutputBackend: SpeechOutputBackend,
-    val speechRecognitionService: String? = null,
 ) {
     val languages: List<LanguageId> = languages.toList()
     val ttsModelIds: Map<LanguageId, String> by lazy {

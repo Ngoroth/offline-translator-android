@@ -13,7 +13,6 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -58,7 +57,6 @@ class SpeechToTextPipeline(
     private val streamObserver: ListeningStreamObserver? = null,
     private val initialListeningPreview: Boolean = false,
     private val overlapListeningStages: Boolean = false,
-    private val serviceReadiness: StateFlow<SpeechRecognitionReadiness>? = null,
 ) {
     init { require(!overlapListeningStages || policy == SpeechSegmentPolicy.Listening && !listeningStream) }
 
@@ -130,7 +128,6 @@ class SpeechToTextPipeline(
         data object Abandon : NextAction
     }
 
-    private fun serviceUnavailable() = serviceReadiness != null && serviceReadiness.value != SpeechRecognitionReadiness.READY
 
     /** Checks offline readiness, then starts one explicitly directed microphone session. */
     suspend fun start(direction: LanguagePair): Boolean = controlMutex.withLock {
@@ -143,7 +140,7 @@ class SpeechToTextPipeline(
         } catch (_: Exception) {
             false
         }
-        if (!speechReady || serviceUnavailable()) {
+        if (!speechReady) {
             mutableState.value = mutableState.value.copy(
                 phase = SpeechPipelinePhase.ERROR,
                 direction = direction,
@@ -174,7 +171,7 @@ class SpeechToTextPipeline(
         }
 
         coroutineContext.ensureActive()
-        if (revoked || serviceUnavailable()) return@withLock false
+        if (revoked) return@withLock false
         val listeningDraftEpoch = listeningDraftTranslation?.listeningDraftEpoch?.value
         val session = Session(identifiers.getAndIncrement(), direction, listeningDraftEpoch,
             if (overlapListeningStages) Channel(Channel.CONFLATED) else null)
@@ -195,17 +192,7 @@ class SpeechToTextPipeline(
             session.recognitionWake?.let { wake ->
                 session.recognitionWorker = launch { recognizeAhead(session, wake) }
             }
-            // A selected Android service can be replaced even when no phrase is in flight.
-            val monitor = serviceReadiness?.let { readiness ->
-                launch {
-                    readiness.first { it != SpeechRecognitionReadiness.READY }
-                    val error = SpeechPipelineError(SpeechFailureStage.RECOGNITION, SpeechFailureReason.RECOGNITION_FAILED)
-                    stopFailedSession(session, error)
-                    session.worker?.cancel()
-                }
-            }
             try { runWorker(session) } finally {
-                monitor?.cancel()
                 session.recognitionWorker?.cancel()
             }
         }
@@ -798,7 +785,7 @@ class SpeechToTextPipeline(
             if (!revoked && activeSession === session) {
                 failWork(session, work, stage, reason)
                 if (!policy.retryFailedSegments && (failure is CancellationException ||
-                        failure is SpeechRecognitionReleaseException || serviceUnavailable() || !hasCurrentFinalLease(session))) {
+                        failure is SpeechRecognitionReleaseException || !hasCurrentFinalLease(session))) {
                     stopFailedSession(session, SpeechPipelineError(stage, reason))
                 }
             }

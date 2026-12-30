@@ -6,6 +6,9 @@ Notable capability, behavior and developer-facing compatibility changes. Entries
 
 - Prepare Android 1.0.0 (versionCode 11). Use the store artwork for the adaptive launcher icon.
 - Replace the shared Whisper download with TinyASR. Russian and English recognition are included; other languages use shared packs. Conversation selects between the two languages with TinyLID. Listening streams drafts and rechecks final segments.
+- Manage shared recognition packs in Advanced settings. See installed and cached bytes, confirm removal, or check and restore a damaged pack over Wi-Fi. Keep bundled resources intact.
+- Reuse one compatible TinyASR model while foregrounded. Retry short blank utterances in the detected language before switching direction.
+- Separate the TinyASR module and catalog from Sherpa. Remove the Android recognition service, installer, obsolete UI and session selection. System speech output remains available.
 - Read old schema 7 recognition selections as TinyASR without reactivating an Android recognition service or clearing unrelated preferences. Speech output is independent.
 - Recover the local Mozilla runtime when a token or length limit invalidates a request, including an interrupted Listening draft. Do not retry or publish the rejected translation.
 - Retry blank recognition of non-silent segments up to two seconds with bounded silence padding. Never replace an already recognized phrase.

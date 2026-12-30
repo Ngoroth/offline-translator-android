@@ -33,13 +33,12 @@ object TinyAsr {
     fun modelIds(catalog: SpeechModelCatalog, languages: Collection<LanguageId>): Set<String> =
         languages.mapTo(linkedSetOf()) { packageId(catalog, it) } - BUNDLED
 
-    suspend fun installedModels(store: SpeechModelStore): List<SpeechModelStatus> =
-        store.catalog.models.mapNotNull { model ->
-            val adapter = model.adapter as? TinyAsrModel ?: return@mapNotNull null
-            val id = adapter.model.packageId
-            if (!store.availability(setOf(id))) return@mapNotNull null
-            store.packages.value.single { it.id == id }.copy(id = model.id, languages = model.languages,
-                sizeBytes = store.packageInfo(id).files.sumOf { it.bytes })
+    suspend fun installedModels(context: Context, store: SpeechModelStore): List<SpeechModelStatus> =
+        withContext(Dispatchers.IO) {
+            store.recognitionModels().map { model ->
+                val adapter = store.catalog.model(model.id).adapter as TinyAsrModel
+                model.copy(sizeBytes = model.sizeBytes + TinyAsrCache.size(context, adapter))
+            }
         }
 
     suspend fun removeModel(context: Context, store: SpeechModelStore, id: String) = withContext(Dispatchers.IO) {
@@ -115,7 +114,7 @@ object TinyAsr {
                 }
                 reserve()
             },
-            createRecognizer = { open(context.applicationContext, store, pair, listening, lifetime) },
+            createRecognizer = { open(context, store, pair, listening, lifetime) },
             listening = listening,
             padShortInputs = false,
             incrementalDrafts = listening,

@@ -83,16 +83,8 @@ class AppSettingsSerializerTest {
         for (component in listOf("missing.provider/.RecognitionService", "missing.provider/missing.provider.RecognitionService",
             "p/.${"S".repeat(509)}")) {
             val legacy = document().put("speechRecognitionService", component)
-            assertNull(serializer.readFrom(legacy.toString().byteInputStream()).speechRecognitionService)
+            assertEquals(serializer.readFrom(document().toString().byteInputStream()), serializer.readFrom(legacy.toString().byteInputStream()))
         }
-    }
-
-    @Test fun invalidServiceCannotBeWrittenAsAnUnreadablePreference() {
-        val output = ByteArrayOutputStream()
-        assertThrows(IllegalArgumentException::class.java) {
-            runBlocking { serializer.writeTo(AppSettings(speechRecognitionService = "not-a-component"), output) }
-        }
-        assertEquals(0, output.size())
     }
 
     @Test fun sharedPairRequiresExactlyTwoValidDistinctLanguages() {

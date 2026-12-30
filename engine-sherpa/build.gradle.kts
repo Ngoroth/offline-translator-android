@@ -132,7 +132,7 @@ abstract class ReleaseSpeechModelCatalog : DefaultTask() {
         val input = catalog.get().asFile
         val data = groovy.json.JsonSlurper().parse(input, "UTF-8") as Map<*, *>
         val models = (data["models"] as List<*>).map { it as Map<*, *> }.filter { model ->
-            model["role"] != "ASR" || (model["adapter"] as Map<*, *>)["family"] == "tinyAsr"
+            model["role"] != "ASR"
         }
         val packageIds = models.flatMap { model ->
             (model["adapter"] as Map<*, *>).values.mapNotNull { (it as? Map<*, *>)?.get("packageId") }

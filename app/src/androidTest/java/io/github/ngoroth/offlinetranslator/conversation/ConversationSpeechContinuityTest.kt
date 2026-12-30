@@ -1,5 +1,8 @@
 package io.github.ngoroth.offlinetranslator.conversation
 
+import io.github.ngoroth.offlinetranslator.speechmodels.NativeConversationRecognitionEngine
+import io.github.ngoroth.offlinetranslator.tinyasr.TinyAsr
+import io.github.ngoroth.offlinetranslator.runtime.speechModelCatalog
 import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -50,7 +53,7 @@ import org.junit.Test
 import org.junit.rules.ExternalResource
 import org.junit.rules.RuleChain
 
-/** Fixed PCM only. The reader, Silero, Whisper, local MT, Piper, AudioTrack and screen are production code. */
+/** Fixed PCM only. The reader, Silero, TinyASR, local MT, Piper, AudioTrack and screen are production code. */
 class ConversationSpeechContinuityTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
@@ -161,7 +164,7 @@ class ConversationSpeechContinuityTest {
 
     private val config = ConversationSessionConfig(
         languages = listOf(LanguageCatalog.RUSSIAN, LanguageCatalog.ENGLISH), engineId = "tencent",
-        speechRecognitionBackend = SpeechRecognitionBackend.TINY_ASR, vadModelId = "vad-silero-6.2.2",
+        vadModelId = "vad-silero-6.2.2",
         vadMinSilenceMs = 700, ttsSpeedPercent = 100, speechOutputBackend = SpeechOutputBackend.PIPER,
     )
     private val root by lazy { File(context.filesDir, "conversation-proof/continuity") }
@@ -172,12 +175,13 @@ class ConversationSpeechContinuityTest {
     private fun <T> owned(close: suspend (T) -> Unit, create: () -> T) = lazy {
         create().also { value -> release.addFirst { close(value) } }
     }
-    private val store by owned<SpeechModelStore>({ it.close() }) { SpeechModelStore(context, SherpaSpeechModelCatalog.fromAssets(context)) }
+    private val store by owned<SpeechModelStore>({ it.close() }) { SpeechModelStore(context, speechModelCatalog(context)) }
     private val models by owned<ConversationModelRepository>({ it.close() }) {
-        SelectedSpeechResources.forConversation(store, config, setOf(WhisperConversationRecognitionEngine.MODEL_ID))
+        SelectedSpeechResources.forConversation(store, config,
+                TinyAsr.modelIds(store.catalog, config.languages), TinyAsr.bundledLanguages)
     }
-    private val whisper by owned(WhisperConversationRecognitionEngine::closeAndJoin) {
-        WhisperConversationRecognitionEngine(store, config.pairFor(config.languages.first()))
+    private val tinyAsr by owned(NativeConversationRecognitionEngine::closeAndJoin) {
+        TinyAsr.createEngine(context, store, config.pairFor(config.languages.first()), listening = false)
     }
     private val translation by owned(TencentTranslationEngine::closeAndJoin) {
         TencentTranslationEngine(config.pairs, TencentArtifactPreparation(context))
@@ -234,7 +238,7 @@ class ConversationSpeechContinuityTest {
         try {
             record("begin", "selector" to method, "cases" to JSONArray(cases.map { it.id }),
                 "fingerprint" to Build.FINGERPRINT, "vad" to config.vadModelId, "silenceMs" to config.vadMinSilenceMs,
-                "speed" to config.ttsSpeedPercent, "backend" to config.speechRecognitionBackend.name,
+                "speed" to config.ttsSpeedPercent, "backend" to "TINY_ASR",
                 "engine" to config.engineId, "output" to config.speechOutputBackend.name, "microphone" to false)
             readInputs(method == "humanControls")
             if (cases.any { it.kind == Kind.LECTURE || it.stress }) {
@@ -253,7 +257,7 @@ class ConversationSpeechContinuityTest {
             }
             requireOffline()
             check(models.isConversationReady(speechOutputRequired = true))
-            check(whisper.readiness() == SpeechRecognitionReadiness.READY)
+            check(tinyAsr.readiness() == SpeechRecognitionReadiness.READY)
             check(translation.prepareLocal() == ModelAvailability.READY)
             pipeline = ConversationPipeline(capture, recognition, models, translator, output, scope,
                 speechOutputEnabled = cases.first().spoken)
@@ -838,11 +842,11 @@ class ConversationSpeechContinuityTest {
         }
     } }
 
-    private val recognition by lazy { object : ConversationRecognitionEngineWithParts by whisper {
-        override suspend fun recognize(segment: SpeechSegment) = observe("single", segment) { whisper.recognize(segment) }
-        override suspend fun recognizePart(segment: SpeechSegment) = observe("part", segment) { whisper.recognizePart(segment) }
+    private val recognition by lazy { object : ConversationRecognitionEngineWithParts by tinyAsr {
+        override suspend fun recognize(segment: SpeechSegment) = observe("single", segment) { tinyAsr.recognize(segment) }
+        override suspend fun recognizePart(segment: SpeechSegment) = observe("part", segment) { tinyAsr.recognizePart(segment) }
         override suspend fun recognizeJoined(first: SpeechSegment, second: SpeechSegment) =
-            observe("joined", first, second) { whisper.recognizeJoined(first, second) }
+            observe("joined", first, second) { tinyAsr.recognizeJoined(first, second) }
     } }
 
     private suspend fun observe(role: String, vararg parts: SpeechSegment,
@@ -895,7 +899,7 @@ class ConversationSpeechContinuityTest {
             call.submitted = System.nanoTime()
             val result = recognize()
             call.result = result
-            record("whisper", "kind" to item.kind, "ordinal" to item.ordinal, "pending" to call.pending,
+            record("tinyAsr", "kind" to item.kind, "ordinal" to item.ordinal, "pending" to call.pending,
                 "text" to result.text, "lang" to call.direction?.source?.value)
             return result
         } catch (error: Throwable) {
@@ -1246,7 +1250,7 @@ class ConversationSpeechContinuityTest {
 
     private suspend fun direct(mode: String, segment: SpeechSegment): RecognizedUtterance {
         val start = System.nanoTime()
-        val result = whisper.recognize(segment) as RecognizedUtterance
+        val result = tinyAsr.recognize(segment)
         record("direct", "mode" to mode, "samples" to segment.sampleCount, "sha" to sha(bytes(segment.copyPcm())),
             "text" to result.text, "lang" to result.direction.source.value, "elapsedNs" to System.nanoTime() - start)
         return result

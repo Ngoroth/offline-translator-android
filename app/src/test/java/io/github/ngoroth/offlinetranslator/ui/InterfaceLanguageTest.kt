@@ -96,7 +96,6 @@ class InterfaceLanguageTest {
         val name = languageNames(resources.resolve("values-ru/strings.xml"))
             .single { it.getAttribute("name") == "language_name_de" }
         assertEquals("Немецкий", name.textContent)
-        assertTrue(AndroidSpeechLocales.supportsRecognition(german))
         assertTrue(AndroidSpeechLocales.supportsOutput(german))
     }
 
@@ -110,13 +109,10 @@ class InterfaceLanguageTest {
         }
     }
 
-    @Test fun recognitionInstallationAcceptsOnlyExactMappedTagsAndUnknownSpeechIsUnsupported() {
-        assertTrue(AndroidSpeechLocales.isRecognitionTag("cmn-Hans-CN"))
-        assertFalse(AndroidSpeechLocales.isRecognitionTag("zh-Hans-CN"))
-        assertFalse(AndroidSpeechLocales.isRecognitionTag("zh-Hans"))
-        assertFalse(AndroidSpeechLocales.isRecognitionTag("en-us"))
+    @Test fun systemOutputHasALocaleForEverySupportedLanguage() {
+        for (entry in LanguageCatalog.entries) assertTrue(AndroidSpeechLocales.supportsOutput(entry.id))
+        assertEquals("zh-Hans-CN", AndroidSpeechLocales.output(LanguageCatalog.CHINESE).toLanguageTag())
         val unknown = LanguageId("zz")
-        assertFalse(AndroidSpeechLocales.supportsRecognition(unknown))
         assertFalse(AndroidSpeechLocales.supportsOutput(unknown))
     }
 

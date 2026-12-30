@@ -141,16 +141,10 @@
     <string name="settings_output_system">Systemowa mowa offline</string>
     <string name="settings_output_piper">Lokalne głosy Piper · tylko rosyjski/angielski</string>
     <string name="settings_teardown_error">Nie udało się bezpiecznie zatrzymać poprzedniego środowiska wykonawczego. Niczego nie zapisano. Uruchom aplikację ponownie przed zastosowaniem ustawień.</string>
-    <string name="conversation_recognition_ready">Wybrane modele rozpoznawania offline są gotowe.</string>
     <string name="conversation_recognition_missing_model">Brakuje modelu rozpoznawania offline. Przygotuj wybrane języki.</string>
-    <string name="conversation_recognition_unsupported">Rozpoznawanie offline Android nie obsługuje tej pary. Inny silnik nie jest wybierany automatycznie.</string>
-    <string name="conversation_recognition_engine_unavailable">Rozpoznawanie na urządzeniu przez Android jest niedostępne. Chmura ani inny silnik nie są używane.</string>
-    <string name="conversation_recognition_scheduled">Pobieranie przez Android jest zaplanowane. Zasoby nie są jeszcze gotowe; sprawdź ponownie po zakończeniu.</string>
-    <string name="conversation_recognition_downloading">Android pobiera modele rozpoznawania. Poczekaj i sprawdź ponownie.</string>
     <string name="conversation_recognition_download_failed">Pobieranie modeli rozpoznawania nie powiodło się. Sprawdź połączenie i ponów przygotowanie.</string>
     <string name="conversation_recognition_check_failed">Sprawdzanie rozpoznawania nie powiodło się. Sprawdź ponownie przed rozpoczęciem.</string>
     <string name="conversation_recognition_settings_action">Otwórz ustawienia zaawansowane</string>
-    <string name="conversation_recheck_recognition">Sprawdź ponownie rozpoznawanie offline</string>
     <string name="settings_interface_language">Język interfejsu</string>
     <string name="settings_interface_language_immediate">Zmiana działa od razu</string>
     <string name="settings_interface_language_error">Nie udało się zmienić języka interfejsu. Wybierz go ponownie, aby spróbować jeszcze raz.</string>
@@ -172,9 +166,6 @@
     <string name="language_name_ja">Japoński</string>
     <string name="language_name_nl">Niderlandzki</string>
     <string name="model_vad_silero">Silero VAD 6.2.2</string>
-    <string name="model_asr_gigaam">GigaAM v1 CTC · rosyjski · offline</string>
-    <string name="model_tts_denis">Piper Denis medium · rosyjski</string>
-    <string name="model_tts_joe">Piper Joe medium · angielski</string>
     <string name="translation_verifying">Sprawdzanie integralności modelu tłumaczenia…</string>
     <string name="translation_loading">Ładowanie i rozgrzewanie lokalnego tłumaczenia…</string>
     <string name="speech_downloading">Pobieranie zasobów mowy…</string>
@@ -195,11 +186,6 @@
     <string name="translation_artifact_update_action">Zaktualizuj model</string>
     <string name="mozilla_model_download_hint">Modele wybranych języków · pobieranie przez Wi-Fi</string>
     <string name="mozilla_model_explanation">Przygotuj przez Wi-Fi modele dla obu kierunków wybranych języków. Pary bez angielskiego są tłumaczone przez angielski. Zmiana dostawcy zachowuje pobrane modele i nie zmienia rozpoznanych słów.</string>
-    <string name="conversation_recognition_incompatible_service">Wybrana usługa rozpoznawania nie została zweryfikowana do rozmów offline. Wybierz zgodną usługę w ustawieniach zaawansowanych.</string>
-    <string name="conversation_install_recognition_data">Zainstaluj dane językowe rozpoznawania</string>
-    <string name="conversation_recognition_install_error">Nie udało się otworzyć instalatora języków wybranej usługi rozpoznawania.</string>
-    <string name="conversation_recognition_install_hint">Zainstaluj brakujący język, a następnie wróć, aby ponownie sprawdzić gotowość.</string>
-    <string name="conversation_recognition_service_unavailable">Wybrana usługa rozpoznawania jest niedostępna. Wybierz zainstalowaną usługę w ustawieniach zaawansowanych.</string>
     <string name="mode_listening">Słuchaj</string>
     <string name="listening_source">Język mowy</string>
     <string name="listening_target">Język tłumaczenia</string>
@@ -224,4 +210,7 @@
     <string name="recognition_remove">Usuń</string>
     <string name="recognition_remove_confirm">Usunąć pakiet dla: %1$s? Ponowne pobranie wymaga Wi-Fi.</string>
     <string name="recognition_models_error">Nie udało się zaktualizować pakietów. Spróbuj ponownie.</string>
+    <string name="recognition_total">Pobrane pakiety: %1$s</string>
+    <string name="recognition_restore">Przywróć</string>
+    <string name="recognition_restore_confirm">Sprawdzić pakiet (%1$s) i w razie potrzeby ponownie pobrać przez Wi-Fi?</string>
 </resources>

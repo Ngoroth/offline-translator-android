@@ -65,7 +65,7 @@ class RuntimeSettingsRouteTest {
         original = runtime.settings.current()
         commitNativeSettings(runtime, AppSettings(translationEngineId = "tencent", translationSetupComplete = true,
             listeningLanguagePair = original.listeningLanguagePair,
-            speechOutputBackend = SpeechOutputBackend.PIPER, speechRecognitionBackend = SpeechRecognitionBackend.TINY_ASR))
+            speechOutputBackend = SpeechOutputBackend.PIPER))
         val pair = AppSettings().languagePair
         if (runtime.settings.current().languagePair != pair) assertTrue(runtime.updateLanguagePair(runtime.settings.current().languagePair, pair))
         requirePreparedTranslation(pair)
@@ -280,7 +280,7 @@ class RuntimeSettingsRouteTest {
         choose(SettingsTestTags.SPEED, "110")
         compose.onNodeWithTag(SettingsTestTags.RESET).performScrollTo().assertIsDisplayed().performClick()
         val expected = AppSettings(languagePair = enDe, translationEngineId = "tencent", translationSetupComplete = true,
-            speechRecognitionBackend = SpeechRecognitionBackend.TINY_ASR, speechOutputBackend = SpeechOutputBackend.SYSTEM_OFFLINE)
+            speechOutputBackend = SpeechOutputBackend.SYSTEM_OFFLINE)
         compose.waitUntil(30_000) { runBlocking { runtime.settings.current() == expected && !runtime.busy.value } }
         compose.onNodeWithTag(SettingsTestTags.CLOSE).performClick()
         compose.onNodeWithTag(TranslationTestTags.LANGUAGE_SECOND).performScrollTo().assertTextContains(languageLabel(LanguageCatalog.GERMAN))

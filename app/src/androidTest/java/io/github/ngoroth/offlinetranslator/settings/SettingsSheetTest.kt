@@ -55,7 +55,10 @@ class SettingsSheetTest {
         compose.setContent { MaterialTheme {
             SettingsSheet(SettingsUiState(draft = defaults, loading = false, editable = true),
                 providers, {}, {}, {}, {}, {}, recognitionModels = { enabled ->
-                    RecognitionModels(enabled, { packages }) { id ->
+                    RecognitionModels(enabled, { packages }, { id ->
+                        packages = listOf(packages.single().copy(sizeBytes = 69_000_000))
+                        id == "shared"
+                    }) { id ->
                         assertEquals("shared", id)
                         packages = emptyList()
                         true
@@ -64,6 +67,9 @@ class SettingsSheetTest {
         } }
         expandAdvanced()
         compose.onNodeWithTag("recognition_models").performScrollTo().performClick()
+        compose.onNodeWithTag("restore_shared").performClick()
+        compose.onNodeWithTag("confirm_restore").performClick()
+        compose.runOnIdle { assertEquals(69_000_000L, packages.single().sizeBytes) }
         compose.onNodeWithTag("remove_shared").performClick()
         pressBack()
         compose.onNodeWithTag("remove_shared").performClick()

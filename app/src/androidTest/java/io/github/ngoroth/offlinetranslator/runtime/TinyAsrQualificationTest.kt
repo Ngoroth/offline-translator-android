@@ -54,7 +54,7 @@ class TinyAsrQualificationTest {
         assumeTrue(provider in setOf("tencent", "mozilla"))
         offline()
         val config = AppSettings(translationEngineId = requireNotNull(provider), speechOutputBackend = SpeechOutputBackend.PIPER).conversationConfig()
-        val store = SpeechModelStore(context, SherpaSpeechModelCatalog.fromAssets(context))
+        val store = SpeechModelStore(context, speechModelCatalog(context))
         val models = SelectedSpeechResources.forConversation(store, config, TinyAsr.modelIds(store.catalog, config.languages), TinyAsr.bundledLanguages)
         val engine = TinyAsr.createEngine(context, store, pair, listening = false)
         val output = SherpaConversationSpeechOutput(context, store, config)
@@ -100,7 +100,7 @@ class TinyAsrQualificationTest {
         assumeTrue(arguments.getString("shortTinyFixtures") == "true")
         offline()
         val input = File(context.filesDir, "short-qa")
-        val store = SpeechModelStore(context, SherpaSpeechModelCatalog.fromAssets(context))
+        val store = SpeechModelStore(context, speechModelCatalog(context))
         val engine = TinyAsr.createEngine(context, store, pair, listening = false)
         try {
             engine.prepare()
@@ -140,7 +140,7 @@ class TinyAsrQualificationTest {
     @Test fun conversationPairs() = runBlocking<Unit> {
         assumeTrue(arguments.getString("tinyFixtures") == "true")
         offline()
-        val store = SpeechModelStore(context, SherpaSpeechModelCatalog.fromAssets(context))
+        val store = SpeechModelStore(context, speechModelCatalog(context))
         val languages = LanguageCatalog.entries.map { it.id }
         val errors = mutableListOf<String>()
         var checked = 0

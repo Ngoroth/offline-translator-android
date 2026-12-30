@@ -170,24 +170,63 @@ class SpeechModelStore private constructor(
         }
     }
 
-    /** Only downloaded TinyASR models can be removed. Do not follow pointers or caller paths. */
+    // Only a dedicated single-file TinyASR package is eligible. Never follow a pointer
+    // to choose a path, and never replace or delete an unknown directory member.
+    private fun recognitionFile(pkg: SpeechModelPackage): File? {
+        val model = catalog.models.singleOrNull { model -> model.requiredRefs.any { it.packageId == pkg.id } }
+        val ref = (model?.adapter as? TinyAsrModel)?.model ?: return null
+        if (pkg.files.singleOrNull()?.path != ref.path || '/' in ref.path) return null
+        val directory = installedDirectory(pkg)
+        if (!safeDirectory(directory)) return null
+        val file = File(directory, ref.path)
+        val members = directory.listFiles() ?: return null
+        if (members.isNotEmpty() && (members.singleOrNull() != file || !safeFile(file))) return null
+        val pointer = File(base, "active-package-${pkg.id}.txt")
+        if (exists(pointer) && !safeFile(pointer)) return null
+        return file
+    }
+
+    /** Metadata for storage management only. This is never evidence of inference readiness. */
+    suspend fun recognitionModels(): List<SpeechModelStatus> = mutex.withLock {
+        check(!closed.get())
+        withContext(Dispatchers.IO) {
+            catalog.models.mapNotNull { model ->
+                val ref = (model.adapter as? TinyAsrModel)?.model ?: return@mapNotNull null
+                val pkg = catalog.packageInfo(ref.packageId)
+                val file = recognitionFile(pkg) ?: return@mapNotNull null
+                if (!exists(file)) return@mapNotNull null
+                val size = file.length()
+                val pointer = File(base, "active-package-${pkg.id}.txt")
+                val damaged = size != pkg.files.single().bytes || !validPointer(pointer, file.parentFile!!.name) ||
+                    pkg.id in damagedPackages
+                val status = if (damaged) SpeechModelInstallState.ERROR else state.value.single { it.id == pkg.id }.state
+                pkg.status(status).copy(id = model.id, languages = model.languages, sizeBytes = size)
+            }
+        }
+    }
+
+    private val damagedPackages = mutableSetOf<String>()
+
     suspend fun removeRecognitionModel(modelId: String) = mutex.withLock {
         check(!closed.get())
-        val model = catalog.model(modelId)
-        val ref = (model.adapter as TinyAsrModel).model
+        val ref = (catalog.model(modelId).adapter as TinyAsrModel).model
         val pkg = catalog.packageInfo(ref.packageId)
-        require(pkg.files.single().path == ref.path)
-        require(catalog.models.none { other -> other != model && other.requiredRefs.any { it.packageId == pkg.id } })
         withContext(Dispatchers.IO) {
-            val directory = installedDirectory(pkg)
+            val file = checkNotNull(recognitionFile(pkg))
+            val directory = checkNotNull(file.parentFile)
             val pointer = File(base, "active-package-${pkg.id}.txt")
-            check(safeDirectory(directory) && validPointer(pointer, directory.name))
-            val file = File(directory, ref.path)
-            check(safeFile(file) && directory.listFiles()?.singleOrNull() == file)
-            check(file.delete())
+            check(!exists(pointer) || validPointer(pointer, directory.name))
+            // Unlink is the commit point. An interrupted cleanup leaves only an empty
+            // catalog directory, which the next explicit install can safely repopulate.
+            if (exists(file)) check(file.delete())
             verified.remove(pkg.id)
+            damagedPackages.remove(pkg.id)
             publish(pkg, SpeechModelInstallState.MISSING)
-            check(pointer.delete() && directory.delete())
+            syncDirectory(directory)
+            if (exists(pointer)) check(pointer.delete())
+            check(directory.delete())
+            syncDirectory(directory.parentFile!!)
+            syncDirectory(base)
         }
     }
 
@@ -321,8 +360,10 @@ class SpeechModelStore private constructor(
 
     private suspend fun install(pkg: SpeechModelPackage) {
         val finalDir = installedDirectory(pkg)
-        if (exists(finalDir)) {
-            require(verifyFiles(pkg, finalDir)) { "Existing model directory is corrupt" }
+        val repair = exists(finalDir) && !verifyFiles(pkg, finalDir)
+        if (repair) {
+            require(recognitionFile(pkg) != null) { "Existing model directory is corrupt" }
+        } else if (exists(finalDir)) {
             currentCoroutineContext().ensureActive()
             check(!closed.get()) { "Model store closed during install" }
             updatePointer(pkg, finalDir.name)
@@ -348,7 +389,13 @@ class SpeechModelStore private constructor(
             require(verifyFiles(pkg, unpacked)) { "Installed model verification failed" }
             val installedRoot = requireNotNull(finalDir.parentFile)
             ensureDirectory(installedRoot)
-            if (exists(finalDir)) {
+            currentCoroutineContext().ensureActive()
+            check(!closed.get()) { "Model store closed during verification" }
+            if (repair) {
+                val destination = checkNotNull(recognitionFile(pkg))
+                atomicRename(File(unpacked, destination.name), destination)
+                syncDirectory(finalDir)
+            } else if (exists(finalDir)) {
                 require(verifyFiles(pkg, finalDir)) { "Existing model directory is corrupt" }
             } else {
                 atomicRename(unpacked, finalDir)
@@ -452,7 +499,11 @@ class SpeechModelStore private constructor(
             return true
         }
         verified.remove(pkg.id)
-        if (!verifyFiles(pkg, directory)) return false
+        if (!verifyFiles(pkg, directory)) {
+            damagedPackages.add(pkg.id)
+            return false
+        }
+        damagedPackages.remove(pkg.id)
         verified[pkg.id] = VerifiedPackage(directory, pkg)
         return true
     }
@@ -491,6 +542,7 @@ class SpeechModelStore private constructor(
         error: String? = null,
         downloaded: Long = 0,
     ) {
+        if (next == SpeechModelInstallState.READY) damagedPackages.remove(pkg.id)
         state.value = state.value.map { current ->
             if (current.id == pkg.id) {
                 pkg.status(next, downloaded, error)
